@@ -305,16 +305,18 @@ input[type="range"]::-webkit-slider-thumb {
 /* ─────────────── PLAYER-SEITE (800×480 optimiert) ─────────────── */
 #screen-player { padding: 10px 14px 12px; gap: 10px; }
 
-.player-info {
+/* Drei-Spalten-Deck: Cover | Titel+Infos | rundes Oszilloskop */
+.player-deck {
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: 150px 1fr 150px;
   gap: 18px;
   align-items: center;
 }
 
 .player-cover {
   position: relative;
-  width: 140px; height: 140px;
+  width: 150px; height: 150px;
   flex: 0 0 auto;
   border-radius: 14px;
   overflow: hidden;
@@ -323,9 +325,9 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex; align-items: center; justify-content: center;
 }
 .player-cover img { width: 100%; height: 100%; object-fit: cover; }
-.cover-fallback { font-size: 56px; color: rgba(255,255,255,0.85); }
+.cover-fallback { font-size: 58px; color: rgba(255,255,255,0.85); }
 
-.player-meta { flex: 1; min-width: 0; }
+.player-meta { min-width: 0; }
 .player-source-badge {
   display: inline-block;
   font-size: 10px;
@@ -338,34 +340,73 @@ input[type="range"]::-webkit-slider-thumb {
   margin-bottom: 8px;
 }
 #player-track-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .player-artist { margin-top: 4px; font-size: 14px; color: var(--text-dim); }
 
-/* ── Oszilloskop ── */
-.osc-wrap {
-  position: relative;
-  flex: 0 0 auto;
-  height: 112px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #020704;
-  border: 1px solid rgba(60, 255, 140, 0.18);
-  box-shadow: inset 0 0 30px rgba(20, 255, 130, 0.06);
+/* Zusatz-Infos unter Titel (Status · Laufzeit · Format) */
+.player-extra {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
 }
-#oscilloscope { width: 100%; height: 100%; display: block; }
+.pe-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pe-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  display: inline-block;
+}
+.pe-item.live .pe-dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+  animation: pulse 1.6s infinite;
+}
+.pe-item.live { color: #8ef0bb; }
+
+/* ── Rundes Röhren-Oszilloskop (HiFi-Endstufe) ── */
+.osc-round-wrap {
+  position: relative;
+  width: 150px; height: 150px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #010502;
+  /* Metall-Bezel-Ring wie an der Frontplatte */
+  box-shadow:
+    0 0 0 7px rgba(255,255,255,0.06),
+    0 0 0 9px rgba(0,0,0,0.5),
+    0 10px 26px rgba(0,0,0,0.5),
+    inset 0 0 26px rgba(20, 255, 130, 0.05);
+}
+.osc-round-wrap::before {
+  /* Glas-Reflex oben links */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255,255,255,0.09) 0%, transparent 38%);
+  pointer-events: none;
+  z-index: 2;
+}
+#oscilloscope { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .osc-label {
   position: absolute;
-  top: 6px; left: 10px;
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: rgba(80, 255, 150, 0.5);
+  top: 8px; left: 0; right: 0;
+  text-align: center;
+  font-size: 8px;
+  letter-spacing: 2.5px;
+  color: rgba(80, 255, 150, 0.45);
   font-family: 'SFMono-Regular', Menlo, monospace;
+  z-index: 2;
 }
 
 /* ── Player-Steuerung ── */
@@ -491,8 +532,9 @@ input[type="range"]::-webkit-slider-thumb {
   .menu-icon { font-size: 52px; }
   .menu-label { font-size: 22px; }
   .player-cover { width: 180px; height: 180px; }
-  #player-track-title { font-size: 26px; }
-  .osc-wrap { height: 150px; }
+  .osc-round-wrap { width: 180px; height: 180px; }
+  .player-deck { grid-template-columns: 180px 1fr 180px; }
+  #player-track-title { font-size: 28px; }
 }
 
 /* Exakt 800×480 (Pi Display): kompakt halten */

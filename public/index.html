@@ -113,23 +113,32 @@
       </div>
     </section>
 
-    <!-- ── PLAYER (Vollbild) ── -->
+    <!-- ── PLAYER (Vollbild, HiFi-Layout) ── -->
     <section id="screen-player" class="screen hidden">
-      <div class="player-info">
+      <div class="player-deck">
+        <!-- LINKS: Cover -->
         <div id="player-cover" class="player-cover">
           <span class="cover-fallback">♪</span>
           <img id="player-cover-img" class="hidden" alt="Cover">
         </div>
+
+        <!-- MITTE: Titel + Infos -->
         <div class="player-meta">
           <div class="player-source-badge" id="player-source-badge">QUELLE</div>
           <h2 id="player-track-title">–</h2>
           <p id="player-track-artist" class="player-artist">&nbsp;</p>
+          <div class="player-extra">
+            <span id="pe-state" class="pe-item"><i class="pe-dot"></i><span id="pe-state-text">bereitschaft</span></span>
+            <span id="pe-elapsed" class="pe-item">00:00</span>
+            <span id="pe-format" class="pe-item">–</span>
+          </div>
         </div>
-      </div>
 
-      <div class="osc-wrap">
-        <canvas id="oscilloscope"></canvas>
-        <span class="osc-label">OSCILLOSKOP</span>
+        <!-- RECHTS: rundes Oszilloskop -->
+        <div class="osc-round-wrap">
+          <canvas id="oscilloscope"></canvas>
+          <span class="osc-label">MONITOR</span>
+        </div>
       </div>
 
       <div class="player-controls">

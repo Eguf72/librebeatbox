@@ -140,18 +140,17 @@
 
     state.socket.on('trackPlaying', (msg) => {
       state.isPlaying = true;
+      state.playStartAt = Date.now();
       if (msg && msg.track) state.track = msg.track;
       if (msg && msg.source) state.activeSource = msg.source;
       renderTrackUI();
-      if (!(state.isPlaying === true && state.screen === 'player')) {
-        // nichts tun
-      }
       if (state.screen === 'player') { renderPlayer(); window._scope && window._scope.setActive(true); }
       updateNPB();
     });
 
     state.socket.on('trackPaused', () => {
       state.isPlaying = false;
+      state.playStartAt = null;
       renderTrackUI();
       if (state.screen === 'player') window._scope && window._scope.setActive(false);
       updateNPB();
@@ -201,6 +200,7 @@
     sendSocket('player/stop');
     sendSocket('volume/set', { level: state.volume, muted: state.muted });
     state.isPlaying = false;
+    state.playStartAt = null;
     renderTrackUI();
     if (state.screen === 'player' && window._scope) window._scope.setActive(false);
     updateNPB();
@@ -236,11 +236,18 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path }),
       });
-      // Track direkt aus Liste setzen (Event folgt ebenso)
+      // Track direkt aus Liste setzen (Event folgt ebenso) – inkl. Format/Cover
       const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
       if (item) {
-        state.track = { title: item.title, artist: item.artist || '', source: 'local' };
+        state.track = {
+          title: item.title,
+          artist: item.artist || '',
+          source: 'local',
+          cover: item.cover || null,
+          format: item.type || null,
+        };
         state.activeSource = 'local';
+        state.playStartAt = Date.now();
         renderTrackUI();
       }
       openPlayer(state.screen === 'player' ? state.playerReturn : 'local');
@@ -256,8 +263,15 @@
       const res = await api(`/api/radio/play/${encodeURIComponent(stationId)}`, { method: 'POST' });
       const st = state.stations.find((s) => s.id === stationId) || null;
       if (st) {
-        state.track = { title: st.name, artist: st.category || 'Internet Radio', source: 'radio' };
+        state.track = {
+          title: st.name,
+          artist: st.category || 'Internet Radio',
+          source: 'radio',
+          cover: st.logo || null,
+          format: 'LIVESTREAM',
+        };
         state.activeSource = 'radio';
+        state.playStartAt = Date.now();
         renderTrackUI();
       }
       openPlayer(state.screen === 'player' ? state.playerReturn : 'radio');
@@ -293,6 +307,14 @@
     $('#player-track-artist').textContent = t.artist || '';
     $('#player-source-badge').textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE';
 
+    // Info-Zeile: Status · Format/Kategorie · (Laufzeit tickt separat)
+    const fmt = t.format || t.type || t.category || null;
+    $('#pe-format').textContent = fmt ? String(fmt).toUpperCase() : '–';
+    const stateEl = $('#pe-state');
+    stateEl.classList.toggle('live', !!state.isPlaying);
+    $('#pe-state-text').textContent = state.isPlaying ? 'läuft' : 'bereitschaft';
+    $('#pe-elapsed').textContent = formatElapsed();
+
     // Cover (falls vorhanden, sonst Gradient + ♪)
     const img = $('#player-cover-img');
     const fallback = $('#player-cover').querySelector('.cover-fallback');
@@ -309,6 +331,23 @@
 
     syncVolumeUI();
   }
+
+  /** Laufzeit seit Wiedergabestart, mm:ss */
+  function formatElapsed() {
+    if (!state.isPlaying || !state.playStartAt) return '00:00';
+    const sec = Math.max(0, Math.floor((Date.now() - state.playStartAt) / 1000));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  // Laufzeit-Ticker (nur aktiv, wenn Player sichtbar & läuft)
+  setInterval(() => {
+    if (state.screen === 'player' && state.isPlaying) {
+      const el = $('#pe-elapsed');
+      if (el) el.textContent = formatElapsed();
+    }
+  }, 1000);
 
   // ════════ LOKALE DATEIEN ════════
   async function loadLocalDir(dir) {
@@ -561,9 +600,9 @@
   document.addEventListener('DOMContentLoaded', () => {
     console.log('🎵 LibreBeatbox UI wird gestartet…');
 
-    // Oszilloskop anlegen (Player-Canvas)
+    // Oszilloskop anlegen (runde Röhre, HiFi-Endstufen-Optik)
     if (window.Oscilloscope) {
-      window._scope = new window.Oscilloscope($('#oscilloscope'));
+      window._scope = new window.Oscilloscope($('#oscilloscope'), { round: true });
     }
 
     bind();

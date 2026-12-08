@@ -25,9 +25,16 @@
   const GRID_MAIN = 'rgba(60, 255, 140, 0.22)';
 
   class Oscilloscope {
-    constructor(canvas) {
+    /**
+     * @param {HTMLCanvasElement} canvas
+     * @param {object} opts  { round: true } → rundes Röhren-Oszilloskop
+     *                        (HiFi-Endstufen-Optik: Kreisraster,
+     *                        horizontale Spur, Phosphor-Nachleuchten)
+     */
+    constructor(canvas, opts = {}) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
+      this.round = !!opts.round;  // Runde Glasröhre statt flaches Rechteck
       this.active = false;        // Wiedergabe läuft?
       this.running = false;       // Render-Loop aktiv?
       this.t = 0;                 // Zeitakku für Phasen
@@ -91,14 +98,31 @@
       const W = c.width, H = c.height;
       this.t += 1;
 
-      // 1) Phosphor-Abklingen: Screen leicht übermalen
-      ctx.fillStyle = BG_FADE;
-      ctx.fillRect(0, 0, W, H);
+      if (this.round) {
+        // ── Runde Röhre: kreisförmig clippen ──
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, H / 2, Math.min(W, H) / 2 - 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = BG_FADE;
+        ctx.fillRect(0, 0, W, H);
+        this._drawRoundGrid(ctx, W, H);
+        this._drawTrace(ctx, W, H);
+        ctx.restore();
+      } else {
+        // 1) Phosphor-Abklingen: Screen leicht übermalen
+        ctx.fillStyle = BG_FADE;
+        ctx.fillRect(0, 0, W, H);
+        // 2) Raster (Graticule) dezent nachzeichnen
+        this._drawGrid(ctx, W, H);
+        // 3) Spur zeichnen
+        this._drawTrace(ctx, W, H);
+      }
 
-      // 2) Raster (Graticule) dezent nachzeichnen
-      this._drawGrid(ctx, W, H);
+      this.rafId = requestAnimationFrame(this._loop);
+    }
 
-      // 3) Spur zeichnen
+    _drawTrace(ctx, W, H) {
       ctx.save();
       ctx.lineWidth = Math.max(1.6, Math.round(H / 90));
       ctx.lineJoin = 'round';
@@ -144,7 +168,40 @@
       }
 
       ctx.restore();
-      this.rafId = requestAnimationFrame(this._loop);
+    }
+
+    /** Röhren-Raster: konzentrische Ringe + Fadenkreuz (Round-Modus) */
+    _drawRoundGrid(ctx, W, H) {
+      const cx = W / 2, cy = H / 2;
+      const R = Math.min(W, H) / 2 - 2;
+
+      ctx.save();
+      ctx.strokeStyle = GRID;
+      ctx.lineWidth = 1;
+
+      // 3 konzentrische Ringe
+      [0.33, 0.66, 0.97].forEach((f) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Fadenkreuz
+      ctx.strokeStyle = GRID_MAIN;
+      ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+
+      // Diagonal-Ticks (wie Röhren-Einteilung)
+      const tick = R * 0.08;
+      [45, 135, 225, 315].forEach((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        ctx.strokeStyle = GRID;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(rad) * (R - tick), cy + Math.sin(rad) * (R - tick));
+        ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
+        ctx.stroke();
+      });
+      ctx.restore();
     }
 
     _drawGrid(ctx, W, H) {
