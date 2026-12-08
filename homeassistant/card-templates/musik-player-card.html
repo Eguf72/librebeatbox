@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Eguf MusikCenter Lovelace Card</title>
+  
+  <!-- Home Assistant Lovelace Integration -->
+  <link rel="stylesheet" href="/static/cdn/lit-element/lit-element.min.css">
+  
+  <style>
+    :host {
+      display: block;
+      height: calc(100% - var(--card-height, 250px));
+      background-color: var(--card-background-color, #1a1a2e);
+      color: var(--ha-card-text-color, white);
+    }
+
+    eguf-musik-player {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    }
+
+    .now-playing-container {
+      text-align: center;
+      padding: 12px;
+      background-color: var(--card-background-color, rgba(0, 0, 0, 0.3));
+    }
+
+    .song-info {
+      font-size: 16px;
+      color: white;
+    }
+
+    .artist-name {
+      font-size: 14px;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .album-title {
+      font-size: 13px;
+      opacity: 0.7;
+    }
+
+    .playback-controls {
+      display: flex;
+      justify-content: center;
+      gap: var(--ha-card-padding, 8px);
+      margin-top: 8px;
+    }
+
+    .control-button {
+      background-color: #16213e;
+      border: none;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 24px;
+    }
+
+    .control-button:disabled {
+      opacity: 0.5;
+    }
+
+    .play-pause-btn {
+      background-color: var(--primary-color, #7a47ef);
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .volume-control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      margin-top: 8px;
+    }
+
+    input[type="range"] {
+      height: 6px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: white;
+      border-radius: 50%;
+    }
+
+    .source-selector {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .source-button {
+      padding: 4px 12px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .source-button.active {
+      background-color: var(--primary-color, #7a47ef);
+    }
+  </style>
+</head>
+
+<body>
+  <eguf-musik-player 
+    entity="{{entity_id}}"
+    --name="Eguf MusikCenter"
+    --show-controls="{{show_controls}}"
+    --visualizer="{{visualizer}}"
+  ></eguf-musik-player>
+</body>
+</html>

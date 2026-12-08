@@ -1,0 +1,52 @@
+.seek-container {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 32px;
+  backdrop-filter: blur(10px);
+}
+
+.seek-slider {
+  width: 80%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  background: white;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.seek-bar {
+  display: flex;
+  justify-content: center;
+  height: 8px;
+  background: transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.seek-progress {
+  height: 100%;
+  background: linear-gradient(90deg, #f538e0, #7a47ef);
+  transition: width 0.1s ease;
+}
+
+@media (max-width: 480px) {
+  .seek-slider {
+    width: 60%;
+  }
+  
+  .seek-container {
+    padding: 24px;
+  }
+}

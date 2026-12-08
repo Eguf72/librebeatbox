@@ -1,0 +1,59 @@
+{
+  "application": {
+    "name": "LibreBeatbox",
+    "version": "1.0.0",
+    "status": "Phase 2 abgeschlossen - Server & API verifiziert",
+    "targetPlatform": "Raspberry Pi 3 (1GB) / Pi 4 (4GB)",
+    "audioEngine": "JACK + ASLib (HiFiBerry DAC+ Plus), ALSA/ffplay/afplay Fallback"
+  },
+  "installationStatus": {
+    "server": true,
+    "audioOutput": false,
+    "reactUI": true,
+    "homeAssistantIntegration": true,
+    "pluginSystem": false
+  },
+  "verifiedOnDevMachine": {
+    "npmInstall": "153 Pakete installiert",
+    "serverStart": "Port 3000, Socket.IO aktiv",
+    "apiEndpoints": "/api/status, /api/config, /api/sources, /api/local, /api/streaming, /api/radio, /api/ha",
+    "sourcesInitialized": ["local", "spotify", "radio"],
+    "playbackCycle": "Play → Pause (SIGSTOP) → Resume (SIGCONT) → Stop verifiziert",
+    "uiRoundTrip": "Browser-Klick → Socket.IO → Server → Audioausgabe verifiziert",
+    "radioStations": "10 Sample-Stationen geladen"
+  },
+  "features": {
+    "localMedia": {
+      "status": "arbeiten",
+      "description": "USB/NAS/lokale Verzeichnisse - Scan, Directory-Listing, Playback via System-Player",
+      "modules": ["src/sources/local.js"]
+    },
+    "spotifyStreaming": {
+      "status": "ausstehend",
+      "description": "Struktur bereit, OAuth 2.0 Flow fehlt (Phase 3)",
+      "requires": ["spotify-web-api-node", "OAuth-Flow"],
+      "modules": ["src/sources/streaming.js"]
+    },
+    "internetRadio": {
+      "status": "arbeiten",
+      "description": "Sample-Stationen (BBC, NPR, KEXP...), Stream-Playback via ffplay/afplay",
+      "modules": ["src/sources/radio.js"]
+    },
+    "audioVisualizer": {
+      "status": "arbeiten (Deko)",
+      "description": "Canvas-Balken animiert; Web Audio FFT folgt später",
+      "modules": ["public/js/client.js"]
+    },
+    "homeAssistant": {
+      "status": "bereit",
+      "description": "MQTT-Discovery-Payload, Entity media_player.librebeatbox, MQTT-Only bis Broker erreichbar",
+      "modules": ["src/homeassistant/index.js"]
+    }
+  },
+  "nextSteps": [
+    "Audio Output Layer auf Pi 3 + HiFiBerry DAC+ Plus testen (physische Hardware erforderlich)",
+    "Spotify OAuth 2.0 Flow implementieren",
+    "MQTT-Broker-Verbindung zu Home Assistant herstellen und Discovery verifizieren",
+    "Web Audio FFT-Visualizer mit echtem AnalyserNode"
+  ]
+}

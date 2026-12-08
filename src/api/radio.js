@@ -1,0 +1,117 @@
+/**
+ * Radio API Routes
+ * Internet radio stations (TuneIn, Shoutcast, Icecast)
+ */
+
+const express = require('express');
+const router = express.Router();
+
+// Singleton SourcesManager instance
+const SourcesManager = require('../sources/sources');
+let sourcesInstance = null;
+
+function getSources() {
+  if (!sourcesInstance) {
+    sourcesInstance = SourcesManager.getInstance();
+  }
+  return sourcesInstance;
+}
+
+// GET /api/radio - Radio source info
+router.get('/', (req, res) => {
+  const radio = getSources().sources.radio;
+  res.json({
+    status: 'success',
+    source: 'radio',
+    name: radio ? radio.name : 'Internet Radio',
+    stationCount: radio && radio.stations ? radio.stations.length : 0
+  });
+});
+
+// GET /api/radio/stations - Get all stations
+router.get('/stations', (req, res) => {
+  try {
+    const stations = getSources().sources.radio.stations || [];
+    res.json({ status: 'success', count: stations.length, stations });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/radio/fetch - Fetch stations from online sources (TuneIn/Shoutcast)
+router.post('/fetch', async (req, res) => {
+  try {
+    const stations = await getSources().sources.radio.fetchStations();
+    res.json({ status: 'success', count: stations ? stations.length : 0, stations });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/radio/samples - Load sample stations
+router.post('/samples', async (req, res) => {
+  try {
+    const radio = getSources().sources.radio;
+    const samples = radio.generateSampleStations();
+    for (const sample of samples) {
+      if (!sample.url || !sample.name) continue;
+      await radio.addStation(sample.name, sample.url);
+    }
+    res.json({ status: 'success', added: samples.length });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/radio/add - Add custom station
+// Body: { name: "...", url: "http://...", category: "jazz" }
+router.post('/add', async (req, res) => {
+  try {
+    if (!req.body.name || !req.body.url) {
+      return res.status(400).json({ status: 'error', message: 'Missing "name" or "url" in request body' });
+    }
+    const station = await getSources().sources.radio.addStation(req.body.name, req.body.url, req.body.category || null);
+    res.json({ status: 'success', station });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/radio/play/:stationId - Play radio station
+router.post('/play/:stationId', async (req, res) => {
+  try {
+    // Switch to radio source first
+    await getSources().setSource('radio');
+    const success = await getSources().sources.radio.playStation(req.params.stationId);
+    res.json({ status: 'success', playing: !!success });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/radio/stream - Play stream URL directly
+// Body: { url: "http://stream.example.com/live" }
+router.post('/stream', async (req, res) => {
+  try {
+    if (!req.body.url) {
+      return res.status(400).json({ status: 'error', message: 'Missing "url" in request body' });
+    }
+    await getSources().setSource('radio');
+    await getSources().sources.radio.playStream(req.body.url);
+    res.json({ status: 'success' });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// GET /api/radio/current - Current station info
+router.get('/current', (req, res) => {
+  try {
+    const info = getSources().sources.radio.getStationInfo();
+    res.json({ status: 'success', station: info });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+module.exports = router;

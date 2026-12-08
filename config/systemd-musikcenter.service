@@ -1,0 +1,24 @@
+[Unit]
+Description=Eguf MusikCenter Music Player Service
+After=network.target jack.service pulseaudio.socket
+Wants=pulseaudio.socket
+Requires=network.target
+
+[Service]
+Type=simple
+User=pi
+Environment="NODE_ENV=production"
+WorkingDirectory=/home/pi/EgufMusikCenter
+ExecStart=/usr/bin/node /home/pi/EgufMusikCenter/src/index.js
+Restart=always
+RestartSec=5
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=eguf-music-center
+
+# Security hardening (Raspberry Pi recommended)
+NoNewPrivileges=true
+ReadWritePaths=/home/pi/EgufMusikCache
+
+[Install]
+WantedBy=multi-user.target

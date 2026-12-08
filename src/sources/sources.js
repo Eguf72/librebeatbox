@@ -1,0 +1,271 @@
+/**
+ * Sources Module - Centralized Source Management
+ * Coordinates all audio sources (Local, Streaming, Radio)
+ */
+
+const LocalSource = require('./local');
+const StreamingSource = require('./streaming');
+const RadioSource = require('./radio');
+const EventEmitter = require('events');
+
+class SourcesManager extends EventEmitter {
+  constructor() {
+    super();
+    this.sources = {};
+    this.activeSourceId = null;
+    this.currentTrack = null;
+    this.isPlaying = false;
+    
+    // Ready promise: API routes await this to avoid race conditions
+    this.readyPromise = this.initializeAll();
+    this.readyPromise.catch(err => {
+      console.error('⚠️ Quellen-Initialisierung teilweise fehlgeschlagen:', err.message);
+    });
+  }
+
+  /**
+   * Wait until all sources are initialized (or failed individually)
+   */
+  async whenReady() {
+    await this.readyPromise;
+    return this;
+  }
+
+  /**
+   * Singleton access - API routes and Home Assistant bridge share one instance
+   */
+  static getInstance() {
+    if (!SourcesManager._instance) {
+      SourcesManager._instance = new SourcesManager();
+    }
+    return SourcesManager._instance;
+  }
+
+  async initializeAll() {
+    console.log('🔧 Initializing audio sources...');
+    
+    // Initialize each source independently so one failure doesn't kill the rest
+
+    // Local Source (USB, Network Shares)
+    try {
+      const localSource = new LocalSource({
+        paths: [
+          '/media/pi',
+          '/media',
+          '/mnt/media/',
+          '/music',
+          process.env.HOME ? require('path').join(process.env.HOME, 'Music') : null
+        ].filter(Boolean)
+      });
+      
+      await localSource.initialize();
+      localSource.name = 'Local Media';
+      this.sources.local = localSource;
+      console.log('✅ Local Media Source bereit');
+    } catch (error) {
+      console.warn('⚠️ Local Source nicht verfügbar:', error.message);
+    }
+    
+    // Streaming Source (Spotify) - client/OAuth comes later (Phase 3)
+    try {
+      const streamingSource = new StreamingSource('spotify');
+      await streamingSource.initialize(null);
+      streamingSource.name = 'Spotify';
+      this.sources.spotify = streamingSource;
+      console.log('✅ Spotify Source bereit (OAuth pending)');
+    } catch (error) {
+      console.warn('⚠️ Streaming Source nicht verfügbar:', error.message);
+    }
+    
+    // Radio Source (TuneIn, Icecast, Shoutcast)
+    try {
+      const radioSource = new RadioSource();
+      await radioSource.initialize();
+      radioSource.name = 'Internet Radio';
+      this.sources.radio = radioSource;
+      console.log('✅ Internet Radio Source bereit');
+    } catch (error) {
+      console.warn('⚠️ Radio Source nicht verfügbar:', error.message);
+    }
+    
+    console.log(`✅ Quellen-Initialisierung abgeschlossen: ${Object.keys(this.sources).join(', ') || 'keine'}`);
+  }
+
+  async getAvailableSources() {
+    return Object.keys(this.sources).map(key => ({
+      id: key,
+      name: this.sources[key].name,
+      available: true
+    }));
+  }
+
+  async setSource(sourceId) {
+    if (this.sources[sourceId]) {
+      await this.sources[sourceId].initialize();
+      this.activeSourceId = sourceId;
+      
+      // Emit source changed event for UI
+      this.emit('sourceChanged', { id: sourceId, name: this.sources[sourceId].name });
+      
+      return true;
+    }
+    
+    return false;
+  }
+
+  async play(track) {
+    if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
+      throw new Error('No active source');
+    }
+
+    const source = this.sources[this.activeSourceId];
+    const success = await source.play(track);
+    
+    if (success) {
+      this.isPlaying = true;
+      this.currentTrack = track;
+      
+      // Update Home Assistant
+      this.updateHomeAssistant();
+    }
+    
+    return success;
+  }
+
+  async pause() {
+    if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
+      throw new Error('No active source');
+    }
+
+    const source = this.sources[this.activeSourceId];
+    await source.pause();
+    
+    this.isPlaying = false;
+    this.updateHomeAssistant();
+    
+    return true;
+  }
+
+  async resume() {
+    if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
+      throw new Error('No active source');
+    }
+
+    const source = this.sources[this.activeSourceId];
+    await source.resume();
+    
+    this.isPlaying = true;
+    this.currentTrack = source.getTrackInfo();
+    
+    this.updateHomeAssistant();
+    
+    return true;
+  }
+
+  async seek(seconds) {
+    if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
+      throw new Error('No active source');
+    }
+
+    const source = this.sources[this.activeSourceId];
+    await source.seek(seconds);
+    
+    return true;
+  }
+
+  stop() {
+    if (this.activeSourceId && this.sources[this.activeSourceId]) {
+      this.sources[this.activeSourceId].stop();
+    }
+    
+    this.isPlaying = false;
+    this.currentTrack = null;
+    
+    // Update Home Assistant
+    this.updateHomeAssistant();
+    
+    return true;
+  }
+
+  getCurrentTrack() {
+    if (this.activeSourceId && this.sources[this.activeSourceId]) {
+      return this.sources[this.activeSourceId].getTrackInfo();
+    }
+    return null;
+  }
+
+  isPlaying() {
+    return this.isPlaying;
+  }
+
+  getActiveSourceId() {
+    return this.activeSourceId;
+  }
+
+  async updateHomeAssistant() {
+    // Push current state to the Home Assistant MQTT bridge
+    try {
+      const HomeAssistantIntegration = require('../homeassistant');
+      if (typeof HomeAssistantIntegration === 'function') {
+        if (!HomeAssistantIntegration._instance) {
+          HomeAssistantIntegration._instance = new HomeAssistantIntegration({
+            hostname: process.env.MQTT_HOST || 'homeassistant.local',
+            port: parseInt(process.env.MQTT_PORT || '1883', 10)
+          });
+        }
+        await HomeAssistantIntegration._instance.updateMusicState({
+          isPlaying: this.isPlaying,
+          paused: false,
+          volume: this.volumeLevel || 75,
+          source: this.activeSourceId,
+          track: this.currentTrack || null
+        });
+      }
+    } catch (err) {
+      console.warn('⚠️ Home Assistant State-Update fehlgeschlagen:', err.message);
+    }
+  }
+
+  // Convenience methods for common operations
+  async playFromLocal(trackPath) {
+    if (this.sources.local) {
+      return await this.play({ path: trackPath, filename: trackPath });
+    }
+    throw new Error('No local source available');
+  }
+
+  async playFromSpotify(trackUri) {
+    if (this.sources.spotify) {
+      return await this.sources.spotify.playTrack(trackUri);
+    }
+    throw new Error('Spotify not configured');
+  }
+
+  async loadSampleStations() {
+    if (!this.sources.radio) {
+      throw new Error('Radio source not available');
+    }
+    const samples = this.sources.radio.generateSampleStations();
+    
+    for (const sample of samples) {
+      if (!sample.url || !sample.name) continue;
+      
+      await this.sources.radio.addStation(sample.name, sample.url);
+    }
+    return samples.length;
+  }
+
+  shutdown() {
+    Object.keys(this.sources).forEach(key => {
+      if (this.sources[key] && this.sources[key].stop) {
+        this.sources[key].stop();
+      }
+    });
+    
+    // Emit final state to Home Assistant
+    this.updateHomeAssistant();
+  }
+}
+
+module.exports = SourcesManager;
+

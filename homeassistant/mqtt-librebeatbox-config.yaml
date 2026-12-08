@@ -1,0 +1,64 @@
+# LibreBeatbox - MQTT Configuration for Home Assistant
+# 
+# This configuration enables full integration with Home Assistant via MQTT.
+# Install this configuration in: settings -> System ->MQTT
+
+## Music Player Entity Configuration
+# Topic: homeassistant/discovery/...
+payload_format: true
+
+music_player_entity:
+  topic_prefix: "homeassistant/music_center"
+  name: LibreBeatbox
+  object_id: librebeatbox
+  entity_category: diagnostic
+  availability_topic: "eguf-music-center/status"
+  state_topic: "eguf-music-center/state"
+  command_topic: "eguf-music-center/command"
+  device:
+    name: LibreBeatbox
+    identifiers: ["librebeatbox-0x12345"]
+    manufacturer: LibreTeam
+    model: Music Center System
+    sw_version: "v1.0.0"
+  supported_features:
+    - media_play
+    - media_pause
+    - media_stop
+    - media_previous_track
+    - media_next_track
+    - volume_up
+    - volume_down
+    - volume_set
+
+## Volume Control Service Topics
+# Topic: eguf-music-center/volume/set
+volume_topic: "eguf-music-center/volume"
+volume_command: "eguf-music-center/volume/set"
+
+## Player State Services
+play_pause_topic: "eguf-music-center/player/pause"
+play_command: "eguf-music-center/player/play"
+stop_command: "eguf-music-center/player/stop"
+skip_up_topic: "eguf-music-center/player/skip-up"
+skip_down_topic: "eguf-music-center/player/skip-down"
+
+## Audio State Configuration
+state_command: "eguf-music-center/state/update"
+current_track_topic: "eguf-music-center/track/current"
+
+## Discovery Payload Example (Auto-generated)
+# Home Assistant automatically discovers this entity:
+# {
+#   "name": "LibreBeatbox",
+#   "entity_id": "media_player.librebeatbox",
+#   "state_topic": "eguf-music-center/state",
+#   "command_topic": "eguf-music-center/command",
+#   "availability_topic": "eguf-music-center/status"
+# }
+
+## Example Topics for Reference:
+- Home Assistant discovers media player entity
+- Volume changes published to homeassistant/music_center/volume
+- Player state changes published to eguf-music-center/state/playing
+- Commands accepted from command topic (play, pause, stop, etc.)

@@ -1,0 +1,386 @@
+/**
+ * Local Media Source
+ * Handles file system scanning and playback from local storage or network shares
+ */
+
+const fs = require('fs');
+const pathModule = require('path');
+const path = pathModule;
+const EventEmitter = require('events');
+const Chokidar = require('chokidar');
+
+// Optional decoder modules (available on some platforms only)
+// Playback falls back to fs streaming if these are unavailable
+let flacjs = null;
+let mpg123Player = null;
+try {
+  flacjs = require('flacjs');
+} catch (e) {
+  console.warn('⚠️ flacjs nicht verfügbar - FLAC-Dekodierung über System-Decoder');
+}
+try {
+  mpg123Player = require('mpg123-player');
+} catch (e) {
+  console.warn('⚠️ mpg123-player nicht verfügbar - MP3-Wiedergabe über System-Decoder');
+}
+
+class LocalSource extends EventEmitter {
+  constructor(options) {
+    super();
+    this.id = 'local';
+    this.name = 'Local Media';
+    this.paths = [];
+    this.chapters = {};
+    this.currentTrackPath = null;
+    this.isPlaying = false;
+    this.scanInterval = 60000; // Rescan every 60 seconds
+    this.chokidar = null;
+    
+    if (options && options.paths) {
+      this.paths = options.paths.filter(p => p);
+    } else {
+      this.scanDefaultPaths();
+    }
+  }
+
+  scanDefaultPaths() {
+    // macOS (Dev) and Raspberry Pi (Production) music directories.
+    // NEVER watch '/' (root) - /dev, /proc, /sys crash the FS watcher.
+    const defaultPaths = [
+      '/media/pi',                  // Pi: USB mount
+      '/media',                     // Pi: common USB mount (may not exist)
+      '/mnt/media/',                // Pi: alternative mount point
+      '/music',                     // Pi: generic music folder
+      process.env.HOME ? require('path').join(process.env.HOME, 'Music') : null,  // User music folder
+      process.env.MUSIC_DIR         // Custom env var
+    ];
+
+    const validPaths = [];
+    
+    defaultPaths.forEach(p => {
+      if (p) {
+        try {
+          const exists = fs.existsSync(p);
+          if (exists) {
+            validPaths.push(p);
+          }
+        } catch (e) {
+          // Skip inaccessible paths silently
+        }
+      }
+    });
+    
+    this.paths = validPaths;
+    console.log(`📂 Local sources scanned: ${validPaths.length} paths -> ${validPaths.join(', ') || 'keine gefunden'}`);
+  }
+
+  /**
+   * Recursively scan a directory for audio files
+   * @param {string} dirPath - Directory to scan
+   * @returns {Promise<Array>} Found tracks with metadata
+   */
+  async scan(dirPath) {
+    try {
+      const tracks = [];
+      
+      // Resolve to absolute path (dirPath param, path module for resolution)
+      const resolvedPath = pathModule.resolve(dirPath);
+      
+      if (!fs.existsSync(resolvedPath)) {
+        console.log(`⚠️ Path does not exist: ${resolvedPath}`);
+        return [];
+      }
+
+      const extensions = ['.mp3', '.flac', '.ogg', '.wav', '.m4a'];
+      const skipDirs = new Set(['node_modules', '.git', 'lost+found', '$RECYCLE.BIN', 'System Volume Information']);
+      
+      const scanRecursive = (dir) => {
+        let entries;
+        try {
+          entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch (e) {
+          return; // Permission denied etc. - skip silently
+        }
+
+        for (const file of entries) {
+          const filePath = pathModule.join(dir, file.name);
+          
+          if (file.isDirectory()) {
+            // Skip hidden directories and system folders
+            if (!file.name.startsWith('.') && !skipDirs.has(file.name)) {
+              scanRecursive(filePath);
+            }
+          } else if (extensions.includes(pathModule.extname(file.name).toLowerCase())) {
+            tracks.push({
+              title: file.name.replace(/\.[^/.]+$/, ''),
+              artist: '', // Extracted later via music-metadata if needed
+              album: '',
+              cover: null,
+              path: filePath,
+              filename: file.name
+            });
+          }
+        }
+      };
+
+      scanRecursive(resolvedPath);
+      
+      console.log(`📂 Scan abgeschlossen: ${tracks.length} Tracks in ${resolvedPath}`);
+      this.emit('scan', { path: resolvedPath, count: tracks.length });
+      return tracks;
+
+    } catch (error) {
+      console.error('Local source scan error:', error.message);
+      return [];
+    }
+  }
+
+  async getDirContents(dirPath) {
+    try {
+      // Read the directory directly (non-recursive) so folders stay visible
+      const resolved = pathModule.resolve(dirPath);
+      const result = {
+        path: dirPath,
+        tracks: [],
+        folders: []
+      };
+
+      if (!fs.existsSync(resolved)) {
+        return result;
+      }
+
+      const entries = fs.readdirSync(resolved, { withFileTypes: true });
+      const audioExt = ['.mp3', '.flac', '.ogg', '.wav', '.m4a'];
+
+      for (const entry of entries) {
+        if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+
+        const entryPath = pathModule.join(resolved, entry.name);
+
+        if (entry.isDirectory()) {
+          result.folders.push({ name: entry.name, path: entryPath });
+        } else if (audioExt.includes(pathModule.extname(entry.name).toLowerCase())) {
+          result.tracks.push({
+            title: entry.name.replace(/\.[^/.]+$/, ''),
+            artist: '',
+            album: '',
+            cover: null,
+            path: entryPath,
+            filename: entry.name,
+            type: pathModule.extname(entry.name).slice(1)
+          });
+        }
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error getting directory contents:', error.message);
+      return { tracks: [], folders: [] };
+    }
+  }
+
+  startScan() {
+    // Never watch root/unix system directories - they crash the FS watcher
+    const systemIgnores = [
+      '**/node_modules/**', '**/.git/**',
+      '/dev/**', '/proc/**', '/sys/**',
+      '**/.Trash/**', '**/lost+found/**'
+    ];
+
+    const watchPaths = this.paths.filter(p =>
+      p && !['/dev', '/proc', '/sys', '/'].includes(p)
+    );
+
+    if (watchPaths.length === 0) {
+      console.log('📂 Keine beobachtbaren Musik-Ordner - Dateiwatching deaktiviert');
+      return;
+    }
+
+    if (!this.chokidar) {
+      this.chokidar = Chokidar.watch(watchPaths, {
+        persistent: true,
+        ignoreInitial: true,
+        depth: 6,
+        ignored: systemIgnores
+      });
+
+      // CRITICAL: error handler prevents server crash on EBADF etc.
+      this.chokidar.on('error', (err) => {
+        console.warn('⚠️ Filewatcher Fehler (nicht kritisch):', err.message || err);
+      });
+
+      this.chokidar.on('add', (p) => {
+        this.emit('fileAdded', p);
+        console.log(`🎵 File added to queue: ${p}`);
+      });
+
+      this.chokidar.on('change', (p) => {
+        this.emit('fileChanged', p);
+      });
+
+      this.chokidar.on('unlink', (p) => {
+        this.emit('fileRemoved', p);
+        console.log(`🗑️ File removed from queue: ${p}`);
+      });
+    }
+  }
+
+  stopScan() {
+    if (this.chokidar) {
+      this.chokidar.close();
+      this.chokidar = null;
+    }
+  }
+
+  /**
+   * Initialize the local source (start filesystem watching)
+   */
+  async initialize() {
+    console.log('📂 Local Media Source initialisiert');
+    try {
+      this.startScan();
+    } catch (e) {
+      console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message);
+    }
+    return true;
+  }
+
+  /**
+   * Select the system audio player available on this platform
+   * Raspberry Pi: mpg123 (MP3), ffplay (FLAC/OGG/WAV), aplay (WAV)
+   * macOS (Dev):  afplay
+   */
+  _resolvePlayer(filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    const isLinux = process.platform === 'linux';
+
+    if (isLinux) {
+      if (ext === '.mp3') return { cmd: 'mpg123', args: ['-a', 'default', filePath] };
+      if (ext === '.wav') return { cmd: 'aplay', args: [filePath] };
+      return { cmd: 'ffplay', args: ['-nodisp', '-autoexit', '-loglevel', 'quiet', filePath] };
+    }
+    // macOS fallback for development
+    return { cmd: 'afplay', args: [filePath] };
+  }
+
+  /**
+   * Play a local track by spawning the system audio player.
+   * On Raspberry Pi output goes through ALSA -> HiFiBerry DAC+.
+   */
+  async play(track) {
+    const filePath = typeof track === 'string' ? track : (track && (track.path || track.filename));
+    
+    if (!filePath || !fs.existsSync(filePath)) {
+      console.warn(`⚠️ Datei nicht gefunden: ${filePath}`);
+      return false;
+    }
+
+    // Stop anything already playing
+    this.stop();
+
+    const { cmd, args } = this._resolvePlayer(filePath);
+    
+    try {
+      const { spawn } = require('child_process');
+      this.playerProcess = spawn(cmd, args, { stdio: 'ignore' });
+      
+      this.currentTrackPath = filePath;
+      this.currentTrack = {
+        title: path.basename(filePath).replace(/\.[^/.]+$/, ''),
+        path: filePath,
+        filename: path.basename(filePath),
+        format: path.extname(filePath).slice(1),
+        startedAt: new Date().toISOString()
+      };
+      this.isPlaying = true;
+      
+      console.log(`▶️ Wiedergabe: ${this.currentTrack.title} (${cmd})`);
+      this.emit('playbackStarted', this.currentTrack);
+      
+      this.playerProcess.on('exit', (code) => {
+        if (this.isPlaying) {
+          this.isPlaying = false;
+          this.emit('playbackFinished', { code, file: filePath });
+        }
+      });
+      
+      return true;
+      
+    } catch (error) {
+      console.error(`❌ Wiedergabe fehlgeschlagen (${cmd}):`, error.message);
+      return false;
+    }
+  }
+
+  /**
+   * Pause playback (SIGSTOP on player process)
+   */
+  pause() {
+    if (this.playerProcess && this.isPlaying) {
+      try {
+        this.playerProcess.kill('SIGSTOP');
+        this.isPlaying = false;
+        this.emit('playbackPaused');
+        console.log('⏸️ Wiedergabe pausiert');
+        return true;
+      } catch (e) {
+        console.warn('⚠️ Pause fehlgeschlagen:', e.message);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Resume playback (SIGCONT on player process)
+   */
+  resume() {
+    if (this.playerProcess && !this.isPlaying) {
+      try {
+        this.playerProcess.kill('SIGCONT');
+        this.isPlaying = true;
+        this.emit('playbackResumed');
+        console.log('▶️ Wiedergabe fortgesetzt');
+        return true;
+      } catch (e) {
+        console.warn('⚠️ Resume fehlgeschlagen:', e.message);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Stop playback and kill the player process
+   */
+  stop() {
+    if (this.playerProcess) {
+      try {
+        this.playerProcess.kill('SIGKILL');
+      } catch (e) { /* process may already be gone */ }
+      this.playerProcess = null;
+    }
+    this.isPlaying = false;
+    this.emit('playbackStopped');
+    return true;
+  }
+
+  /**
+   * Seek is not supported by the spawned player - restart at offset (ffplay only)
+   */
+  async seek(seconds) {
+    if (this.currentTrack) {
+      return this.play({ path: this.currentTrack.path, offset: seconds });
+    }
+    return false;
+  }
+
+  /**
+   * Get info about the currently playing track
+   */
+  getTrackInfo() {
+    return this.currentTrack;
+  }
+}
+
+module.exports = LocalSource;

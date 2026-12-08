@@ -1,0 +1,226 @@
+/**
+ * LibreBeatbox - Express Server & API Routes
+ * Centralized API endpoints for the LibreBeatbox music player
+ */
+
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const http = require('http');
+
+// Create Express app
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Static files (Pi Display frontend)
+app.use(express.static(path.join(__dirname, '../public')));
+
+// API Routes
+app.use('/api/sources', require('./api/sources'));
+app.use('/api/local', require('./api/local'));
+app.use('/api/streaming', require('./api/streaming'));
+app.use('/api/radio', require('./api/radio'));
+app.use('/api/ha', require('./api/homeassistant'));
+app.use('/api/config', require('./api/config'));
+
+// Health/status endpoint
+app.get('/api/status', (req, res) => {
+  res.json({
+    status: 'ok',
+    app: 'LibreBeatbox',
+    version: '1.0.0',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Serve index.html for all other routes (SPA routing)
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/index.html'));
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+  console.error('❌ Server error:', err.message);
+  res.status(500).json({ status: 'error', message: err.message });
+});
+
+module.exports = app;
+
+// Start server when run directly
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+
+  // Create HTTP server and attach Socket.IO
+  const server = http.createServer(app);
+
+  let io;
+  try {
+    const { Server } = require('socket.io');
+    io = new Server(server, {
+      cors: { origin: '*', methods: ['GET', 'POST'] }
+    });
+    console.log('✅ Socket.IO WebSocket aktiviert');
+
+    // ─── Socket.IO ↔ SourcesManager/AudioOutput Event-Bridge ───
+    // SourcesManager singleton eager-load
+    const SourcesManager = require('./sources/sources');
+    const sourcesManager = SourcesManager.getInstance();
+
+    let audioOutput = null;
+    try {
+      audioOutput = require('./audio/output');
+    } catch (e) {
+      console.warn('⚠️ Audio Output Layer nicht geladen:', e.message);
+    }
+
+    io.on('connection', (socket) => {
+      console.log(`🔗 Client verbunden: ${socket.id}`);
+
+      // Initial status to the new client
+      sourcesManager.whenReady().then(() => {
+        socket.emit('playerStatus', {
+          status: 'connected',
+          app: 'LibreBeatbox',
+          activeSource: sourcesManager.activeSourceId,
+          isPlaying: !!sourcesManager.isPlaying,
+          track: sourcesManager.currentTrack,
+          volume: audioOutput ? Math.round((audioOutput.volume || 0.75) * 100) : 75,
+          muted: audioOutput ? !!audioOutput.muted : false
+        });
+
+        socket.emit('sourceChanged', {
+          sourceId: sourcesManager.activeSourceId,
+          sourceName: sourcesManager.activeSourceId
+            ? (sourcesManager.sources[sourcesManager.activeSourceId] || {}).name
+            : null
+        });
+      });
+
+      // ── Command handling from Pi Display / web UI ──
+      socket.on('player/connect', () => {
+        socket.emit('playerStatus', { status: 'connected', app: 'LibreBeatbox' });
+      });
+
+      socket.on('player/play', async () => {
+        try {
+          await sourcesManager.resume();
+        } catch (e) { console.warn('socket play:', e.message); }
+      });
+
+      socket.on('player/pause', async () => {
+        try {
+          await sourcesManager.pause();
+        } catch (e) { console.warn('socket pause:', e.message); }
+      });
+
+      socket.on('player/stop', () => {
+        sourcesManager.stop();
+      });
+
+      socket.on('volume/set', (data) => {
+        const level = Math.max(0, Math.min(100, parseInt(data && (data.level ?? data.value) || 75, 10)));
+        if (audioOutput) {
+          audioOutput.setVolume(level / 100, !!data.muted);
+        }
+        io.emit('volumeChanged', { value: level, muted: !!(data && data.muted) });
+      });
+
+      socket.on('source/switch', async (data) => {
+        try {
+          const sourceId = data && data.sourceId;
+          const ok = await sourcesManager.setSource(sourceId);
+          if (ok) {
+            io.emit('sourceChanged', {
+              sourceId,
+              sourceName: (sourcesManager.sources[sourceId] || {}).name || sourceId
+            });
+          }
+        } catch (e) { console.warn('socket source switch:', e.message); }
+      });
+
+      socket.on('source/switchTo', async (data) => {
+        socket.emit('sourceChanged', data);
+      });
+
+      socket.on('disconnect', () => {
+        console.log(`🔌 Client getrennt: ${socket.id}`);
+      });
+    });
+
+    // ── Push playback state changes to all connected clients ──
+    sourcesManager.on('sourceChanged', (data) => {
+      io.emit('sourceChanged', { sourceId: data.id, sourceName: data.name });
+    });
+
+    // Attach state listeners to the individual sources once ready
+    sourcesManager.whenReady().then(() => {
+      Object.entries(sourcesManager.sources).forEach(([id, source]) => {
+        if (!source || typeof source.on !== 'function') return;
+
+        if (typeof source.on === 'function') source.on('playbackStarted', (track) => {
+          io.emit('trackPlaying', { track, source: id });
+        });
+        source.on('playbackPaused', () => io.emit('trackPaused', { source: id }));
+        source.on('playbackResumed', (track) => io.emit('trackPlaying', { track, source: id, resumed: true }));
+        source.on('playbackStopped', () => io.emit('trackPaused', { source: id, stopped: true }));
+        source.on('playbackFinished', (info) => io.emit('trackPaused', { source: id, finished: true, info }));
+      });
+      console.log('✅ Playback-Events an WebSocket-Clients verbunden');
+    });
+  } catch (e) {
+    console.warn('⚠️ Socket.IO nicht verfügbar:', e.message);
+  }
+
+  // Home Assistant integration (MQTT) - optional, fails gracefully
+  let ha = null;
+  try {
+    const HomeAssistantIntegration = require('./homeassistant/index');
+    if (typeof HomeAssistantIntegration === 'function') {
+      ha = new HomeAssistantIntegration({
+        hostname: process.env.MQTT_HOST || 'homeassistant.local',
+        port: parseInt(process.env.MQTT_PORT || '1883', 10)
+      });
+    }
+  } catch (e) {
+    console.warn('⚠️ Home Assistant Integration nicht geladen:', e.message);
+  }
+
+  // Eagerly initialize audio sources so the singleton is warm before requests arrive
+  try {
+    const SourcesManager = require('./sources/sources');
+    const sourcesManager = SourcesManager.getInstance();
+    sourcesManager.whenReady().then(() => {
+      console.log('✅ Audio-Quellen initialisiert:', Object.keys(sourcesManager.sources).join(', '));
+    });
+  } catch (e) {
+    console.warn('⚠️ Quellen-Initialisierung fehlgeschlagen:', e.message);
+  }
+
+  server.listen(PORT, () => {
+    console.log('');
+    console.log('🎵 LibreBeatbox v1.0.0');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log(`✅ Server läuft auf http://localhost:${PORT}`);
+    console.log(`📡 API verfügbar unter http://localhost:${PORT}/api/status`);
+    console.log('');
+  });
+
+  // Safety net: never let an async watcher/HB error kill the server
+  process.on('uncaughtException', (err) => {
+    console.error('⚠️ Uncaught Exception (Server läuft weiter):', err.message);
+  });
+  process.on('unhandledRejection', (err) => {
+    console.error('⚠️ Unhandled Rejection (Server läuft weiter):', err && err.message ? err.message : err);
+  });
+
+  // Graceful shutdown
+  process.on('SIGINT', () => {
+    console.log('\n⏹️ LibreBeatbox wird beendet...');
+    server.close(() => process.exit(0));
+  });
+}

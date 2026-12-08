@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LibreBeatbox - Pi Display</title>
+  
+  <!-- Critical CSS for fast load on Pi Display -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      color: white;
+      overflow: hidden;
+    }
+
+    /* Pi Display Container */
+    #music-player {
+      width: 640px;
+      height: 480px;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      position: relative;
+    }
+
+    /* Connection Status Bar */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 15px;
+      margin-bottom: 15px;
+      font-size: 20px;
+    }
+
+    .status-indicator {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+    }
+
+    .status-connected {
+      background: rgba(0, 230, 118, 0.2);
+      color: #00e676;
+    }
+
+    .status-connecting {
+      background: rgba(255, 255, 255, 0.1);
+      color: white;
+      font-style: italic;
+    }
+
+    .status-error {
+      background: rgba(255, 60, 85, 0.2);
+      color: #ff3d57;
+    }
+
+    /* Now Playing Display */
+    .now-playing {
+      text-align: center;
+      margin-bottom: 10px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+    }
+
+    .track-title {
+      font-size: 24px;
+      font-weight: 300;
+      margin-bottom: 5px;
+    }
+
+    .track-artist {
+      font-size: 16px;
+      opacity: 0.7;
+    }
+
+    /* Visualizer Container */
+    #visualizer-canvas {
+      width: 480px;
+      height: 120px;
+      background: linear-gradient(180deg, transparent 0%, rgba(245, 56, 224, 0.3) 100%);
+      border-radius: 12px;
+      margin: 10px 0;
+    }
+
+    /* Volume Control Section */
+    .volume-control {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .volume-label {
+      text-align: center;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    /* Touch-optimized Volume Slider */
+    #volume-slider {
+      width: 250px;
+      height: 40px;
+      background: linear-gradient(90deg, #f538e0 0%, #7a47ef 100%);
+      outline: none;
+      border: none;
+      -webkit-appearance: none;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+
+    #volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 30px;
+      height: 40px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    #volume-slider::-webkit-slider-runnable-track {
+      height: 40px;
+      background: linear-gradient(90deg, #f538e0 0%, #7a47ef 100%);
+    }
+
+    /* Source Selector Buttons */
+    .source-selector {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 30px;
+    }
+
+    .source-btn {
+      flex: 1;
+      padding: 20px 15px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      color: white;
+      font-size: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .source-btn:hover, .source-btn:focus {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .source-btn.active {
+      background: rgba(122, 71, 239, 0.8);
+      border-color: #7a47ef;
+      box-shadow: 0 0 20px rgba(122, 71, 239, 0.6);
+    }
+
+    /* Playback Controls */
+    .playback-controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: auto;
+      padding: 20px 0;
+    }
+
+    .btn-control {
+      flex: 1;
+      height: 70px;
+      border: none;
+      border-radius: 35px;
+      font-size: 18px;
+      font-weight: bold;
+      background: linear-gradient(135deg, #f538e0, #7a47ef);
+      color: white;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .btn-control:hover {
+      transform: scale(1.05);
+    }
+
+    .btn-control:active {
+      transform: scale(0.95);
+    }
+
+    .btn-stop {
+      background: linear-gradient(135deg, #ff3864, #ff4d7a) !important;
+    }
+
+    /* Connection Status Animation */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .status-connecting {
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    /* Touch feedback classes */
+    .touched {
+      transform: scale(0.95);
+      opacity: 0.8;
+    }
+
+    /* Responsive adjustments for Pi Display */
+    @media (max-width: 640px) {
+      #music-player {
+        width: 100%;
+        height: 100vh;
+        padding: 15px;
+      }
+      
+      .volume-control {
+        padding: 15px;
+      }
+
+      .track-title {
+        font-size: 22px;
+      }
+
+      #volume-slider {
+        width: 200px;
+      }
+
+      .btn-control {
+        height: 60px;
+        font-size: 16px;
+      }
+
+      .source-btn {
+        padding: 15px 10px;
+        font-size: 14px;
+      }
+    }
+
+    /* Loading Spinner */
+    .loading {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+      padding: 80px 0;
+    }
+
+    .spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      border-top-color: #7a47ef;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Connection Error Message */
+    .connection-error {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      padding: 40px;
+    }
+
+    .error-icon {
+      font-size: 80px;
+      margin-bottom: 20px;
+    }
+
+    .refresh-btn {
+      display: block;
+      margin: 20px auto;
+      padding: 15px 40px;
+      background: #7a47ef;
+      color: white;
+      border: none;
+      border-radius: 30px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .refresh-btn:hover {
+      background: #6e3ce3;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="music-player">
+    <!-- Connection Status -->
+    <div class="status-bar">
+      <span id="connection-status" class="status-indicator status-connecting">
+        Connecting to Eguf MusikCenter...
+      </span>
+      
+      <button onclick="window.location.reload()" style="background:transparent;border:none;color:white;font-size:16px;" title="Refresh Connection">
+        ↻
+      </button>
+    </div>
+
+    <!-- Now Playing Display -->
+    <div id="now-playing" class="now-playing" style="display:none;">
+      <h2 class="track-title"></h2>
+      <p class="track-artist"></p>
+    </div>
+
+    <!-- Visualizer Canvas -->
+    <canvas id="visualizer-canvas"></canvas>
+
+    <!-- Volume Control Section -->
+    <div class="volume-control">
+      <div class="volume-label" style="display:flex; justify-content:space-between;">
+        <span>Volume</span>
+        <span id="volume-level" style="font-weight:bold;">75%</span>
+      </div>
+      
+      <!-- Touch-optimized Volume Slider -->
+      <input type="range" 
+             id="volume-slider" 
+             min="0" 
+             max="100" 
+             value="75"
+             style="margin: 20px auto; display:block;">
+
+      <div id="volume-mute-indicator" class="volume-muted-label" style="display:none; text-align:center;color:#ff3d57;font-weight:bold;">
+        🔇 Muted
+      </div>
+    </div>
+
+    <!-- Source Selector -->
+    <div class="source-selector">
+      <button class="source-btn active" data-source="local">
+        📂 Local
+      </button>
+      
+      <button class="source-btn" data-source="spotify">
+        Spotify
+      </button>
+      
+      <button class="source-btn" data-source="radio">
+        📻 Radio
+      </button>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="playback-controls">
+      <button class="btn-control btn-next" title="Nächster Track">
+        ⏭️ Next
+      </button>
+      
+      <button class="btn-control" id="play-pause-btn" title="Play/Pause">
+        ▶️ PLAY
+      </button>
+      
+      <button class="btn-control btn-stop" title="Stop">
+        ⏹ Stop
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading placeholder (ausgeblendet sobald Socket.IO verbunden) -->
+  <div id="loading-spinner" class="loading" style="display:none;">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Socket.IO Client (automatisch vom Server bereitgestellt) -->
+  <script src="/socket.io/socket.io.js"></script>
+  
+  <!-- Main Client JavaScript -->
+  <script src="js/client.js"></script>
+</body>
+</html>

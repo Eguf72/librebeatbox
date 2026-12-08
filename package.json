@@ -1,0 +1,38 @@
+{
+  "name": "librebeatbox",
+  "version": "1.0.0",
+  "description": "High-quality music player for Raspberry Pi with Spotify, Internet Radio, and Home Assistant integration",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test:ha": "node scripts/test-ha-mqtt-discovery.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "raspberry-pi",
+    "music-player",
+    "home-assistant",
+    "mqtt",
+    "hifiberry",
+    "spotify",
+    "internet-radio",
+    "librebeatbox"
+  ],
+  "author": "LibreTeam",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "socket.io": "^4.7.4",
+    "mqtt": "^5.3.0",
+    "chokidar": "^3.6.0",
+    "music-metadata": "^7.14.0"
+  },
+  "optionalDependencies": {
+    "ffi-napi": "^4.0.3",
+    "ref-napi": "^3.0.3"
+  }
+}

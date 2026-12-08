@@ -1,0 +1,82 @@
+/**
+ * Local Media API Routes
+ * Scan and play local media files (USB, NAS, local directories)
+ */
+
+const express = require('express');
+const router = express.Router();
+
+// Singleton SourcesManager instance
+const SourcesManager = require('../sources/sources');
+let sourcesInstance = null;
+
+function getSources() {
+  if (!sourcesInstance) {
+    sourcesInstance = SourcesManager.getInstance();
+  }
+  return sourcesInstance;
+}
+
+// Await async initialization (race-condition safe)
+function getSourcesReady() {
+  return getSources().whenReady();
+}
+
+// GET /api/local - Local source info
+router.get('/', (req, res) => {
+  const sources = getSources();
+  const local = sources.sources.local;
+  res.json({
+    status: 'success',
+    source: 'local',
+    name: local ? local.name : 'Local Media',
+    paths: local ? local.paths : []
+  });
+});
+
+// POST /api/local/scan - Scan local paths for media files
+// Body: { path: "/media/usb" } (optional)
+router.post('/scan', async (req, res) => {
+  try {
+    const local = getSources().sources.local;
+    if (!local) {
+      return res.status(404).json({ status: 'error', message: 'Local source not available' });
+    }
+    const result = await local.scan(req.body.path || local.paths[0]);
+    res.json({ status: 'success', result });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// GET /api/local/dir/:path - Get directory contents
+router.get('/dir/*', async (req, res) => {
+  try {
+    const local = getSources().sources.local;
+    if (!local) {
+      return res.status(404).json({ status: 'error', message: 'Local source not available' });
+    }
+    const dirPath = req.params[0] || '/';
+    const result = await local.getDirContents(dirPath);
+    res.json({ status: 'success', result });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/local/play-file - Play a local file
+// Body: { path: "/music/song.mp3" }
+router.post('/play-file', async (req, res) => {
+  try {
+    if (!req.body.path) {
+      return res.status(400).json({ status: 'error', message: 'Missing "path" in request body' });
+    }
+    const success = await getSources().setSource('local');
+    const result = await getSources().playFromLocal(req.body.path);
+    res.json({ status: 'success', playing: !!result });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+module.exports = router;
