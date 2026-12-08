@@ -10,7 +10,7 @@
  * Regeln:
  *   - ⌂ oben links: IMMER zurück ins Hauptmenü
  *   - Now-Playing-Bar: nur im Hauptmenü sichtbar (läuft ein Track)
- *   - Track angetippt → Player-Seite (Cover, Scope, Steuerung)
+ *   - Track angetippt → Player-Seite (Cover, VU-Meter, Steuerung)
  *   - "◀ Zurück" im Player: zur vorherigen Liste
  */
 (function () {
@@ -98,10 +98,10 @@
     const backChip = $('#btn-back');
     if (name === 'player') {
       backChip.classList.remove('hidden');
-      window._scope && window._scope.setActive(state.isPlaying);
+      window._vu && window._vu.setActive(state.isPlaying);
     } else {
       backChip.classList.add('hidden');
-      window._scope && window._scope.setActive(false);
+      window._vu && window._vu.setActive(false);
     }
 
     // Screenspezifische Daten nachladen
@@ -144,7 +144,7 @@
       if (msg && msg.track) state.track = msg.track;
       if (msg && msg.source) state.activeSource = msg.source;
       renderTrackUI();
-      if (state.screen === 'player') { renderPlayer(); window._scope && window._scope.setActive(true); }
+      if (state.screen === 'player') { renderPlayer(); window._vu && window._vu.setActive(true); }
       updateNPB();
     });
 
@@ -152,7 +152,7 @@
       state.isPlaying = false;
       state.playStartAt = null;
       renderTrackUI();
-      if (state.screen === 'player') window._scope && window._scope.setActive(false);
+      if (state.screen === 'player') window._vu && window._vu.setActive(false);
       updateNPB();
     });
 
@@ -202,7 +202,7 @@
     state.isPlaying = false;
     state.playStartAt = null;
     renderTrackUI();
-    if (state.screen === 'player' && window._scope) window._scope.setActive(false);
+    if (state.screen === "player" && window._vu) window._vu.setActive(false);
     updateNPB();
   }
 
@@ -602,7 +602,7 @@
 
     // Oszilloskop anlegen (runde Röhre, HiFi-Endstufen-Optik)
     if (window.Oscilloscope) {
-      window._scope = new window.Oscilloscope($('#oscilloscope'), { round: true });
+      window._vu = new window.VuMeter(document.querySelector("#vu-meter"));
     }
 
     bind();

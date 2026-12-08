@@ -373,19 +373,19 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .pe-item.live { color: #8ef0bb; }
 
-/* ── Rundes Röhren-Oszilloskop (HiFi-Endstufe) ── */
+/* ── Rundes VU-Meter (HiFi-Endstufe) ── */
 .osc-round-wrap {
   position: relative;
   width: 150px; height: 150px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #010502;
-  /* Metall-Bezel-Ring wie an der Frontplatte */
+  background: #efe4c9;
+  /* Metall-Bezel-Ring wie an der Frontplatte, warme Glasfront */
   box-shadow:
     0 0 0 7px rgba(255,255,255,0.06),
     0 0 0 9px rgba(0,0,0,0.5),
     0 10px 26px rgba(0,0,0,0.5),
-    inset 0 0 26px rgba(20, 255, 130, 0.05);
+    inset 0 0 24px rgba(190, 140, 60, 0.10);
 }
 .osc-round-wrap::before {
   /* Glas-Reflex oben links */
@@ -393,18 +393,18 @@ input[type="range"]::-webkit-slider-thumb {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(255,255,255,0.09) 0%, transparent 38%);
+  background: linear-gradient(135deg, rgba(255,255,255,0.18) 0%, transparent 38%);
   pointer-events: none;
   z-index: 2;
 }
-#oscilloscope { width: 100%; height: 100%; display: block; border-radius: 50%; }
+#vu-meter { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .osc-label {
   position: absolute;
   top: 8px; left: 0; right: 0;
   text-align: center;
   font-size: 8px;
   letter-spacing: 2.5px;
-  color: rgba(80, 255, 150, 0.45);
+  color: rgba(70, 55, 30, 0.5);
   font-family: 'SFMono-Regular', Menlo, monospace;
   z-index: 2;
 }
