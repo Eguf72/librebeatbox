@@ -98,10 +98,10 @@
     const backChip = $('#btn-back');
     if (name === 'player') {
       backChip.classList.remove('hidden');
-      window._vu && window._vu.setActive(state.isPlaying);
+      window._meter && window._meter.setActive(state.isPlaying);
     } else {
       backChip.classList.add('hidden');
-      window._vu && window._vu.setActive(false);
+      window._meter && window._meter.setActive(false);
     }
 
     // Screenspezifische Daten nachladen
@@ -144,7 +144,7 @@
       if (msg && msg.track) state.track = msg.track;
       if (msg && msg.source) state.activeSource = msg.source;
       renderTrackUI();
-      if (state.screen === 'player') { renderPlayer(); window._vu && window._vu.setActive(true); }
+      if (state.screen === 'player') { renderPlayer(); window._meter && window._meter.setActive(true); }
       updateNPB();
     });
 
@@ -152,7 +152,7 @@
       state.isPlaying = false;
       state.playStartAt = null;
       renderTrackUI();
-      if (state.screen === 'player') window._vu && window._vu.setActive(false);
+      if (state.screen === 'player') window._meter && window._meter.setActive(false);
       updateNPB();
     });
 
@@ -202,7 +202,7 @@
     state.isPlaying = false;
     state.playStartAt = null;
     renderTrackUI();
-    if (state.screen === "player" && window._vu) window._vu.setActive(false);
+    if (state.screen === "player" && window._meter) window._meter.setActive(false);
     updateNPB();
   }
 
@@ -600,9 +600,11 @@
   document.addEventListener('DOMContentLoaded', () => {
     console.log('🎵 LibreBeatbox UI wird gestartet…');
 
-    // Oszilloskop anlegen (runde Röhre, HiFi-Endstufen-Optik)
-    if (window.Oscilloscope) {
-      window._vu = new window.VuMeter(document.querySelector("#vu-meter"));
+    // Pegel-Anzeige anlegen (4 Versionen, antippen wechselt)
+    if (window.MeterCarousel) {
+      window._meter = new window.MeterCarousel(document.querySelector("#vu-meter"), {
+        onModeChange: (label) => toast("Anzeige: " + label),
+      });
     }
 
     bind();
