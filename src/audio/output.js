@@ -509,6 +509,15 @@ class AudioOutput extends EventEmitter {
       const oldMuted = this.muted;
       this.muted = muted;
       
+      // Linux (Raspberry Pi): Lautstärke real über ALSA-Mixer setzen.
+      // Spawned players (ffplay/mpg123/aplay) nutzen den System-Mixer.
+      if (process.platform === 'linux' && (this.engine === null || !this.engine || typeof this.engine !== 'object' || !this.engine.setGain)) {
+        const pct = Math.round(finalLevel * 100);
+        try {
+          execSync(`amixer -q sset 'Master' ${pct}% 2>/dev/null || amixer -q sset 'PCM' ${pct}% 2>/dev/null || true`);
+        } catch (e) { /* Mixer optional - UI-Volume bleibt synchron */ }
+      }
+      
       // Emit volume change event for external listeners (Home Assistant sync)
       this.emit('volumeChanged', {
         value: Math.round(finalLevel * 100),

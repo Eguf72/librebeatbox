@@ -98,7 +98,7 @@ journalctl -u librebeatbox -f        # Live-Logs
 - 🏠 **Home Assistant** – MQTT-Discovery, Play/Pause/Stop/Volume/Track-Steuerung, Voice-Support
 - 🎨 **Audio-Visualizer** – animiertes Canvas-Spektrum (echte FFT-Analyse folgt)
 - 🎚️ **Volumensteuerung** – 0–100 %, synchronisiert über UI und MQTT
-- ✋ **Touch-UI** – optimiert für das Original-Raspberry-Pi-Display (640×480)
+- ✋ **Touch-UI** – optimiert für das Original-Raspberry-Pi-Display (800×480)
 
 ### Audio-Ausgabe
 - 🔊 **HiFiBerry DAC+ Plus** – via JACK/ASLib-Bindings (benötigt Pi-Hardware zum Testen)
@@ -233,7 +233,7 @@ Analog Output → Amplifier/Headphones
 
 ## 🖥️ User Interface
 
-### Pi Display 1st Gen (640×480) - Touch Optimized
+### Pi Display 1st Gen (800×480) - Touch Optimized
 
 The LibreBeatbox UI features a sleek, modern design inspired by the LibreBeatbox logo:
 

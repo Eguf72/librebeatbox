@@ -118,7 +118,7 @@ Analog Output → Amplifier/Headphones
 
 ## 🎨 User Interface
 
-### Pi Display 1st Gen (640×480) - Touch Optimized
+### Pi Display 1st Gen (800×480) - Touch Optimized
 ```
 ┌─────────────────────────────────┐
 │ Connecting to Eguf MusikCenter...│ ← Connection status

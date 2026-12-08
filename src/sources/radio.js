@@ -180,26 +180,29 @@ class RadioSource extends EventEmitter {
     }
   }
 
-  async playStation(stationId, buffer = null) {
+  /**
+   * Play a radio station by ID (uses the system player for real audio output)
+   */
+  async playStation(stationId) {
     const station = this.stations.find(s => s.id === stationId);
     
     if (!station) {
       throw new Error('Station not found');
     }
 
-    this.currentStation = station;
-    this.isPlaying = true;
+    // Real playback through the system player (ffplay/afplay)
+    const ok = await this.play(station);
     
-    // Play stream
-    await this.playStream(station.url, buffer);
+    if (ok) {
+      this.currentStation = station;
+      this.emit('stationPlaying', {
+        id: stationId,
+        name: station.name,
+        category: station.category
+      });
+    }
     
-    this.emit('stationPlaying', {
-      id: stationId,
-      name: station.name,
-      category: station.category
-    });
-    
-    return true;
+    return ok;
   }
 
   async playStream(streamUrl, options = {}) {
