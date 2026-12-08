@@ -594,6 +594,30 @@
 
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());
+
+    // Display-Rotation (0/90/180/270)
+    $$('#rot-seg .chip').forEach((btn) => {
+      btn.addEventListener('click', () => setRotation(parseInt(btn.dataset.rot, 10)));
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); setRotation(parseInt(btn.dataset.rot, 10)); }, { passive: false });
+    });
+  }
+
+  /** Display-Rotation setzen (Oberfläche im Einbau gedreht) */
+  function setRotation(deg) {
+    [0, 90, 180, 270].forEach((d) => {
+      document.documentElement.classList.toggle('rot-' + d, d === deg);
+    });
+    try { localStorage.setItem('lb.rotate', String(deg)); } catch (e) {}
+    $$('#rot-seg .chip').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.rot, 10) === deg));
+    toast(deg === 0 ? 'Display: Normal' : 'Display: ' + deg + '° gedreht');
+    window._meter && window._meter.setActive(state.isPlaying);
+  }
+
+  function initRotation() {
+    let deg = 0;
+    try { deg = parseInt(localStorage.getItem('lb.rotate') || '0', 10) || 0; } catch (e) {}
+    document.documentElement.classList.toggle('rot-' + deg, deg !== 0);
+    $$('#rot-seg .chip').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.rot, 10) === deg));
   }
 
   // ════════ INIT ════════
@@ -608,6 +632,7 @@
     }
 
     bind();
+    initRotation();
     showScreen('home');
     connect();
 

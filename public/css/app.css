@@ -31,6 +31,26 @@ body {
   user-select: none;
 }
 
+/* ── Display-Rotation (Einstellungen) ──
+   180°: ganze Seite kopfüber – Maße bleiben, nur um 180° gedreht.
+   90°/270°: Viewport wird getauscht (Breite↔Höhe) und das APP-Fenster
+   zentriert gedreht – Touch-Events folgen der Transformation korrekt. */
+html.rot-180 body { transform: rotate(180deg); }
+html.rot-90 body,
+html.rot-270 body {
+  position: fixed;
+  top: 50%; left: 50%;
+  width: 100vh; height: 100vw;
+  transform-origin: center;
+}
+html.rot-90 body { transform: translate(-50%, -50%) rotate(90deg); }
+html.rot-270 body { transform: translate(-50%, -50%) rotate(270deg); }
+html.rot-90 #app, html.rot-270 #app { height: 100vw; max-width: none; }
+
+html.rot-90 body, html.rot-270 body, html.rot-180 body {
+  background: radial-gradient(800px 1200px at 20% -10%, #26264a 0%, var(--bg-1) 45%, var(--bg-0) 100%);
+}
+
 #app {
   height: 100vh;
   max-width: 800px;
@@ -273,6 +293,19 @@ body {
 
 .settings-row-inline { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
 .readout { font-size: 15px; font-weight: 700; color: var(--accent-2); }
+
+/* ── Display-Rotation-Auswahl ── */
+.rot-seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.rot-seg .chip { flex: 1; min-width: 64px; text-align: center; padding: 12px 8px; font-size: 14px; border-radius: 12px; }
+.rot-seg .chip.active {
+  background: linear-gradient(145deg, var(--accent-2), var(--accent));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(122,71,239,0.4);
+}
+.rot-hint { margin-top: 10px; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+.rot-hint b { color: #cbb8ff; }
 
 .kv-list { font-size: 13px; line-height: 1.9; }
 .kv-list .kv { display: flex; justify-content: space-between; gap: 14px; }
