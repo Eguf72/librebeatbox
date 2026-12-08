@@ -4,17 +4,22 @@
 #  Pi 3 (1GB) / Pi 4 (4GB) · HiFiBerry DAC+ Plus · Home Assistant MQTT
 #
 #  One-Command per SSH:
-#    ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/<USER>/librebeatbox/main/scripts/install.sh | sudo bash -s --"
-#
-#  Optional mit HiFiBerry-Konfiguration:
-#    ssh pi@raspberrypi "curl -fsSL .../install.sh | sudo bash -s -- --hifiberry"
+#    ssh oliver@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s --"
 #
 #  Flags:
-#    --hifiberry   Aktiviert dtoverlay=hifiberry-dacplus in /boot/config.txt
-#    --branch X    Anderer Branch klonen (default: main)
-#    --repo URL    Eigenes Repo (default: automatisch erkannt)
-#    --dir PFAD    Installationsverzeichnis (default: /opt/librebeatbox)
-#    --no-service  Kein systemd-Dienst einrichten
+#    --gui          Minimal-GUI + Kiosk erzwingen (auch wenn X schon da ist)
+#    --no-gui       Keine GUI installieren (reiner Headless-Server)
+#    --hifiberry    Aktiviert dtoverlay=hifiberry-dacplus in /boot/config.txt
+#    --branch X     Anderer Branch klonen (default: main)
+#    --repo URL     Eigenes Repo (default: Eguf72/librebeatbox)
+#    --dir PFAD     Installationsverzeichnis (default: /opt/librebeatbox)
+#    --no-service   Kein systemd-Dienst einrichten
+#
+#  GUI-Verhalten (auto):
+#    Raspberry Pi OS Lite (ohne X): installiert MINIMALES Grafik-Stack
+#      (X11, openbox, lightdm, Chromium) und zeigt die Web-UI automatisch
+#      im Vollbild-Kiosk auf dem angeschlossenen Bildschirm/Pi-Display.
+#    Raspberry Pi OS Desktop (X vorhanden): nichts zusätzlich installiert.
 # ============================================================================
 set -euo pipefail
 
@@ -25,14 +30,17 @@ INSTALL_DIR="/opt/librebeatbox"
 SERVICE_NAME="librebeatbox"
 ENABLE_HIFIBERRY=0
 CREATE_SERVICE=1
+GUI_MODE="auto"   # auto | yes | no
 
 # ── Flags parsen ────────────────────────────────────────────────────────────
 while [ $# -gt 0 ]; do
   case "$1" in
-    --hifiberry) ENABLE_HIFIBERRY=1 ;;
-    --branch)    BRANCH="$2"; shift ;;
-    --repo)      REPO_URL="$2"; shift ;;
-    --dir)       INSTALL_DIR="$2"; shift ;;
+    --gui)        GUI_MODE="yes" ;;
+    --no-gui)     GUI_MODE="no" ;;
+    --hifiberry)  ENABLE_HIFIBERRY=1 ;;
+    --branch)     BRANCH="$2"; shift ;;
+    --repo)       REPO_URL="$2"; shift ;;
+    --dir)        INSTALL_DIR="$2"; shift ;;
     --no-service) CREATE_SERVICE=0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
   esac
@@ -61,7 +69,6 @@ fi
 # Ziel-Benutzer für den Dienst (nicht root!)
 SERVICE_USER="${SUDO_USER:-}"
 if [ -z "$SERVICE_USER" ] || [ "$SERVICE_USER" = "root" ]; then
-  # Ersten regulären Benutzer mit Home-Verzeichnis finden (pi, alex, ...)
   for U in pi "$(logname 2>/dev/null || true)"; do
     if [ -n "$U" ] && id "$U" &>/dev/null; then SERVICE_USER="$U"; break; fi
   done
@@ -78,49 +85,54 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.0
+            Raspberry Pi Musik-Player  ·  Installer v1.1
 BANNER
 echo -e "${NC}"
 
-# ── Pi-Modell erkennen ──────────────────────────────────────────────────────
+# ── Pi & OS erkennen ────────────────────────────────────────────────────────
 PI_MODEL="Raspberry Pi"
 [ -f /proc/device-tree/model ] && PI_MODEL="$(tr -d '\0' < /proc/device-tree/model)"
 info "Erkannt: $PI_MODEL"
 info "Benutzer: $SERVICE_USER · Verzeichnis: $INSTALL_DIR · Branch: $BRANCH"
 
-# ── Schritt 1: System vorbereiten ───────────────────────────────────────────
-step "1/8  Systempakete aktualisieren"
+OS_VERSION_ID=""
+[ -f /etc/os-release ] && OS_VERSION_ID="$(. /etc/os-release && echo "${VERSION_ID:-}")"
+
+# Hat das System bereits X11? (Raspberry Pi OS Desktop → ja, Lite → nein)
+has_x11() {
+  dpkg-query -W -f='${Status}' xserver-xorg-core 2>/dev/null | grep -q "install ok installed"
+}
+
+NEED_GUI=0
+case "$GUI_MODE" in
+  yes) NEED_GUI=1 ;;
+  no)  NEED_GUI=0 ;;
+  auto)
+    if has_x11; then
+      NEED_GUI=0
+      info "X11 vorhanden – Desktop-System erkannt, GUI-Schritt wird übersprungen"
+    else
+      NEED_GUI=1
+      info "Kein X11 vorhanden – Lite-System erkannt, minimales GUI wird installiert"
+    fi
+    ;;
+esac
+
 export DEBIAN_FRONTEND=noninteractive
+
+# ── Schritt 1: System vorbereiten ───────────────────────────────────────────
+step "1/9  Systempakete aktualisieren"
 apt-get update -qq
 apt-get install -y -qq git curl ca-certificates avahi-daemon > /dev/null
 log "Basis-Pakete installiert"
 
 # ── Schritt 2: Audio-Pakete (echte Abspieler für Local & Radio) ─────────────
-step "2/8  Audio-Abhängigkeiten installieren"
-# ffmpeg (= ffplay) spielt FLAC/OGG/WAV, mpg123 spielt MP3 – beide über ALSA
+step "2/9  Audio-Abhängigkeiten installieren"
 apt-get install -y -qq alsa-utils ffmpeg mpg123 > /dev/null
 log "alsa-utils, ffmpeg (ffplay), mpg123 installiert"
 
-# ── Schritt 3: HiFiBerry DAC+ aktivieren (optional) ────────────────────────
-if [ "$ENABLE_HIFIBERRY" -eq 1 ]; then
-  step "3/8  HiFiBerry DAC+ aktivieren"
-  CFG="/boot/firmware/config.txt"
-  [ -f "$CFG" ] || CFG="/boot/config.txt"
-  if [ -f "$CFG" ]; then
-    # Alte interne Audio-Overlays deaktivieren, HiFiBerry aktivieren
-    sed -i 's/^dtparam=audio=on/#dtparam=audio=on   # deaktiviert durch LibreBeatbox-Installer/' "$CFG"
-    grep -q '^dtoverlay=hifiberry-dacplus' "$CFG" || \
-      echo 'dtoverlay=hifiberry-dacplus' >> "$CFG"
-    log "HiFiBerry DAC+ Overlay in $CFG gesetzt (Neustart erforderlich)"
-  else
-    warn "config.txt nicht gefunden – HiFiBerry-Overlay übersprungen"
-  fi
-else
-  info "3/8  HiFiBerry übersprungen (Flag --hifiberry nicht gesetzt)"
-fi
-
-# ── Schritt 4: Node.js LTS ──────────────────────────────────────────────────
-step "4/8  Node.js 20.x LTS installieren"
+# ── Schritt 3: Node.js LTS ──────────────────────────────────────────────────
+step "3/9  Node.js 20.x LTS installieren"
 NEED_NODE=1
 if command -v node >/dev/null 2>&1; then
   NODE_MAJOR="$(node -v | sed 's/^v\([0-9]*\).*/\1/')"
@@ -141,8 +153,117 @@ if [ "$NEED_NODE" -eq 1 ]; then
   fi
 fi
 
-# ── Schritt 5: Projekt klonen / aktualisieren ──────────────────────────────
-step "5/8  LibreBeatbox nach $INSTALL_DIR"
+# ── Schritt 4: Minimales GUI + Kiosk (Lite-Systeme) ────────────────────────
+if [ "$NEED_GUI" -eq 1 ]; then
+  step "4/9  Minimale grafische Oberfläche installieren (Lite → Kiosk)"
+  # Absichtlich mit --no-install-recommends: nur das Nötigste (~150 MB statt
+  # ~1,5 GB für das komplette Desktop-Image).
+  #   xserver-xorg-core + fbdev : minimales X11 ( framebuffer, kein 3D-Desktop )
+  #   libinput                  : Touch-Steuerung (Pi Display / Touchscreen)
+  #   openbox                   : winziger Window-Manager (~3 MB)
+  #   lightdm                   : Autologin auf den Desktop ohne Tastatur
+  #   fonts-dejavu-core         : Basis-Fonts für die UI
+  apt-get install -y -qq --no-install-recommends \
+    xserver-xorg-core \
+    xserver-xorg-video-fbdev \
+    xserver-xorg-input-libinput \
+    xinit \
+    openbox \
+    lightdm \
+    fonts-dejavu-core > /dev/null
+  log "Minimales X11 + openbox + lightdm installiert"
+
+  # Chromium (Kiosk-Browser) – RPi-Repo heißt 'chromium-browser', Debian 'chromium'
+  if apt-get install -y -qq chromium-browser > /dev/null 2>&1; then
+    CHROMIUM_BIN="$(command -v chromium-browser)"
+    log "Chromium installiert: $CHROMIUM_BIN"
+  elif apt-get install -y -qq chromium > /dev/null 2>&1; then
+    CHROMIUM_BIN="$(command -v chromium)"
+    log "Debian-Chromium installiert: $CHROMIUM_BIN"
+  else
+    CHROMIUM_BIN=""
+    warn "Chromium nicht verfügbar – Kiosk-Modus übersprungen (UI via Netzwerk-Browser nutzbar)"
+  fi
+
+  # ── Kiosk-Konfiguration ──
+  if [ -n "$CHROMIUM_BIN" ]; then
+    # LightDM: direkter Autologin ohne Passwort (kein Tastatur-Eingriff nötig)
+    mkdir -p /etc/lightdm/lightdm.conf.d
+    cat > /etc/lightdm/lightdm.conf.d/50-librebeatbox-kiosk.conf <<EOF
+[Seat:*]
+autologin-user=${SERVICE_USER}
+autologin-user-timeout=0
+user-session=openbox
+EOF
+    getent group autologin >/dev/null 2>&1 && usermod -aG autologin "$SERVICE_USER" 2>/dev/null || true
+
+    # openbox Autostart: Bildschirm nicht abschalten + Kiosk-URL starten
+    USER_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
+    OB_DIR="${USER_HOME}/.config/openbox"
+    mkdir -p "$OB_DIR"
+    cat > "${OB_DIR}/autostart" <<EOF
+# LibreBeatbox Kiosk-Autostart
+xset -dpms
+xset s off
+
+# Warten, bis der LibreBeatbox-Server antwortet (max. 60 s)
+for i in \$(seq 1 60); do
+  curl -fs http://localhost:3000/api/status >/dev/null 2>&1 && break
+  sleep 1
+done
+
+${CHROMIUM_BIN} --kiosk --noerrdialogs --disable-infobars \\
+  --no-first-run --no-default-browser-check \\
+  --disable-features=Translate,TranslateUI \\
+  --disk-cache-dir=/tmp/chromium-cache \\
+  --overscroll-history-navigation=0 --disable-pinch \\
+  --app=http://localhost:3000 >/dev/null 2>&1 &
+EOF
+    chown -R "$SERVICE_USER":"$SERVICE_USER" "${USER_HOME}/.config" 2>/dev/null \
+      || chown -R "$SERVICE_USER" "${USER_HOME}/.config"
+
+    # Boot-Ziel auf grafisch stellen
+    systemctl set-default graphical.target
+    log "Kiosk konfiguriert: Autologin → openbox → Chromium im Vollbild"
+    info "Nach dem Boot zeigt der Bildschirm automatisch http://localhost:3000"
+
+    # Bullseye-only: etwas mehr GPU-Speicher für Chromium (Bookworm nutzt KMS)
+    if [ "${OS_VERSION_ID%%.*}" = "11" ] && [ -f /boot/config.txt ] \
+       && ! grep -q '^gpu_mem=' /boot/config.txt; then
+      echo 'gpu_mem=128' >> /boot/config.txt
+      log "gpu_mem=128 in /boot/config.txt gesetzt (Bullseye)"
+    fi
+
+    REBOOT_HINT=1
+  fi
+else
+  if [ "$GUI_MODE" = "no" ]; then
+    info "4/9  GUI übersprungen (--no-gui)"
+  else
+    info "4/9  Desktop-System erkannt – GUI bereits vorhanden, nichts zu tun"
+  fi
+fi
+
+# ── Schritt 5: HiFiBerry DAC+ aktivieren (optional) ────────────────────────
+if [ "$ENABLE_HIFIBERRY" -eq 1 ]; then
+  step "5/9  HiFiBerry DAC+ aktivieren"
+  CFG="/boot/firmware/config.txt"
+  [ -f "$CFG" ] || CFG="/boot/config.txt"
+  if [ -f "$CFG" ]; then
+    sed -i 's/^dtparam=audio=on/#dtparam=audio=on   # deaktiviert durch LibreBeatbox-Installer/' "$CFG"
+    grep -q '^dtoverlay=hifiberry-dacplus' "$CFG" || \
+      echo 'dtoverlay=hifiberry-dacplus' >> "$CFG"
+    log "HiFiBerry DAC+ Overlay in $CFG gesetzt (Neustart erforderlich)"
+    REBOOT_HINT=1
+  else
+    warn "config.txt nicht gefunden – HiFiBerry-Overlay übersprungen"
+  fi
+else
+  info "5/9  HiFiBerry übersprungen (Flag --hifiberry nicht gesetzt)"
+fi
+
+# ── Schritt 6: Projekt klonen / aktualisieren ──────────────────────────────
+step "6/9  LibreBeatbox nach $INSTALL_DIR"
 if [ -d "$INSTALL_DIR/.git" ]; then
   cd "$INSTALL_DIR"
   git fetch --all -q
@@ -156,8 +277,8 @@ else
   log "Repository geklonnt"
 fi
 
-# ── Schritt 6: npm-Abhängigkeiten ───────────────────────────────────────────
-step "6/8  npm-Abhängigkeiten installieren (Pi-optimiert)"
+# ── Schritt 7: npm-Abhängigkeiten ───────────────────────────────────────────
+step "7/9  npm-Abhängigkeiten installieren (Pi-optimiert)"
 if command -v npm >/dev/null 2>&1; then
   npm ci --omit=dev --no-audit --no-fund --loglevel=error 2>/dev/null \
     || npm install --omit=dev --no-audit --no-fund --loglevel=error
@@ -167,8 +288,8 @@ else
   exit 1
 fi
 
-# ── Schritt 7: Konfiguration & Berechtigungen ──────────────────────────────
-step "7/8  Konfiguration anlegen"
+# ── Schritt 8: Konfiguration & Berechtigungen ──────────────────────────────
+step "8/9  Konfiguration anlegen"
 if [ ! -f .env ] && [ -f .env.example ]; then
   cp .env.example .env
   log ".env aus Vorlage erstellt (Broker/Passwort bei Bedarf anpassen)"
@@ -177,9 +298,9 @@ chown -R "$SERVICE_USER":"$SERVICE_USER" "$INSTALL_DIR" 2>/dev/null \
   || chown -R "$SERVICE_USER" "$INSTALL_DIR"
 log "Besitzer: $SERVICE_USER"
 
-# ── Schritt 8: systemd-Dienst ───────────────────────────────────────────────
+# ── Schritt 9: systemd-Dienst ───────────────────────────────────────────────
 if [ "$CREATE_SERVICE" -eq 1 ]; then
-  step "8/8  systemd-Dienst einrichten"
+  step "9/9  systemd-Dienst einrichten"
   cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
 Description=LibreBeatbox Musik-Player
@@ -212,7 +333,7 @@ EOF
     warn "Dienst noch nicht aktiv – Log: journalctl -u $SERVICE_NAME -f"
   fi
 else
-  info "8/8  systemd-Dienst übersprungen (--no-service)"
+  info "9/9  systemd-Dienst übersprungen (--no-service)"
 fi
 
 # ── Abschluss ───────────────────────────────────────────────────────────────
@@ -230,7 +351,8 @@ echo -e "                      (MQTT-Broker in ${INSTALL_DIR}/.env konfigurieren
 echo ""
 echo -e "  Dienst verwalten:   ${CYAN}sudo systemctl {start|stop|restart} $SERVICE_NAME${NC}"
 echo -e "  Logs ansehen:       ${CYAN}journalctl -u $SERVICE_NAME -f${NC}"
-if [ "$ENABLE_HIFIBERRY" -eq 1 ]; then
-  echo -e "\n  ${YELLOW}⚠️  HiFiBerry-Overlay gesetzt – bitte einmal neu starten: sudo reboot${NC}"
+if [ "${REBOOT_HINT:-0}" -eq 1 ]; then
+  echo -e "\n  ${YELLOW}⚠️  System-Konfiguration geändert – bitte einmal neu starten: sudo reboot${NC}"
+  echo -e "  ${YELLOW}   Danach zeigt der Bildschirm automatisch die LibreBeatbox-UI.${NC}"
 fi
 echo ""

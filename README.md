@@ -37,6 +37,17 @@ ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebea
 # Mit HiFiBerry DAC+ Plus Aktivierung (Overlay in /boot/config.txt)
 ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --hifiberry"
 
+# Auf Raspberry Pi OS **Lite**: installiert automatisch ein MINIMALES GUI
+# (X11 + openbox + lightdm + Chromium, ~150 MB statt ~1,5 GB) und zeigt die
+# Web-UI nach dem Boot automatisch im Vollbild-Kiosk auf dem Pi-Display.
+
+# Auf Raspberry Pi OS **Desktop**: nichts zusätzlich installiert (X da).
+
+# GUI-Kontrolle:
+#   --gui      Kiosk-GUI erzwingen (auch wenn X schon da ist)
+#   --no-gui   Keine GUI – reiner Headless-Server
+ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --no-gui"
+
 # Ohne systemd-Dienst (nur Dateien + Abhängigkeiten)
 ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --no-service"
 
@@ -45,16 +56,17 @@ ssh pi@raspberrypi "curl -fsSL ... | sudo bash -s -- --branch dev --dir /home/pi
 ```
 
 <details>
-<summary><b>Was der Installer macht</b> (7-8 automatische Schritte)</summary>
+<summary><b>Was der Installer macht</b> (9 automatische Schritte)</summary>
 
 1. ✅ Systempakete aktualisieren (git, curl, avahi)
 2. ✅ Audio-Abhängigkeiten: `alsa-utils`, `ffmpeg` (ffplay), `mpg123`
-3. 🔌 Optional: HiFiBerry DAC+ Overlay (`--hifiberry`, Neustart nötig)
-4. ✅ Node.js 20 LTS (NodeSource, mit apt-Fallback); übersprungen falls ≥18 vorhanden
-5. ✅ Repo nach `/opt/librebeatbox` klonen (oder bestehende Installation aktualisieren)
-6. ✅ `npm ci --omit=dev` (Pi-RAM-optimiert)
-7. ✅ `.env` aus Vorlage anlegen
-8. ✅ systemd-Dienst `librebeatbox.service` (Auto-Start nach Boot, `Restart=always`)
+3. ✅ Node.js 20 LTS (NodeSource, mit apt-Fallback); übersprungen falls ≥18 vorhanden
+4. 🖥️ **Lite-System:** minimales GUI (X11, openbox, lightdm, `--no-install-recommends`) + Chromium-Kiosk → Autologin ohne Tastatur, Web-UI im Vollbild auf dem angeschlossenen Bildschirm; bootet danach direkt in die UI. **Desktop-System:** wird erkannt und übersprungen.
+5. 🔌 Optional: HiFiBerry DAC+ Overlay (`--hifiberry`, Neustart nötig)
+6. ✅ Repo nach `/opt/librebeatbox` klonen (oder bestehende Installation aktualisieren)
+7. ✅ `npm ci --omit=dev` (Pi-RAM-optimiert)
+8. ✅ `.env` aus Vorlage anlegen
+9. ✅ systemd-Dienst `librebeatbox.service` (Auto-Start nach Boot, `Restart=always`, `audio`-Gruppe)
 
 </details>
 
