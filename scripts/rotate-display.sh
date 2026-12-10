@@ -143,7 +143,8 @@ fi
 if [ "$DRIVER" = "LEGACY" ]; then
   # Legacy: display_rotate (0/1/2/3) idempotent in config.txt
   if grep -qE '^[#]?\s*display_rotate=' "$CFG_FILE"; then
-    sed -i -E "s/^[#]?\s*display_rotate=[0-9]*/display_rotate=${LEG}/" "$CFG_FILE"
+    sed -i.bak -E "s/^[#]?\s*display_rotate=[0-9]*/display_rotate=${LEG}/" "$CFG_FILE"
+    rm -f "$CFG_FILE.bak"
   else
     printf '\ndisplay_rotate=%s\n' "$LEG" >> "$CFG_FILE"
   fi
@@ -172,11 +173,13 @@ elif echo "$CONN" | grep -q '^DSI'; then
     case "$ANGLE" in
       180)
         if ! grep -qE '^dtoverlay=vc4-kms-dsi-7inch.*invx' "$CFG_FILE"; then
-          sed -i 's/^dtoverlay=vc4-kms-dsi-7inch$/dtoverlay=vc4-kms-dsi-7inch,invx,invy/' "$CFG_FILE"
+          sed -i.bak 's/^dtoverlay=vc4-kms-dsi-7inch$/dtoverlay=vc4-kms-dsi-7inch,invx,invy/' "$CFG_FILE"
+          rm -f "$CFG_FILE.bak"
         fi
         ;;
       0)
-        sed -i 's/^\(dtoverlay=vc4-kms-dsi-7inch\),invx,invy/\1/' "$CFG_FILE"
+        sed -i.bak 's/^\(dtoverlay=vc4-kms-dsi-7inch\),invx,invy/\1/' "$CFG_FILE"
+          rm -f "$CFG_FILE.bak"
         ;;
       # 90/270: swapxy-Varianten (experimental)
       90)
