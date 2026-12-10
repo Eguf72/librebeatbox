@@ -153,12 +153,9 @@ if [ "$DRIVER" = "LEGACY" ]; then
   echo "MSG=Legacy-Rotation ${ANGLE}° gespeichert – Neustart nötig (sudo reboot)"
 elif echo "$CONN" | grep -q '^DSI'; then
   # VC4 + DSI: Mode-Token MIT Auflösung (sonst wird rotate ignoriert!)
-  LINE_C=$(printf '%s' "$LINE" | sed -E '
-    s/[ ]*video=[^ ]*(rotate=[0-9]*|panel_orientation=)[^ ]*//g;
-    s/[ ]*,?panel_orientation=[a-z_]+//g;
-    s/[ ]{2,}/ /g;
-    s/,$//
-  ')
+  # Strip: ALLE Tokens des Konnektors (auch leere Mode-Tokens)
+  LINE_C=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g")
+  LINE_C=$(printf '%s' "$LINE_C" | sed -E 's/[ ]{2,}/ /g; s/,$//')
   if [ "$ANGLE" = "0" ]; then
     TOKEN="video=${CONN}:800x480@60"
   else
@@ -193,16 +190,13 @@ elif echo "$CONN" | grep -q '^DSI'; then
   echo "MSG=Plane-Flip ${ANGLE}° gespeichert (cmdline video ${TOKEN#*=}) – Neustart nötig (sudo reboot)"
 else
   # HDMI & Co: rotate= direkt im video-Token
-  LINE_C=$(printf '%s' "$LINE" | sed -E '
-    s/[ ]*video=[^ ]*(rotate=[0-9]*|panel_orientation=)[^ ]*//g;
-    s/[ ]*,?panel_orientation=[a-z_]+//g;
-    s/[ ]{2,}/ /g;
-    s/,$//
-  ')
+  # Strip: ALLE Tokens des Konnektors (auch leere Mode-Tokens)
+  LINE_C=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g")
+  LINE_C=$(printf '%s' "$LINE_C" | sed -E 's/[ ]{2,}/ /g; s/,$//')
   if [ "$ANGLE" = "0" ]; then
     :
   else
-    TOKEN="video=${CONN}:rotate=${ANGLE}_"
+    TOKEN="video=${CONN}:rotate=${ANGLE}"
     LINE_C=$(printf '%s %s' "$LINE_C" "$TOKEN")
   fi
   printf '%s\n' "$LINE_C" > "$CMD_FILE"
