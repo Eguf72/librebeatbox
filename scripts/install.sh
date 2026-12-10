@@ -85,7 +85,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.1
+            Raspberry Pi Musik-Player  ·  Installer v1.2
 BANNER
 echo -e "${NC}"
 
@@ -170,8 +170,9 @@ if [ "$NEED_GUI" -eq 1 ]; then
     xinit \
     openbox \
     lightdm \
+    unclutter \
     fonts-dejavu-core > /dev/null
-  log "Minimales X11 + openbox + lightdm installiert"
+  log "Minimales X11 + openbox + lightdm + unclutter installiert"
 
   # Chromium (Kiosk-Browser) – RPi-Repo heißt 'chromium-browser', Debian 'chromium'
   if apt-get install -y -qq chromium-browser > /dev/null 2>&1; then
@@ -187,6 +188,25 @@ if [ "$NEED_GUI" -eq 1 ]; then
 
   # ── Kiosk-Konfiguration ──
   if [ -n "$CHROMIUM_BIN" ]; then
+    # Chromium-Policies: Übersetzungs-Popup & Störquellen dauerhaft AUS
+    # (gilt für das Debian- und das Raspberry-Pi-Chromium-Paket)
+    for POLDIR in /etc/chromium-browser/policies/managed /etc/chromium/policies/managed; do
+      mkdir -p "$POLDIR"
+      cat > "$POLDIR/99-librebeatbox.json" <<'JSON'
+{
+  "TranslateEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "PasswordManagerEnabled": false,
+  "SearchSuggestEnabled": false,
+  "BrowserSignin": 0,
+  "MetricsReportingEnabled": false,
+  "SpellCheckEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false
+}
+JSON
+    done
+    log "Chromium-Policies gesetzt (Übersetzung/Auto-Popups aus)"
+
     # LightDM: direkter Autologin ohne Passwort (kein Tastatur-Eingriff nötig)
     mkdir -p /etc/lightdm/lightdm.conf.d
     cat > /etc/lightdm/lightdm.conf.d/50-librebeatbox-kiosk.conf <<EOF
@@ -197,12 +217,17 @@ user-session=openbox
 EOF
     getent group autologin >/dev/null 2>&1 && usermod -aG autologin "$SERVICE_USER" 2>/dev/null || true
 
-    # openbox Autostart: Bildschirm nicht abschalten + Kiosk-URL starten
+    # openbox Autostart: Cursor ausblenden, Bildschirm nicht abschalten,
+    # Kiosk-URL starten
     USER_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
     OB_DIR="${USER_HOME}/.config/openbox"
     mkdir -p "$OB_DIR"
     cat > "${OB_DIR}/autostart" <<EOF
 # LibreBeatbox Kiosk-Autostart
+
+# Mauszeiger ausblenden (Touch-Display) – sofort, nicht erst nach Leerlauf
+unclutter -idle 0 -root >/dev/null 2>&1 &
+
 xset -dpms
 xset s off
 
@@ -214,7 +239,10 @@ done
 
 ${CHROMIUM_BIN} --kiosk --noerrdialogs --disable-infobars \\
   --no-first-run --no-default-browser-check \\
-  --disable-features=Translate,TranslateUI \\
+  --lang=de \\
+  --disable-session-crashed-bubble --hide-crash-restore-bubble \\
+  --password-store=basic \\
+  --disable-features=Translate,TranslateUI,TranslateMessage \\
   --disk-cache-dir=/tmp/chromium-cache \\
   --overscroll-history-navigation=0 --disable-pinch \\
   --app=http://localhost:3000 >/dev/null 2>&1 &
@@ -224,7 +252,7 @@ EOF
 
     # Boot-Ziel auf grafisch stellen
     systemctl set-default graphical.target
-    log "Kiosk konfiguriert: Autologin → openbox → Chromium im Vollbild"
+    log "Kiosk konfiguriert: Autologin → openbox → Chromium im Vollbild (Cursor aus, Übersetzung aus)"
     info "Nach dem Boot zeigt der Bildschirm automatisch http://localhost:3000"
 
     # Bullseye-only: etwas mehr GPU-Speicher für Chromium (Bookworm nutzt KMS)
@@ -240,7 +268,8 @@ else
   if [ "$GUI_MODE" = "no" ]; then
     info "4/9  GUI übersprungen (--no-gui)"
   else
-    info "4/9  Desktop-System erkannt – GUI bereits vorhanden, nichts zu tun"
+    info "4/9  Desktop-/X11-System erkannt – nichts zu installieren"
+    info "     (Kiosk-Patching vorhandener Setups: Installer erneut mit --gui ausführen)"
   fi
 fi
 
