@@ -43,7 +43,7 @@ class StreamingSource extends EventEmitter {
     this.serviceType = options && options.serviceType || 'spotify';
     this.clientId = process.env.SPOTIFY_CLIENT_ID || '';
     this.redirectUri = process.env.SPOTIFY_REDIRECT_URI ||
-      `http://localhost:${process.env.PORT || 3000}/api/streaming/spotify/callback`;
+      `http://127.0.0.1:${process.env.PORT || 3000}/api/streaming/spotify/callback`;
     this.clientSecret = process.env.SPOTIFY_CLIENT_SECRET || '';
 
     this.tokens = null;      // {access_token, refresh_token, expires_at}
