@@ -1041,8 +1041,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ angle }),
       }, 20000);
-      const sfx = r.immediate ? '· SOFORT aktiv' : '· Neustart nötig';
-      hint.innerHTML = '✅ ' + esc(r.message) + ' <b>' + esc(sfx) + '</b> · Konnektor: ' + esc(r.connector);
+      toast(r.message, 'ok');
       refreshSystemRotation();
     } catch (e) {
       hint.innerHTML = '❌ ' + esc(e.message || e || 'Fehler') + '<br>' + esc((e && e.hint) || '');
@@ -1052,8 +1051,21 @@
   async function refreshSystemRotation() {
     try {
       const r = await api('/api/config/rotate');
+      const saved = parseInt(r.SAVED_ROT || '0', 10);
+      const active = parseInt(r.ACTIVE_ROT || '0', 10);
+      // Highlight = gespeicherter Winkel (überlebt Reboot)
       $$('#out-rot-seg .chip').forEach((b) =>
-        b.classList.toggle('active', parseInt(b.dataset.ang, 10) === parseInt(r.ROTATE_CURRENT || '0', 10)));
+        b.classList.toggle('active', parseInt(b.dataset.ang, 10) === saved));
+      const hint = $('#out-rot-hint');
+      if (hint) {
+        if (saved !== active) {
+          hint.innerHTML = '💾 Gespeichert: <b>' + saved + '°</b> · Kernel-aktiv: ' + active +
+            '° → <b>Neustart nötig</b> (sudo reboot)';
+        } else {
+          hint.innerHTML = '✅ Aktiv: <b>' + active + '°</b> · Konnektor: ' + esc(r.CONN || '–') +
+            ' · Treiber: ' + esc(r.DRIVER || '–');
+        }
+      }
     } catch (e) {
       $$('#out-rot-seg .chip').forEach((b) => b.classList.add('hidden'));
       const hint = $('#out-rot-hint');
