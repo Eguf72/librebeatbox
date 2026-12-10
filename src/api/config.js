@@ -60,4 +60,106 @@ router.get('/audio', (req, res) => {
   res.json({ status: 'success', audio: getAudioInfo() });
 });
 
+/* GET /api/config/rotate – Status der Systemrotation (cmdline.txt) */
+router.get('/rotate', (req, res) => {
+  try {
+    const { execSync } = require('child_process');
+    const out = execSync('/usr/local/bin/librebeatbox-rotate info', {
+      encoding: 'utf8', timeout: 6000,
+    }).trim();
+    const info = {};
+    out.split('\n').forEach((l) => {
+      const [k, v] = l.split('=');
+      if (k) info[k] = v;
+    });
+    res.json({ status: 'success', ...info });
+  } catch (error) {
+    res.status(501).json({
+      status: 'error',
+      message: 'Rotier-Tool nicht installiert – Installer einmalig erneut laufen lassen (sudo)',
+    });
+  }
+});
+
+/* POST /api/config/rotate {angle} – Bildausgabe (Framebuffer) drehen */
+router.post('/rotate', (req, res) => {
+  const angle = parseInt(req.body.angle, 10);
+  if (![0, 90, 180, 270].includes(angle)) {
+    return res.status(400).json({ status: 'error', message: 'Winkel muss 0, 90, 180 oder 270 sein' });
+  }
+  const { exec } = require('child_process');
+  exec(`/usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
+    if (err) {
+      return res.status(500).json({
+        status: 'error',
+        message: 'Systemrotation fehlgeschlagen',
+        hint: 'Tool wird vom Installer eingerichtet (einmalig mit sudo laufen lassen)',
+      });
+    }
+    const info = {};
+    String(stdout).trim().split('\n').forEach((l) => {
+      const [k, ...rest] = l.split('=');
+      if (k && rest.length) info[k] = rest.join('=');
+    });
+    res.json({
+      status: 'success',
+      angle,
+      connector: info.CONN || '?',
+      immediate: info.IMMEDIATE === '1',
+      message: info.MSG || 'gesetzt',
+    });
+  });
+});
+
+// GET /api/config/rotate – Status der Systemrotation (cmdline.txt)
+router.get('/rotate', (req, res) => {
+  try {
+    const { execSync } = require('child_process');
+    const out = execSync('/usr/local/bin/librebeatbox-rotate info', {
+      encoding: 'utf8', timeout: 6000,
+    }).trim();
+    const info = {};
+    out.split('\n').forEach((l) => {
+      const [k, v] = l.split('=');
+      if (k && v !== undefined) info[k] = v;
+    });
+    res.json({ status: 'success', ...info });
+  } catch (error) {
+    res.status(501).json({
+      status: 'error',
+      message: 'Rotier-Tool nicht installiert – Installer einmalig erneut laufen lassen (sudo)',
+    });
+  }
+});
+
+// POST /api/config/rotate {angle} – Bildausgabe (Framebuffer) drehen
+router.post('/rotate', (req, res) => {
+  const angle = parseInt(req.body.angle, 10);
+  if (![0, 90, 180, 270].includes(angle)) {
+    return res.status(400).json({ status: 'error', message: 'Winkel muss 0, 90, 180 oder 270 sein' });
+  }
+  const { exec } = require('child_process');
+  exec(`/usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
+    if (err) {
+      return res.status(500).json({
+        status: 'error',
+        message: 'Systemrotation fehlgeschlagen',
+        hint: 'Tool wird vom Installer eingerichtet (einmalig mit sudo laufen lassen)',
+      });
+    }
+    const info = {};
+    String(stdout).trim().split('\n').forEach((l) => {
+      const [k, ...rest] = l.split('=');
+      if (k && rest.length) info[k] = rest.join('=');
+    });
+    res.json({
+      status: 'success',
+      angle,
+      connector: info.CONN || '?',
+      immediate: info.IMMEDIATE === '1',
+      message: info.MSG || 'gesetzt',
+    });
+  });
+});
+
 module.exports = router;

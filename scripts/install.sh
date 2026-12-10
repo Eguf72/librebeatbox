@@ -388,6 +388,20 @@ EOF
   else
     warn "Dienst noch nicht aktiv – Log: journalctl -u $SERVICE_NAME -f"
   fi
+
+  # Display-Rotations-Tool (root-helper + NOPASSWD-sudo für den Benutzer)
+  if [ -f "$INSTALL_DIR/scripts/rotate-display.sh" ]; then
+    install -m 0755 "$INSTALL_DIR/scripts/rotate-display.sh" /usr/local/bin/librebeatbox-rotate
+    printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-rotate\n' "$SERVICE_USER" \
+      > /etc/sudoers.d/0-librebeatbox-rotate
+    chmod 0440 /etc/sudoers.d/0-librebeatbox-rotate
+    if visudo -cf /etc/sudoers.d/0-librebeatbox-rotate > /dev/null 2>&1; then
+      log "Systemrotations-Tool bereit (Einstellungen → Bildausgabe)"
+    else
+      rm -f /etc/sudoers.d/0-librebeatbox-rotate
+      warn "Sudoers-Validierung fehlgeschlagen – Rotation-Button ohne Root-Wirkung"
+    fi
+  fi
 else
   info "9/9  systemd-Dienst übersprungen (--no-service)"
 fi

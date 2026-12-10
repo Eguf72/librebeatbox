@@ -780,6 +780,7 @@
 
   // ════════ EINSTELLUNGEN ════════
   async function loadSettings() {
+    refreshSystemRotation();
     // Audio-Ausgabe
     api('/api/config/audio').then((data) => {
       const a = data.audio || {};
@@ -963,6 +964,12 @@
       btn.addEventListener('touchstart', (e) => { e.preventDefault(); setRotation(parseInt(btn.dataset.rot, 10)); }, { passive: false });
     });
 
+    // Bildausgabe (Systemrotation)
+    $$('#out-rot-seg .chip').forEach((btn) => {
+      btn.addEventListener('click', () => setSystemRotation(parseInt(btn.dataset.ang, 10)));
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); setSystemRotation(parseInt(btn.dataset.ang, 10)); }, { passive: false });
+    });
+
     // ── Spotify ──
     $('#sp-login-btn').addEventListener('click', async () => {
       try {
@@ -1013,6 +1020,35 @@
     try { deg = parseInt(localStorage.getItem('lb.rotate') || '0', 10) || 0; } catch (e) {}
     document.documentElement.classList.toggle('rot-' + deg, deg !== 0);
     $$('#rot-seg .chip').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.rot, 10) === deg));
+  }
+
+  async function setSystemRotation(angle) {
+    const hint = $('#out-rot-hint');
+    hint.innerHTML = 'Wende ' + angle + '° an …';
+    try {
+      const r = await api('/api/config/rotate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ angle }),
+      }, 20000);
+      const sfx = r.immediate ? '· SOFORT aktiv' : '· Neustart nötig';
+      hint.innerHTML = '✅ ' + esc(r.message) + ' <b>' + esc(sfx) + '</b> · Konnektor: ' + esc(r.connector);
+      refreshSystemRotation();
+    } catch (e) {
+      hint.innerHTML = '❌ ' + esc(e.message || e || 'Fehler') + '<br>' + esc((e && e.hint) || '');
+    }
+  }
+
+  async function refreshSystemRotation() {
+    try {
+      const r = await api('/api/config/rotate');
+      $$('#out-rot-seg .chip').forEach((b) =>
+        b.classList.toggle('active', parseInt(b.dataset.ang, 10) === parseInt(r.ROTATE_CURRENT || '0', 10)));
+    } catch (e) {
+      $$('#out-rot-seg .chip').forEach((b) => b.classList.add('hidden'));
+      const hint = $('#out-rot-hint');
+      if (hint) hint.innerHTML = 'System-Rotations-Tool nicht installiert – Installer einmalig mit sudo neu ausführen. Nur UI-Rotation aktiv.';
+    }
   }
 
   // ════════ INIT ════════
