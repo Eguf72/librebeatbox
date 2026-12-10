@@ -193,6 +193,16 @@
         </div>
 
         <div class="settings-group">
+          <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span>Bildschirm-Tastatur</h3>
+          <div class="settings-row-inline">
+            <button id="btn-osk-toggle" class="chip">Modus: Auto</button>
+            <span class="readout" id="osk-mode-readout">auto (Touch)</span>
+          </div>
+          <p class="rot-hint">Auto: Tastatur erscheint beim Antippen eines Suchfelds
+            nur auf Geräten mit Touch. „Immer", falls sie trotz Touch fehlt.</p>
+        </div>
+
+        <div class="settings-group">
           <h3 class="settings-heading"><span class="h-ic" data-icon="sliders"></span>Audio-Ausgabe</h3>
           <div id="audio-info" class="kv-list">Lade…</div>
         </div>
@@ -265,6 +275,15 @@
     <button id="npb-toggle-play" class="npb-play" title="Play/Pause"><span data-icon="pause"></span></button>
     <span class="npb-eq"><i></i><i></i><i></i></span>
   </footer>
+
+  <!-- ══════════ ON-SCREEN-KEYBOARD (Touch-Kiosk) ══════════ -->
+  <div id="osk" class="hidden">
+    <div class="osk-head">
+      <span id="osk-target" class="osk-target">–</span>
+      <button id="osk-close" class="chip">Fertig</button>
+    </div>
+    <div id="osk-keys"></div>
+  </div>
 
 </div>
 

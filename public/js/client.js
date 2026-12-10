@@ -92,6 +92,7 @@
   // ════════ NAVIGATION ════════
   function showScreen(name) {
     state.screen = name;
+    oskClose();
 
     $$('.screen').forEach((s) => s.classList.add('hidden'));
     $('#screen-' + name).classList.remove('hidden');
@@ -781,6 +782,7 @@
   // ════════ EINSTELLUNGEN ════════
   async function loadSettings() {
     refreshSystemRotation();
+    refreshOskMode();
     // Audio-Ausgabe
     api('/api/config/audio').then((data) => {
       const a = data.audio || {};
@@ -970,6 +972,29 @@
       btn.addEventListener('touchstart', (e) => { e.preventDefault(); setSystemRotation(parseInt(btn.dataset.ang, 10)); }, { passive: false });
     });
 
+    // OSK-Modus Schalter
+    $('#btn-osk-toggle').addEventListener('click', () => {
+      let cur = 'auto';
+      try { cur = localStorage.getItem('lb.osk') || 'auto'; } catch (e) {}
+      const next = (cur === '1') ? 'auto' : '1';
+      try { localStorage.setItem('lb.osk', next); } catch (e) {}
+      refreshOskMode();
+    });
+
+    // On-Screen-Keyboard
+    $('#osk-keys').addEventListener('click', (e) => {
+      const key = e.target.closest('[data-k]');
+      if (key) oskKey(key.dataset.k);
+    });
+    $('#osk-keys').addEventListener('touchstart', (e) => {
+      const key = e.target.closest('[data-k]');
+      if (key) { e.preventDefault(); oskKey(key.dataset.k); }
+    }, { passive: false });
+    $('#osk-close').addEventListener('click', oskClose);
+    // Auto-Open beim Antippen von Suchfeldern (Touch-Geräte)
+    $('#radio-search').addEventListener('focusin', () => oskOpen($('#radio-search')));
+    $('#sp-search').addEventListener('focusin', () => oskOpen($('#sp-search')));
+
     // ── Spotify ──
     $('#sp-login-btn').addEventListener('click', async () => {
       try {
@@ -1015,6 +1040,15 @@
     window._meter && window._meter.setActive(state.isPlaying);
   }
 
+  function refreshOskMode() {
+    let cur = 'auto';
+    try { cur = localStorage.getItem('lb.osk') || 'auto'; } catch (e) {}
+    const btn = $('#btn-osk-toggle');
+    if (btn) btn.textContent = cur === '1' ? 'Modus: Immer' : 'Modus: Auto';
+    const ro = $('#osk-mode-readout');
+    if (ro) ro.textContent = cur === '1' ? 'immer einblenden (Touch erzwungen)' : 'auto (Touch)';
+  }
+
   function initRotation() {
     let deg = 0;
     try { deg = parseInt(localStorage.getItem('lb.rotate') || '0', 10) || 0; } catch (e) {}
@@ -1049,6 +1083,110 @@
       const hint = $('#out-rot-hint');
       if (hint) hint.innerHTML = 'System-Rotations-Tool nicht installiert – Installer einmalig mit sudo neu ausführen. Nur UI-Rotation aktiv.';
     }
+  }
+
+  // ════════ ON-SCREEN-KEYBOARD (Touch-Kiosk) ════════
+
+  const OSK_LETTERS = [
+    ['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ä', 'ö'],
+    ['CAPS', 'y', 'x', 'c', 'v', 'b', 'n', 'm', 'ß', 'BACK'],
+    ['NUM', 'SPACE', 'ENTER'],
+  ];
+  const OSK_NUMS = [
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+    ['.', ',', '?', '!', "'", '"', '-', '_', ':', '/'],
+    ['CAPS2', '+', '=', '&', '%', '@', '#', '*', '(', ')'],
+    ['NUM', 'SPACE', 'ENTER'],
+  ];
+
+  const osk = { target: null, shift: false, caps: false, num: false };
+
+  function oskShouldShow() {
+    try {
+      if (localStorage.getItem('lb.osk') === '1') return true;
+      if (localStorage.getItem('lb.osk') === '0') return false;
+    } catch (e) {}
+    // Auto: nur auf Touch-Geräten
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+  }
+
+  function oskOpen(inputEl) {
+    if (!inputEl || !oskShouldShow()) return;
+    osk.target = inputEl;
+    osk.shift = false;
+    try { inputEl.focus(); } catch (e) {}
+    oskRender();
+    const head = $('#osk-target');
+    if (head) head.textContent = (inputEl.placeholder || 'Eingabe') + ': ' + (inputEl.value || '');
+    $('#osk').classList.remove('hidden');
+  }
+
+  function oskClose() {
+    $('#osk').classList.add('hidden');
+    try { if (osk.target) osk.target.blur(); } catch (e) {}
+    osk.target = null;
+  }
+
+  function oskRender() {
+    const rows = osk.num ? OSK_NUMS : OSK_LETTERS;
+    const el = $('#osk-keys');
+    if (!el) return;
+    el.innerHTML = rows.map((row) => {
+      const keys = row.map((k) => {
+        let cls = 'osk-key';
+        let label = k;
+        if (k === 'CAPS' || k === 'CAPS2') {
+          cls += ' osk-special';
+          const isNum = k === 'CAPS2';
+          label = isNum ? (osk.num ? '#123' : 'ABC') : '⇧';
+          if (!isNum && (osk.shift || osk.caps)) cls += ' osk-active';
+        } else if (k === 'BACK') {
+          cls += ' osk-special';
+          label = '⌫';
+        } else if (k === 'NUM') {
+          cls += ' osk-special';
+          label = osk.num ? 'ABC' : '#123';
+        } else if (k === 'SPACE') {
+          cls += ' osk-space';
+          label = 'Leertaste';
+        } else if (k === 'ENTER') {
+          cls += ' osk-enter';
+          label = 'Suche ↵';
+        } else if (osk.shift || osk.caps) {
+          label = k.toUpperCase();
+        }
+        return `<button class="${cls}" data-k="${k}">${label}</button>`;
+      }).join('');
+      return `<div class="osk-row">${keys}</div>`;
+    }).join('');
+  }
+
+  function oskKey(k) {
+    const inp = osk.target;
+    if (!inp) return;
+
+    if (k === 'CAPS') { osk.caps = !osk.caps; osk.shift = osk.caps; oskRender(); return; }
+    if (k === 'CAPS2') { /* Zahlen-Symbol-Seite bleibt; nichts */ return; }
+    if (k === 'BACK') { inp.value = inp.value.slice(0, -1); }
+    else if (k === 'SPACE') { inp.value += ' '; }
+    else if (k === 'NUM') { osk.num = !osk.num; oskRender(); return; }
+    else if (k === 'ENTER') {
+      const v = inp.value.trim();
+      if (inp.id === 'radio-search') radioSearch(v);
+      else if (inp.id === 'sp-search') spSearch(v);
+      oskClose();
+      return;
+    } else {
+      const ch = (osk.shift) ? k.toUpperCase() : k;
+      inp.value += ch;
+      if (osk.shift && !osk.caps) { osk.shift = false; oskRender(); }
+    }
+
+    // Suchlogik der Felder auslösen
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const head = $('#osk-target');
+    if (head) head.textContent = (inp.placeholder || 'Eingabe') + ': ' + inp.value;
   }
 
   // ════════ INIT ════════
