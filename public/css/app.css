@@ -667,6 +667,75 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes eq { 0%,100%{transform:scaleY(0.4)} 50%{transform:scaleY(1)} }
 #now-playing-bar.paused .npb-eq i { animation-play-state: paused; opacity: 0.4; }
 
+/* ── Spotify-Ansicht ── */
+.sp-center {
+  margin: auto;
+  text-align: center;
+  max-width: 420px;
+  padding: 30px 24px;
+  background: rgba(30, 215, 96, 0.05);
+  border: 1px dashed rgba(30, 215, 96, 0.35);
+  border-radius: var(--radius);
+}
+.sp-logo { line-height: 0; color: #1ed760; }
+.sp-logo svg { width: 64px; height: 64px; }
+.sp-center h2 { margin: 14px 0 8px; font-size: 22px; }
+.sp-center p { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; }
+.sp-hint { margin-top: 14px; font-size: 11.5px !important; }
+.sp-hint code, code {
+  color: #8ef0bb;
+  background: rgba(30,215,96,0.08);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  word-break: break-all;
+}
+.chip-primary {
+  margin-top: 16px;
+  padding: 13px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 999px;
+  background: #1ed760;
+  color: #08120c;
+  border: none;
+}
+.chip-primary:active { transform: scale(0.96); }
+.chip-primary.disabled-tip { background: var(--bg-3); color: var(--text-dim); box-shadow: none; }
+
+.sp-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.sp-status-row { display: flex; justify-content: space-between; align-items: center; }
+.sp-user { font-size: 15px; font-weight: 700; color: #1ed760; }
+
+.sp-now {
+  flex: 0 0 auto;
+  background: linear-gradient(145deg, rgba(30,215,96,0.10), rgba(30,215,96,0.03));
+  border: 1px solid rgba(30,215,96,0.25);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sp-now-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sp-now-title { font-weight: 700; font-size: 15px; color: var(--text); }
+.sp-now-ctl { display: flex; gap: 12px; justify-content: center; }
+.sp-now-ctl .ctl { width: 46px; height: 46px; font-size: 18px; }
+.sp-now-ctl .ctl-main { width: 56px; height: 56px; background: #1ed760; color: #08120c; box-shadow: 0 6px 18px rgba(30,215,96,0.35); }
+.sp-now-ctl .ctl-main svg { width: 24px; height: 24px; }
+.sp-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.09);
+  overflow: hidden;
+}
+.sp-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #1ed760, #2fdc7f);
+  transition: width 1s linear;
+}
+
 /* ─────────────── TOAST ─────────────── */
 #toast {
   position: fixed;

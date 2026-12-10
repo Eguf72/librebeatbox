@@ -1,92 +1,161 @@
 /**
- * Streaming API Routes (Spotify)
- * OAuth 2.0 authentication pending (Phase 3)
+ * Streaming/Spotify API Routes
+ * OAuth2 (PKCE) Login, Bibliothek, Suche & Playback-Steuerung
  */
 
 const express = require('express');
 const router = express.Router();
 
-// Singleton SourcesManager instance
+// Singleton SourcesManager → Spotify-Quelle
 const SourcesManager = require('../sources/sources');
 let sourcesInstance = null;
 
-function getSources() {
-  if (!sourcesInstance) {
-    sourcesInstance = SourcesManager.getInstance();
-  }
-  return sourcesInstance;
+function getSpotify() {
+  if (!sourcesInstance) sourcesInstance = SourcesManager.getInstance();
+  const sp = sourcesInstance.sources.spotify;
+  if (!sp) throw new Error('Spotify-Quelle nicht verfügbar');
+  return sp;
 }
 
-// Await async initialization (race-condition safe)
-function getSourcesReady() {
-  return getSources().whenReady();
+function sendErr(res, error, code = 500) {
+  res.status(code).json({ status: 'error', message: error.message || String(error) });
 }
 
-// GET /api/streaming - Streaming source info
-router.get('/', (req, res) => {
-  const sources = getSources();
-  const spotify = sources.sources.spotify;
-  res.json({
-    status: 'success',
-    source: 'spotify',
-    name: spotify ? spotify.name : 'Spotify',
-    connected: spotify ? spotify.isConnected : false,
-    oauthPending: true  // Phase 3: OAuth 2.0 flow not yet implemented
-  });
-});
-
-// POST /api/streaming/play/:trackUri - Play track on Spotify
-router.post('/play/:trackUri', async (req, res) => {
+/* GET /api/streaming – Status (verbunden? Premium? Client-ID gesetzt?) */
+router.get('/', async (req, res) => {
   try {
-    const success = await getSources().playFromSpotify(req.params.trackUri);
-    res.json({ status: 'success', playing: !!success });
+    const sp = getSpotify();
+    res.json({ status: 'success', ...sp.status() });
   } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
+    sendErr(res, error);
   }
 });
 
-// GET /api/streaming/liked - Get liked tracks
-router.get('/liked', async (req, res) => {
+/* GET /api/streaming/spotify/login – OAuth-Flow starten (Redirect) */
+router.get('/spotify/login', (req, res) => {
   try {
-    const tracks = await getSources().sources.spotify.getLikedTracks();
-    res.json({ status: 'success', tracks });
-  } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
-  }
-});
-
-// POST /api/streaming/search - Search Spotify
-// Body: { query: "...", type: "track" }
-router.post('/search', async (req, res) => {
-  try {
-    if (!req.body.query) {
-      return res.status(400).json({ status: 'error', message: 'Missing "query" in request body' });
+    const sp = getSpotify();
+    const url = sp.getLoginUrl();
+    if (!url) {
+      return res.status(503).send(
+        '<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#eef0f7;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><h2>⚠️ Spotify-Client-ID fehlt</h2><p>Bitte <code>SPOTIFY_CLIENT_ID</code> (und optional <code>SPOTIFY_REDIRECT_URI</code>) in <code>/opt/librebeatbox/.env</code> setzen.</p><p><a style="color:#7a47ef" href="/">← zurück</a></p></div></body>'
+      );
     }
-    const tracks = await getSources().sources.spotify.getAvailableTracks(req.body.query);
-    res.json({ status: 'success', tracks });
+    res.redirect(url);
   } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
+    sendErr(res, error);
   }
 });
 
-// GET /api/streaming/top-tracks - Get personal top tracks
-router.get('/top-tracks', async (req, res) => {
+/* GET /api/streaming/spotify/callback – Spotify ruft uns zurück */
+router.get('/spotify/callback', async (req, res) => {
   try {
-    const tracks = await getSources().sources.spotify.getMyTopTracks();
-    res.json({ status: 'success', tracks });
+    const sp = getSpotify();
+    if (req.query.error) {
+      return res.status(400).send(`<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#ff8fa6;display:flex;align-items:center;justify-content:center;height:100vh"><div>Spotify-Login abgelehnt: ${req.query.error}<br><a style="color:#7a47ef" href="/">← zurück</a></div></body>`);
+    }
+    await sp.completeLogin(req.query.code, req.query.state);
+    // Zurück zur App (+ Flag für Toast)
+    res.redirect('/?spotify=connected');
   } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
+    res.status(500).send(
+      `<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#ffbfc9;display:flex;align-items:center;justify-content:center;height:100vh"><div>Login fehlgeschlagen: ${error.message}<br><a style="color:#7a47ef" href="/">← erneut versuchen</a></div></body>`
+    );
   }
 });
 
-// GET /api/streaming/current - Current streaming track
-router.get('/current', async (req, res) => {
+/* GET /api/streaming/spotify/logout – Verbindung trennen */
+router.get('/spotify/logout', async (req, res) => {
   try {
-    const track = await getSources().sources.spotify.getCurrentTrack();
-    res.json({ status: 'success', track });
+    await getSpotify().disconnect();
+    res.json({ status: 'success' });
   } catch (error) {
-    res.status(500).json({ status: 'error', message: error.message });
+    sendErr(res, error);
   }
+});
+
+/* ── Bibliothek ── */
+router.get('/playlists', async (req, res) => {
+  try { res.json({ status: 'success', playlists: await getSpotify().myPlaylists() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/playlists/:id/tracks', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().playlistTracks(req.params.id) }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/liked', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().myLiked() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/search', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.json({ status: 'success', tracks: [] });
+    const type = String(req.query.type || 'track');
+    const limit = Math.min(50, parseInt(req.query.limit, 10) || 30);
+    res.json({ status: 'success', tracks: await getSpotify().search(q, { type, limit }) });
+  } catch (error) { sendErr(res, error); }
+});
+
+/* ── Playback-Steuerung ── */
+router.get('/devices', async (req, res) => {
+  try { res.json({ status: 'success', devices: await getSpotify().devices() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/playback', async (req, res) => {
+  try { res.json({ status: 'success', current: await getSpotify().current() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/transfer', async (req, res) => {
+  try { await getSpotify().transfer(req.body.deviceId); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/play', async (req, res) => {
+  try {
+    await getSpotify().play({
+      uri: req.body.uri,
+      playlistId: req.body.playlistId,
+      deviceId: req.body.deviceId,
+      positionMs: parseInt(req.body.positionMs, 10) || 0,
+    });
+    res.json({ status: 'success' });
+  } catch (error) { sendErr(res, error); }
+});
+
+router.post('/pause', async (req, res) => {
+  try { await getSpotify().pause(); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/resume', async (req, res) => {
+  try { await getSpotify().resume(); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/next', async (req, res) => {
+  try { await getSpotify().next(); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/previous', async (req, res) => {
+  try { await getSpotify().previous(); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/seek', async (req, res) => {
+  try { await getSpotify().seek(parseInt(req.body.ms, 10) || 0); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/volume', async (req, res) => {
+  try { await getSpotify().volume(parseInt(req.body.v, 10) || 0); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
 });
 
 module.exports = router;

@@ -106,12 +106,50 @@
 
     <!-- ── SPOTIFY ── -->
     <section id="screen-spotify" class="screen hidden">
-      <div class="placeholder-box">
-        <div class="placeholder-icon" data-icon="headphones"></div>
-        <h2>Spotify</h2>
-        <p id="spotify-status-text">Verbindungsstatus wird geladen…</p>
-        <p class="placeholder-note">Die Spotify-Anmeldung (OAuth 2.0) ist Teil
-          eines kommenden Updates. Vorab ist bereits alles vorbereitet.</p>
+      <!-- Nicht verbunden: Login-Karte -->
+      <div id="sp-login" class="hidden sp-center">
+        <div class="sp-logo" data-icon="headphones"></div>
+        <h2>Spotify verbinden</h2>
+        <p>Bibliothek &amp; Playback-Steuerung über die Spotify Web API.</p>
+        <button id="sp-login-btn" class="chip chip-primary">Mit Spotify verbinden →</button>
+        <p class="sp-hint">Redirect-URI in der Spotify-Dev-App eintragen:<br>
+          <code id="sp-redirect-hint">…</code></p>
+      </div>
+
+      <!-- Verbunden: Bibliothek & Steuerung -->
+      <div id="sp-authed" class="hidden sp-wrap scroll-y">
+        <div class="sp-status-row">
+          <span id="sp-user" class="sp-user">–</span>
+          <span id="sp-premium" class="chip chip-passive">–</span>
+        </div>
+
+        <div id="sp-now" class="sp-now hidden">
+          <div class="sp-now-text">
+            <div id="sp-now-title" class="li-title">–</div>
+            <div id="sp-now-artist" class="li-sub">–</div>
+          </div>
+          <div class="sp-now-ctl">
+            <button id="sp-prev" class="ctl" title="Zurück"><span data-icon="prev"></span></button>
+            <button id="sp-play" class="ctl ctl-main" title="Play/Pause"><span data-icon="pause"></span></button>
+            <button id="sp-next" class="ctl" title="Weiter"><span data-icon="next"></span></button>
+          </div>
+          <div class="sp-progress"><i id="sp-progress-bar" style="width:0%"></i></div>
+        </div>
+
+        <div class="tag-row" id="sp-tabs">
+          <button class="tag-chip active" data-tab="playlists">Playlists</button>
+          <button class="tag-chip" data-tab="liked">Gelikte Songs</button>
+          <button class="tag-chip" data-tab="search">Suche</button>
+        </div>
+
+        <div class="search-row hidden" id="sp-search-row">
+          <input id="sp-search" class="search-input" type="text"
+                 placeholder="Song, Künstler, Album…" autocomplete="off">
+        </div>
+
+        <div id="spotify-list" class="item-list scroll-y">
+          <div class="list-hint">Verbinde…</div>
+        </div>
       </div>
     </section>
 

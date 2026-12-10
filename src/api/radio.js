@@ -104,14 +104,17 @@ router.post('/play/:stationId', async (req, res) => {
 });
 
 // POST /api/radio/stream - Play stream URL directly
-// Body: { url: "http://stream.example.com/live" }
+// Body: { url: "http://stream.example.com/live", name: "Radio Eins", category: "News" }
 router.post('/stream', async (req, res) => {
   try {
     if (!req.body.url) {
       return res.status(400).json({ status: 'error', message: 'Missing "url" in request body' });
     }
     await getSources().setSource('radio');
-    await getSources().sources.radio.playStream(req.body.url);
+    await getSources().sources.radio.playStream(req.body.url, {
+      name: req.body.name || '',
+      category: req.body.category || '',
+    });
     res.json({ status: 'success' });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });

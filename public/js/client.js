@@ -36,6 +36,7 @@
     radioTag: '',        // aktueller Genre-Filter ('' = Top)
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
+    sp: { tab: 'playlists', playing: false, cur: null },  // Spotify-Mini-State
   };
 
   // ════════ KURZ-HELFER ════════
@@ -153,7 +154,9 @@
     state.socket.on('trackPlaying', (msg) => {
       state.isPlaying = true;
       state.playStartAt = Date.now();
-      if (msg && msg.track) state.track = msg.track;
+      // Merge statt Overwrite: {url}-Events vom Server killen nicht die
+      // Titel-Info, die die Liste schon gesetzt hat
+      if (msg && msg.track) state.track = Object.assign({}, state.track || {}, msg.track);
       if (msg && msg.source) state.activeSource = msg.source;
       renderTrackUI();
       if (state.screen === 'player') { renderPlayer(); window._meter && window._meter.setActive(true); }
@@ -176,6 +179,13 @@
       if (typeof msg.value === 'number') state.volume = msg.value;
       state.muted = !!msg.muted;
       syncVolumeUI();
+    });
+
+    // Spotify-Live-State (Poll → Server → Broadcast)
+    state.socket.on('spotifyState', (st) => {
+      if (!st) return;
+      if (st.user) { state.spUser = st.user; loadSpotifyStatus(); }
+      updateSpNow(st.current);
     });
   }
 
@@ -204,11 +214,25 @@
   }
 
   function togglePlayPause() {
+    if (state.activeSource === 'spotify') {
+      api('/api/streaming/' + (state.isPlaying ? 'pause' : 'resume'), { method: 'POST' })
+        .catch((e) => toast(e.message || e, 'err'));
+      return;
+    }
     if (state.isPlaying) sendSocket('player/pause');
     else sendSocket('player/play');
   }
 
   function stopPlayback() {
+    if (state.activeSource === 'spotify') {
+      api('/api/streaming/pause', { method: 'POST' }).catch((e) => toast(e.message || e, 'err'));
+      state.isPlaying = false;
+      state.playStartAt = null;
+      renderTrackUI();
+      if (state.screen === 'player' && window._meter) window._meter.setActive(false);
+      updateNPB();
+      return;
+    }
     sendSocket('player/stop');
     sendSocket('volume/set', { level: state.volume, muted: state.muted });
     state.isPlaying = false;
@@ -220,6 +244,11 @@
 
   /** Im Listen-Kontext blättern (Next/Prev) */
   function skip(dir) {
+    if (state.activeSource === 'spotify') {
+      api('/api/streaming/' + (dir > 0 ? 'next' : 'previous'), { method: 'POST' })
+        .catch((e) => toast(e.message || e, 'err'));
+      return;
+    }
     const ctx = state.listContext;
     if (!ctx.type || ctx.index < 0 || !ctx.items.length) { toast('Keine Warteliste', 'err'); return; }
     const next = ctx.index + dir;
@@ -561,13 +590,14 @@
       await api('/api/radio/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: item.url, name: item.name }),
+        body: JSON.stringify({ url: item.url, name: item.name, category: item.category || '' }),
       });
       state.track = {
         title: item.name, artist: item.category || 'Livestream',
         source: 'radio', cover: null, format: 'LIVESTREAM',
       };
       state.activeSource = 'radio';
+      state.isPlaying = true;
       state.playStartAt = Date.now();
       renderTrackUI();
       openPlayer('radio');
@@ -578,19 +608,173 @@
   }
 
   // ════════ SPOTIFY ════════
+
   async function loadSpotifyStatus() {
-    const el = $('#spotify-status-text');
     try {
-      const data = await api('/api/streaming');
-      if (data.connected) {
-        el.textContent = `Verbunden mit ${data.name || 'Spotify'} – Suche & Wiedergabe verfügbar.`;
-      } else if (data.oauthPending) {
-        el.textContent = 'Wartet auf Spotify-Anmeldung (OAuth 2.0) – kommt mit dem nächsten Feature-Update.';
+      const st = await api('/api/streaming');
+
+      const hint = $('#sp-redirect-hint');
+      if (hint) hint.textContent = st.redirectUri || '';
+
+      if (!st.clientIdSet) {
+        $('#sp-login').classList.remove('hidden');
+        $('#sp-authed').classList.add('hidden');
+        const btn = $('#sp-login-btn');
+        btn.disabled = true;
+        btn.textContent = 'SPOTIFY_CLIENT_ID fehlt (.env)';
+        return;
+      }
+
+      if (st.connected) {
+        $('#sp-login').classList.add('hidden');
+        $('#sp-authed').classList.remove('hidden');
+        $('#sp-user').textContent = (st.user && st.user.name) || 'Spotify';
+        $('#sp-premium').textContent = st.premium ? 'Premium ✓' : 'Free';
+        hydrateIcons();
+        await spLoadTab(state.sp.tab);
+        try {
+          const pb = await api('/api/streaming/playback');
+          updateSpNow(pb.current);
+        } catch (e) { /* kein Gerät aktiv */ }
       } else {
-        el.textContent = 'Nicht verbunden.';
+        $('#sp-login').classList.remove('hidden');
+        $('#sp-authed').classList.add('hidden');
+        const btn = $('#sp-login-btn');
+        btn.disabled = false;
+        btn.textContent = 'Mit Spotify verbinden →';
       }
     } catch (e) {
-      el.textContent = 'Status nicht abrufbar: ' + e.message;
+      // Server nicht erreichbar – Panelse bleiben in Initiallage
+    }
+  }
+
+  function spSetTab(tab) {
+    state.sp.tab = tab;
+    $$('#sp-tabs .tag-chip').forEach((c) => c.classList.toggle('active', c.dataset.tab === tab));
+    $('#sp-search-row').classList.toggle('hidden', tab !== 'search');
+    $('#sp-search').value = '';
+    spLoadTab(tab);
+  }
+
+  async function spLoadTab(tab) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade…</div>';
+    try {
+      if (tab === 'playlists') {
+        const data = await api('/api/streaming/playlists');
+        const pls = data.playlists || [];
+        list.innerHTML = pls.length
+          ? pls.map((p) => `
+              <button class="list-item" data-sp-playlist="${esc(p.id)}">
+                <span class="li-icon">${LB.get('music')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(p.name)}</span>
+                  <span class="li-sub">${p.tracks} Titel</span>
+                </span>
+                <span class="li-badge">Playlist</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Playlists gefunden.</div>';
+      } else if (tab === 'liked') {
+        const data = await api('/api/streaming/liked');
+        renderSpTracks(data.tracks || []);
+      } else {
+        list.innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
+      }
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function renderSpPlaylistTracks(id, name) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Playlist…</div>';
+    try {
+      const data = await api('/api/streaming/playlists/' + encodeURIComponent(id) + '/tracks');
+      renderSpTracks(data.tracks || [], name);
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  function renderSpTracks(tracks, contextName) {
+    state.sp.tracks = tracks;
+    const list = $('#spotify-list');
+    const header = contextName ? `<div class="list-hint">${esc(contextName)} · ${tracks.length} Titel</div>` : '';
+    list.innerHTML = header + (tracks.length
+      ? tracks.map((t) => `
+          <button class="list-item" data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}">
+            <span class="li-icon">${LB.get('music')}</span>
+            <span class="li-main">
+              <span class="li-title">${esc(t.name)}</span>
+              <span class="li-sub">${esc((t.artist || '') + (t.album ? ' · ' + t.album : ''))}</span>
+            </span>
+            <span class="li-badge">${t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '–'}</span>
+          </button>`).join('')
+      : '<div class="list-hint">Keine Titel.</div>');
+  }
+
+  let spSearchTimer = null;
+  function spSearch(q) {
+    clearTimeout(spSearchTimer);
+    spSearchTimer = setTimeout(async () => {
+      q = q.trim();
+      if (q.length < 2) return;
+      const list = $('#spotify-list');
+      list.innerHTML = '<div class="list-hint">Suche…</div>';
+      try {
+        const data = await api('/api/streaming/search?q=' + encodeURIComponent(q) + '&limit=30');
+        renderSpTracks(data.tracks || []);
+      } catch (e) {
+        list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+      }
+    }, 550);
+  }
+
+  async function playSpUri(uri, name, artist) {
+    try {
+      await api('/api/streaming/play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uri }),
+      });
+      state.track = { title: name, artist: artist || '', source: 'spotify', cover: null, format: 'SPOTIFY' };
+      state.activeSource = 'spotify';
+      state.isPlaying = true;
+      state.playStartAt = Date.now();
+      renderTrackUI();
+      openPlayer('spotify');
+      toast('Spotify: ' + name, 'ok');
+    } catch (e) {
+      toast(e.message || 'Spotify-Playback fehlgeschlagen', 'err');
+    }
+  }
+
+  function updateSpNow(cur) {
+    if (!cur || !cur.track) {
+      $('#sp-now').classList.add('hidden');
+      if (state.activeSource === 'spotify') { state.isPlaying = false; renderTrackUI(); }
+      return;
+    }
+    state.sp.playing = cur.isPlaying;
+    state.sp.cur = cur;
+    $('#sp-now').classList.remove('hidden');
+    $('#sp-now-title').textContent = cur.track.name || '–';
+    $('#sp-now-artist').textContent = cur.track.artist || '';
+    $('#sp-play').innerHTML = LB.get(cur.isPlaying ? 'pause' : 'play');
+
+    const pct = cur.track.durationMs
+      ? Math.round((cur.progressMs || 0) / cur.track.durationMs * 100)
+      : 0;
+    const bar = $('#sp-progress-bar');
+    if (bar) bar.style.width = Math.min(100, pct) + '%';
+
+    if (state.activeSource === 'spotify') {
+      state.track = {
+        title: cur.track.name || (state.track && state.track.title) || '–',
+        artist: cur.track.artist || '',
+        source: 'spotify', cover: null, format: 'SPOTIFY',
+      };
+      renderTrackUI();
     }
   }
 
@@ -657,7 +841,15 @@
     const other = fromPlayer ? 'volume-slider' : 'player-volume';
     const el = $('#' + other);
     if (el) el.value = pct;
-    sendSocket('volume/set', { level: pct, muted: state.muted });
+    if (state.activeSource === 'spotify') {
+      api('/api/streaming/volume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ v: pct }),
+      }).catch((e) => toast(e.message || e, 'err'));
+    } else {
+      sendSocket('volume/set', { level: pct, muted: state.muted });
+    }
   }
 
   // ════════ EVENT-VERKABELUNG ════════
@@ -770,6 +962,39 @@
       btn.addEventListener('click', () => setRotation(parseInt(btn.dataset.rot, 10)));
       btn.addEventListener('touchstart', (e) => { e.preventDefault(); setRotation(parseInt(btn.dataset.rot, 10)); }, { passive: false });
     });
+
+    // ── Spotify ──
+    $('#sp-login-btn').addEventListener('click', async () => {
+      try {
+        const st = await api('/api/streaming');
+        if (!st.clientIdSet) { toast('SPOTIFY_CLIENT_ID fehlt in .env', 'err'); return; }
+        window.location.href = '/api/streaming/spotify/login';
+      } catch (e) { toast(e.message || 'Fehler', 'err'); }
+    });
+    $('#sp-play').addEventListener('click', () => {
+      const playing = state.sp.cur && state.sp.cur.isPlaying;
+      api('/api/streaming/' + (playing ? 'pause' : 'resume'), { method: 'POST' })
+        .catch((e) => toast(e.message || e, 'err'));
+    });
+    $('#sp-prev').addEventListener('click', () =>
+      api('/api/streaming/previous', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
+    $('#sp-next').addEventListener('click', () =>
+      api('/api/streaming/next', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
+    $('#sp-tabs').addEventListener('click', (e) => {
+      const c = e.target.closest('[data-tab]');
+      if (c) spSetTab(c.dataset.tab);
+    });
+    $('#sp-search').addEventListener('input', (e) => spSearch(e.target.value));
+    $('#spotify-list').addEventListener('click', (e) => {
+      const pl = e.target.closest('[data-sp-playlist]');
+      if (pl) {
+        const name = pl.querySelector('.li-title') ? pl.querySelector('.li-title').textContent : '';
+        renderSpPlaylistTracks(pl.dataset.spPlaylist, name);
+        return;
+      }
+      const tr = e.target.closest('[data-sp-uri]');
+      if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist);
+    });
   }
 
   /** Display-Rotation setzen (Oberfläche im Einbau gedreht) */
@@ -806,6 +1031,13 @@
     initRotation();
     showScreen('home');
     connect();
+
+    // Nach OAuth-Callback: Toast + URL aufräumen
+    const spParam = new URLSearchParams(window.location.search).get('spotify');
+    if (spParam === 'connected') {
+      try { window.history.replaceState(null, '', '/'); } catch (e) {}
+      toast('Spotify verbunden ✓', 'ok');
+    }
 
     setTimeout(() => { if (!state.connected) toast('Server nicht erreichbar?', 'err'); }, 6000);
   });

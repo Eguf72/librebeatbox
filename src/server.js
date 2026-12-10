@@ -170,6 +170,13 @@ if (require.main === module) {
         source.on('playbackStopped', () => io.emit('trackPaused', { source: id, stopped: true }));
         source.on('playbackFinished', (info) => io.emit('trackPaused', { source: id, finished: true, info }));
       });
+
+      // Spotify-Live-State (Poll → alle Clients)
+      const sp = sourcesManager.sources.spotify;
+      if (sp && typeof sp.on === 'function') {
+        sp.on('spotifyState', (st) => io.emit('spotifyState', st));
+      }
+
       console.log('✅ Playback-Events an WebSocket-Clients verbunden');
     });
   } catch (e) {

@@ -243,10 +243,22 @@ class RadioSource extends EventEmitter {
 
       this.playerProcess = spawn(cmd, args, { stdio: 'ignore' });
       this.isPlaying = true;
-      this.currentStation = this.currentStation || { url };
-      
-      console.log(`▶️ Radio-Stream gestartet: ${url} (${cmd})`);
-      this.emit('playbackStarted', { url });
+      // Station-Infos mitliefern (Name/Kategorie), damit UI Titel zeigt
+      const info = {
+        url,
+        name: (station && station.name) || (this.currentStation && this.currentStation.name) || '',
+        category: (station && (station.category || station.tags)) ||
+                  (this.currentStation && this.currentStation.category) || '',
+      };
+      this.currentStation = info;
+
+      console.log(`▶️ Radio-Stream gestartet: ${info.name || url} (${cmd})`);
+      this.emit('playbackStarted', info);
+      this.emit('stationPlaying', {
+        id: info.name || '',
+        name: info.name,
+        category: info.category,
+      });
       
       this.playerProcess.on('exit', (code) => {
         if (this.isPlaying) {
@@ -290,14 +302,23 @@ class RadioSource extends EventEmitter {
   /**
    * Direkten Stream-URL abspielen (Suchergebnisse/Favoriten).
    * Die URL wird an den System-Player gereicht → ALSA → HiFiBerry.
+   * Name/Kategorie werden mitgegeben, damit die UI Titel & Infos zeigt.
    */
   async playStream(streamUrl, options = {}) {
     if (!streamUrl || !/^https?:\/\//.test(streamUrl)) {
       throw new Error('Ungültige Stream-URL');
     }
-    const ok = await this.play({ url: streamUrl });
+    this.currentStation = {
+      url: streamUrl,
+      name: options.name || '',
+      category: options.category || '',
+    };
+    const ok = await this.play({
+      url: streamUrl,
+      name: options.name || '',
+      category: options.category || '',
+    });
     if (!ok) throw new Error('Stream konnte nicht gestartet werden');
-    this.currentStation = this.currentStation || { url: streamUrl, name: options.name || 'Livestream' };
     return { url: streamUrl, ok: true };
   }
 

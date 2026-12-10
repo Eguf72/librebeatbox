@@ -1,191 +1,386 @@
 /**
- * Streaming Sources Module
- * Handles Spotify and other streaming service integrations
+ * Spotify Source – OAuth2 (PKCE) + Web-API-Steuerung
+ *
+ * Login-Flow:
+ *   1. Browser → GET /api/streaming/spotify/login
+ *   2. Spotify-Accounts (Zustimmung) → Callback → Code + PKCE-Verifier → Tokens
+ *   3. Tokens (Access + Refresh) landen in data/spotify-tokens.json
+ *
+ * Fähigkeiten:
+ *   - Read: Profil, Playlists, Liked Tracks, Suche            (Free & Premium)
+ *   - Playback-Steuerung (play/pause/next/…): braucht Spotify-PREMIUM
+ *     – steuert das AKTIVE Spotify-Gerät (z. B. Handy/PC in der Spotify-App)
+ *
+ * .env:
+ *   SPOTIFY_CLIENT_ID=…         (developer.spotify.com → Dashboard → App)
+ *   SPOTIFY_REDIRECT_URI=http://<PI-IP>:3000/api/streaming/spotify/callback
  */
 
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const EventEmitter = require('events');
-const musicMetadata = require('music-metadata');
 
-// Optional Spotify modules - graceful fallback if unavailable
-// spider-client: Spotify Connect protocol (requires librespot/spider native build)
-// spotify-web-api-node: Official Spotify Web API wrapper (Phase 3 OAuth flow)
-let SpiderClient = null;
-let SpotifyWebApi = null;
-try {
-  const spiderModule = require('spider-client');
-  SpiderClient = spiderModule.SpiderClient || spiderModule.default || spiderModule;
-} catch (e) {
-  console.warn('⚠️ spider-client nicht verfügbar - Spotify Connect deaktiviert (Phase 3)');
-}
-try {
-  const webapiModule = require('spotify-web-api-node');
-  SpotifyWebApi = webapiModule.default || webapiModule;
-} catch (e) {
-  console.warn('⚠️ spotify-web-api-node nicht verfügbar - Web API deaktiviert (Phase 3)');
-}
+const ACCOUNT_BASE = 'https://accounts.spotify.com';
+const API_BASE = 'https://api.spotify.com/v1';
+const SCOPE = [
+  'user-read-private',
+  'user-read-email',
+  'user-read-playback-state',
+  'user-modify-playback-state',
+  'user-read-currently-playing',
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'user-library-read',
+  'streaming',
+].join(' ');
 
 class StreamingSource extends EventEmitter {
-  constructor(serviceType, options) {
+  constructor(options) {
     super();
-    this.id = `streaming_${serviceType}`;
-    this.name = `${serviceType} Streaming`;
-    this.serviceType = serviceType;
-    this.client = null;
+    this.id = 'spotify';
+    this.name = 'Spotify';
+    this.serviceType = options && options.serviceType || 'spotify';
+    this.clientId = process.env.SPOTIFY_CLIENT_ID || '';
+    this.redirectUri = process.env.SPOTIFY_REDIRECT_URI ||
+      `http://localhost:${process.env.PORT || 3000}/api/streaming/spotify/callback`;
+    this.clientSecret = process.env.SPOTIFY_CLIENT_SECRET || '';
+
+    this.tokens = null;      // {access_token, refresh_token, expires_at}
+    this.user = null;        // {name, id, product, premium}
+    this.pkce = null;        // aktiver Login {verifier, state}
     this.isConnected = false;
-    this.currentTrack = null;
+    this.pollTimer = null;
+    this.currentStatus = null;
+
+    this.tokenPath = path.join(__dirname, '..', '..', 'data', 'spotify-tokens.json');
+    this._loadTokens();
+
     this.isPlaying = false;
-    
-    if (options && options.client) {
-      this.client = options.client;
+    this.currentTrack = null;
+  }
+
+  /* ────────────────────────── Tokens ────────────────────────── */
+  _loadTokens() {
+    try {
+      if (fs.existsSync(this.tokenPath)) {
+        this.tokens = JSON.parse(fs.readFileSync(this.tokenPath, 'utf8'));
+        this.isConnected = !!this.tokens;
+        console.log(`🎧 Spotify-Tokens geladen (${this.isConnected ? 'verbunden' : 'leer'})`);
+      }
+    } catch (e) {
+      console.warn('⚠️ Spotify-Tokens nicht lesbar:', e.message);
     }
   }
 
-  async initialize(client) {
-    // Client is optional at init time (OAuth/Connect comes later in Phase 3)
-    if (client) {
-      this.client = client;
+  _saveTokens() {
+    try {
+      const dir = path.dirname(this.tokenPath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(this.tokenPath, JSON.stringify(this.tokens), 'utf8');
+    } catch (e) {
+      console.warn('⚠️ Spotify-Tokens nicht gespeichert:', e.message);
     }
-    this.isConnected = !!this.client;
+  }
+
+  /* ────────────────────────── OAuth (PKCE) ────────────────────────── */
+  /** Login-URL (startet einen neuen PKCE-Flow) – oder null ohne Client-ID */
+  getLoginUrl() {
+    if (!this.clientId) return null;
+    const verifier = crypto.randomBytes(48).toString('base64url');
+    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url') };
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const params = new URLSearchParams({
+      client_id: this.clientId,
+      response_type: 'code',
+      redirect_uri: this.redirectUri,
+      state: this.pkce.state,
+      scope: SCOPE,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    });
+    return `${ACCOUNT_BASE}/authorize?${params.toString()}`;
+  }
+
+  async _tokenRequest(params) {
+    const res = await fetch(`${ACCOUNT_BASE}/api/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(params).toString(),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error_description || j.error || 'Spotify-Token-Fehler');
+    this.tokens = {
+      access_token: j.access_token,
+      refresh_token: j.refresh_token || (this.tokens && this.tokens.refresh_token) || null,
+      expires_at: Date.now() + ((j.expires_in || 3600) - 30) * 1000,
+    };
+    this._saveTokens();
+    this.isConnected = true;
+    return this.tokens;
+  }
+
+  /** Callback-Code → Tokens → Profil laden */
+  async completeLogin(code, state) {
+    if (!this.pkce || String(state) !== String(this.pkce.state)) {
+      throw new Error('CSRF/State-Mismatch (Login erneut starten)');
+    }
+    await this._tokenRequest({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: this.redirectUri,
+      client_id: this.clientId,
+      code_verifier: this.pkce.verifier,
+    });
+    this.pkce = null;
+    await this._loadMe();
+    this._startPoll();
+    return { user: this.user };
+  }
+
+  async _loadMe() {
+    const me = await this._api('/me');
+    this.user = {
+      name: me.display_name || me.id,
+      id: me.id,
+      product: me.product || 'unknown',
+      premium: me.product === 'premium',
+    };
+  }
+
+  async _refreshAccessToken() {
+    if (!this.tokens || !this.tokens.refresh_token) throw new Error('Kein Spotify-Refresh-Token');
+    await this._tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: this.tokens.refresh_token,
+      client_id: this.clientId,
+    });
+  }
+
+  /* ────────────────────────── Web API ────────────────────────── */
+  async _api(p, { method = 'GET', body, raw } = {}) {
+    if (!this.tokens) throw new Error('Spotify nicht verbunden');
+    if (Date.now() >= (this.tokens.expires_at || 0)) {
+      await this._refreshAccessToken();
+    }
+
+    const res = await fetch(API_BASE + p, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + this.tokens.access_token,
+        'Content-Type': 'application/json',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (res.status === 401) {          // Token frisch ziehen & 1x wiederholen
+      await this._refreshAccessToken();
+      return this._api(p, { method, body, raw });
+    }
+    if (res.status === 204) return {};
+    if (res.status === 404) throw new Error('Kein aktives Gerät – in der Spotify-App einmal Abspielen starten');
+    if (res.status === 403) throw new Error('Playback nur mit Spotify-Premium möglich');
+    if (!res.ok) {
+      const t = await res.json().catch(() => ({}));
+      throw new Error((t.error && t.error.message) || `Spotify HTTP ${res.status}`);
+    }
+    const ct = res.headers.get('content-type') || '';
+    return ct.includes('json') ? res.json() : {};
+  }
+
+  /* ───── Öffentliche Methoden (Bibliothek) ───── */
+  status() {
+    return {
+      connected: !!this.tokens,
+      clientIdSet: !!this.clientId,
+      user: this.user,
+      premium: !!(this.user && this.user.premium),
+      redirectUri: this.redirectUri,
+    };
+  }
+
+  requireConn() {
+    if (!this.tokens) throw new Error('Erst Spotify verbinden (Login)');
+  }
+
+  async search(q, { type = 'track', limit = 30 } = {}) {
+    this.requireConn();
+    const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=${type}&limit=${limit}`);
+    return (data.tracks && data.tracks.items || []).map((t) => ({
+      uri: t.uri,
+      name: t.name,
+      artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
+      album: (t.album && t.album.name) || '',
+      duration: Math.round((t.duration_ms || 0) / 1000),
+    }));
+  }
+
+  async myPlaylists() {
+    this.requireConn();
+    const data = await this._api('/me/playlists?limit=50');
+    return (data.items || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      tracks: p.tracks && p.tracks.total || 0,
+      image: p.images && p.images[0] && p.images[0].url || null,
+    }));
+  }
+
+  async playlistTracks(id) {
+    this.requireConn();
+    const data = await this._api(`/playlists/${encodeURIComponent(id)}/tracks?limit=100`);
+    return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
+      uri: i.track.uri,
+      name: i.track.name,
+      artist: (i.track.artists && i.track.artists[0] && i.track.artists[0].name) || '',
+      album: (i.track.album && i.track.album.name) || '',
+      duration: Math.round((i.track.duration_ms || 0) / 1000),
+    }));
+  }
+
+  async myLiked(limit = 100) {
+    this.requireConn();
+    const data = await this._api(`/me/tracks?limit=${limit}`);
+    return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
+      uri: i.track.uri,
+      name: i.track.name,
+      artist: (i.track.artists && i.track.artists[0] && i.track.artists[0].name) || '',
+      album: (i.track.album && i.track.album.name) || '',
+      duration: Math.round((i.track.duration_ms || 0) / 1000),
+    }));
+  }
+
+  /* ───── Playback-Steuerung (Premium + aktives Gerät) ───── */
+  requirePremium() {
+    if (!(this.user && this.user.premium)) {
+      throw new Error('Playback-Steuerung braucht Spotify Premium');
+    }
+  }
+
+  async devices() {
+    this.requireConn();
+    const data = await this._api('/me/player/devices');
+    return (data.devices || []).map((d) => ({
+      id: d.id, name: d.name, type: d.type, active: !!d.is_active, volume: d.volume_percent,
+    }));
+  }
+
+  /** Transfer playback to device (null = aktives Gerät) */
+  async transfer(deviceId) {
+    this.requireConn();
+    this.requirePremium();
+    await this._api('/me/player', {
+      method: 'PUT',
+      body: { device_ids: [deviceId], play: false },
+    });
+    return true;
+  }
+
+  async current() {
+    const data = await this._api('/me/player?additional_types=track');
+    if (!data || !data.item) return null;
+    return {
+      isPlaying: data.is_playing,
+      progressMs: data.progress_ms || 0,
+      track: {
+        name: data.item.name,
+        artist: (data.item.artists && data.item.artists[0] && data.item.artists[0].name) || '',
+        album: (data.item.album && data.item.album.name) || '',
+        uri: data.item.uri,
+        durationMs: data.item.duration_ms || 0,
+      },
+      device: data.device ? { id: data.device.id, name: data.device.name, type: data.device.type } : null,
+    };
+  }
+
+  async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
+    this.requireConn();
+    this.requirePremium();
+    const q = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : '';
+    const body = playlistId ? { context_uri: `spotify:playlist:${playlistId}` } : { uris: [uri], position_ms: positionMs };
+    await this._api('/me/player/play' + q, { method: 'PUT', body });
+    return true;
+  }
+
+  async pause() { this.requireConn(); this.requirePremium(); await this._api('/me/player/pause', { method: 'PUT' }); return true; }
+  async resume() { this.requireConn(); this.requirePremium(); await this._api('/me/player/play', { method: 'PUT' }); return true; }
+  async next() { this.requireConn(); this.requirePremium(); await this._api('/me/player/next', { method: 'POST' }); return true; }
+  async previous() { this.requireConn(); this.requirePremium(); await this._api('/me/player/previous', { method: 'POST' }); return true; }
+  async seek(ms) { this.requireConn(); this.requirePremium(); await this._api(`/me/player/seek?position_ms=${Math.round(ms)}`, { method: 'PUT' }); return true; }
+  async volume(v) {
+    this.requireConn(); this.requirePremium();
+    await this._api(`/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, v)))}`, { method: 'PUT' });
+    return true;
+  }
+
+  /* ────────────────────────── Live-Infos ────────────────────────── */
+  /** Pollt den Playback-State und sendet on-change 'spotifyState'-Events */
+  _startPoll() {
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    if (!this.tokens) return;
+    this.pollTimer = setInterval(async () => {
+      try {
+        if (!this.tokens) return;
+        let cur = null;
+        try { cur = await this.current(); } catch (e) { cur = null; }
+        const prev = this.currentStatus;
+        const changed = !prev || (cur &&
+          (cur.isPlaying !== prev.isPlaying ||
+           (cur.track && cur.track.name) !== (prev.track && prev.track.name) ||
+           (cur.device && cur.device.id) !== (prev.device && prev.device.id) ||
+           Math.abs((cur.progressMs || 0) - (prev.progressMs || 0)) > 4000));
+        this.currentStatus = cur;
+        if (changed) {
+          this.emit('spotifyState', {
+            connected: true,
+            premium: !!(this.user && this.user.premium),
+            user: this.user,
+            current: cur,
+          });
+        }
+      } catch (e) { /* still – Token-Refresh regelt sich selbst */ }
+    }, 5000);
+  }
+
+  /* ────────────────────────── Source-Interface ────────────────────────── */
+  /** Kompatibilität zum SourcesManager: Optionales Client-Arg */
+  async initialize(client) {
+    if (client) this.client = client;
+    this.isConnected = !!this.tokens;
+    if (this.tokens && this.clientId) {
+      try { await this._loadMe(); } catch (e) { /* Token evtl. abgelaufen – Poll regelt */ }
+      this._startPoll();
+    }
     console.log(`🎧 ${this.name} initialisiert (verbunden: ${this.isConnected})`);
     return true;
   }
 
+  /** Alt-API: URI abspielen (SourcesManager.playFromSpotify) */
+  async playTrack(trackUri) {
+    return this.play({ uri: trackUri });
+  }
+
   async connect(client) {
     await this.initialize(client);
-    if (this.client) {
-      this.emit('connected', { service: this.serviceType });
-      console.log(`✅ ${this.serviceType} connection established`);
-    }
     return this;
   }
 
   async disconnect() {
     this.isConnected = false;
-    if (this.client) {
-      try {
-        await this.client.disconnect();
-      } catch (err) {
-        console.error('Spotify disconnect error:', err.message);
-      }
-    }
-    this.emit('disconnected', { service: this.serviceType });
-  }
-
-  async getCurrentTrack() {
+    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+    this.tokens = null;
+    this.user = null;
+    this.currentStatus = null;
     try {
-      const track = await this.client.getMyCurrentTrack();
-      return {
-        title: track.item.name,
-        artist: track.item.artists[0].name,
-        album: track.item.albums[0].name,
-        cover: track.item.images[0]?.url || '/images/spotify-default-cover.jpg',
-        uri: track.item.uri,
-        id: track.item.id
-      };
-    } catch (err) {
-      return null;
+      if (fs.existsSync(this.tokenPath)) fs.unlinkSync(this.tokenPath);
+    } catch (e) {
+      console.warn('⚠️ Spotify-Tokens nicht gelöscht:', e.message);
     }
+    return true;
   }
 
-  async playTrack(trackUri) {
-    try {
-      await this.client.seek(trackUri, 0);
-      return true;
-    } catch (err) {
-      console.error('Spotify play error:', err.message);
-      return false;
-    }
-  }
-
-  async pause() {
-    try {
-      await this.client.pause();
-      return true;
-    } catch (err) {
-      console.error('Spotify pause error:', err.message);
-      return false;
-    }
-  }
-
-  async resume() {
-    try {
-      await this.client.resume();
-      return true;
-    } catch (err) {
-      console.error('Spotify resume error:', err.message);
-      return false;
-    }
-  }
-
-  async seek(seconds) {
-    const currentTrack = await this.getCurrentTrack();
-    if (currentTrack) {
-      await this.client.seek(currentTrack.uri, seconds * 1000);
-      return true;
-    }
-    return false;
-  }
-
-  async getAvailableTracks(query) {
-    try {
-      // Search for tracks, albums, or artists
-      const searchResult = await this.client.search({ q: query, type: 'track' });
-      
-      if (searchResult && searchResult.tracks) {
-        return searchResult.tracks.map(track => ({
-          title: track.name,
-          artist: track.artists[0]?.name || 'Unknown',
-          album: track.album?.name || 'Unknown Album',
-          cover: track.images[0]?.url || '/images/spotify-default-cover.jpg',
-          uri: track.uri,
-          id: track.id
-        }));
-      }
-      return [];
-    } catch (err) {
-      console.error('Search error:', err.message);
-      return [];
-    }
-  }
-
-  async getLikedTracks() {
-    try {
-      const liked = await this.client.getMyLikedTracks();
-      if (liked && liked.tracks) {
-        return liked.tracks.map(track => ({
-          title: track.item.name,
-          artist: track.item.artists[0]?.name || 'Unknown',
-          album: track.item.albums[0]?.name || 'Unknown Album',
-          cover: track.item.images[0]?.url || '/images/spotify-default-cover.jpg',
-          uri: track.item.uri,
-          id: track.item.id
-        }));
-      }
-      return [];
-    } catch (err) {
-      console.error('Liked tracks error:', err.message);
-      return [];
-    }
-  }
-
-  async getMyTopTracks() {
-    try {
-      const topTracks = await this.client.getMyTopTracks();
-      if (topTracks && topTracks.tracks) {
-        return topTracks.tracks.map(track => ({
-          title: track.name,
-          artist: track.artists[0]?.name || 'Unknown',
-          album: track.album?.name || 'Unknown Album',
-          cover: track.images[0]?.url || '/images/spotify-default-cover.jpg',
-          uri: track.uri,
-          id: track.id
-        }));
-      }
-      return [];
-    } catch (err) {
-      console.error('Top tracks error:', err.message);
-      return [];
-    }
+  getCurrentTrack() {
+    return this.currentTrack;
   }
 }
 
