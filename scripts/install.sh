@@ -10,6 +10,10 @@
 #    --gui          Minimal-GUI + Kiosk erzwingen (auch wenn X schon da ist)
 #    --no-gui       Keine GUI installieren (reiner Headless-Server)
 #    --hifiberry    Aktiviert dtoverlay=hifiberry-dacplus in /boot/config.txt
+#    --rotate N     Systemrotation des Displays: 0|90|180|270
+#                   (Framebuffer-Ebene → gilt für KIOSK **und** externe
+#                    Seiten wie den Spotify-Login; danach UI-Rotation in
+#                    den Einstellungen auf 0 lassen!)
 #    --branch X     Anderer Branch klonen (default: main)
 #    --repo URL     Eigenes Repo (default: Eguf72/librebeatbox)
 #    --dir PFAD     Installationsverzeichnis (default: /opt/librebeatbox)
@@ -30,6 +34,7 @@ INSTALL_DIR="/opt/librebeatbox"
 SERVICE_NAME="librebeatbox"
 ENABLE_HIFIBERRY=0
 CREATE_SERVICE=1
+SYSTEM_ROTATE=""
 GUI_MODE="auto"   # auto | yes | no
 
 # ── Flags parsen ────────────────────────────────────────────────────────────
@@ -38,6 +43,7 @@ while [ $# -gt 0 ]; do
     --gui)        GUI_MODE="yes" ;;
     --no-gui)     GUI_MODE="no" ;;
     --hifiberry)  ENABLE_HIFIBERRY=1 ;;
+    --rotate)     SYSTEM_ROTATE="$2"; shift ;;
     --branch)     BRANCH="$2"; shift ;;
     --repo)       REPO_URL="$2"; shift ;;
     --dir)        INSTALL_DIR="$2"; shift ;;
@@ -85,7 +91,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.2
+            Raspberry Pi Musik-Player  ·  Installer v1.3
 BANNER
 echo -e "${NC}"
 
@@ -289,6 +295,27 @@ if [ "$ENABLE_HIFIBERRY" -eq 1 ]; then
   fi
 else
   info "5/9  HiFiBerry übersprungen (Flag --hifiberry nicht gesetzt)"
+fi
+
+# ── Schritt 5b: Display-Systemrotation (Framebuffer) ───────────────────────
+if [ -n "$SYSTEM_ROTATE" ] && [ "$SYSTEM_ROTATE" != "0" ]; then
+  step "5b/9  Display-Systemrotation: ${SYSTEM_ROTATE}°"
+  CMD_FILE="/boot/firmware/cmdline.txt"
+  [ -f "$CMD_FILE" ] || CMD_FILE="/boot/cmdline.txt"
+  if [ -f "$CMD_FILE" ]; then
+    # Alte Rotation entfernen, neue anhängen (cmdline.txt = eine Zeile)
+    sed -i 's/[[:space:]]*video=[^ ]*rotate=[0-9]*//g' "$CMD_FILE"
+    sed -i "s/\$/ video=DSI-1:rotate=${SYSTEM_ROTATE}/" "$CMD_FILE"
+    log "video=DSI-1:rotate=${SYSTEM_ROTATE} in $CMD_FILE gesetzt (KMS-Framebuffer)"
+    info "Gilt für ALLE Anzeigen – inkl. externer Seiten wie dem Spotify-Login."
+    info "⚠️ Nach dem Neustart UI-Rotation in den Einstellungen auf 0° lassen,"
+    info "   sonst ist die App doppelt gedreht!"
+    REBOOT_HINT=1
+  else
+    warn "cmdline.txt nicht gefunden – Rotation übersprungen"
+  fi
+else
+  info "5b/9  Systemrotation nicht angefordert (-rotate N)"
 fi
 
 # ── Schritt 6: Projekt klonen / aktualisieren ──────────────────────────────
