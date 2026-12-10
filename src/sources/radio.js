@@ -1,11 +1,24 @@
 /**
  * Internet Radio Database & Player
- * Handles online radio stations from TuneIn, Shoutcast, Icecast, etc.
+ *
+ * Stations-Datenbank: RadioBrowser.info (Offene Community-Datenbank,
+ * kostenlos, keine API-Keys) – Top-Stationen nach Hörern, Suche nach
+ * Name/Tag. Caching in data/radio-stations.json überlebt Neustarts.
+ * Wiedergabe über den System-Player (ffplay) → ALSA → HiFiBerry.
  */
 
 const EventEmitter = require('events');
+const fs = require('fs');
+const path = require('path');
 const https = require('https');
 const http = require('http');
+
+// RadioBrowser-API-Reihen (mit Fallback)
+const RADIOBROWSER_HOSTS = [
+  'https://all.api.radio-browser.info',
+  'https://de1.api.radio-browser.info',
+  'https://nl1.api.radio-browser.info',
+];
 
 class RadioSource extends EventEmitter {
   constructor(options) {
@@ -16,8 +29,25 @@ class RadioSource extends EventEmitter {
     this.currentStation = null;
     this.isPlaying = false;
     this.playbackBuffer = null;
-    
-    // Default categories for TuneIn integration
+    this.cachedAt = 0;
+    this.fetching = false;
+
+    // Persistenter Cache (Stationen überleben Neustarts)
+    this.cachePath = path.join(__dirname, '..', '..', 'data', 'radio-stations.json');
+    try {
+      if (fs.existsSync(this.cachePath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.cachePath, 'utf8'));
+        if (Array.isArray(parsed.stations)) {
+          this.stations = parsed.stations;
+          this.cachedAt = parsed.fetchedAt || Date.now();
+          console.log(`📻 ${this.stations.length} Stationen aus Cache geladen`);
+        }
+      }
+    } catch (e) {
+      console.warn('⚠️ Radio-Cache nicht lesbar:', e.message);
+    }
+
+    // Default-Kategorien (Tag-Chips der UI)
     if (options && options.categories) {
       this.categories = options.categories;
     } else {
@@ -28,86 +58,138 @@ class RadioSource extends EventEmitter {
     }
   }
 
-  async fetchStations() {
-    try {
-      console.log('📡 Fetching Internet Radio stations...');
-      
-      // Fetch from TuneIn API (free tier)
-      const tuneinUrl = 'https://api.tunein.com/v1/radio/categories';
-      
-      await this.fetchFromSource(tuneinUrl, 'TuneIn');
+  /** RadioBrowser-API mit Server-Fallback + Timeout */
+  async _apiFetch(apiPath, timeoutMs = 9000) {
+    let lastErr = null;
+    for (const host of RADIOBROWSER_HOSTS) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        const res = await fetch(host + apiPath, {
+          headers: { 'User-Agent': 'LibreBeatbox/1.0 (+https://github.com/Eguf72/librebeatbox)' },
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('RadioBrowser nicht erreichbar');
+  }
 
-      // Also fetch Shoutcast/Icecast directly if configured
-      await this.fetchShoutcastStations();
-      
+  /** RadioBrowser-Eintrag → internes Stationsformat */
+  _mapStation(rb) {
+    const tags = String(rb.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+    return {
+      id: rb.stationuuid || `rb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      name: String(rb.name || '').trim().slice(0, 80),
+      url: rb.url_resolved || rb.url || '',
+      category: tags[0] ? tags[0][0].toUpperCase() + tags[0].slice(1) : 'Musik',
+      tags: tags.slice(0, 3).join(', '),
+      country: rb.country || '',
+      codec: rb.codec || '',
+      bitrate: rb.bitrate || 0,
+      clicks: rb.clickcount || 0,
+    };
+  }
+
+  /**
+   * Top-Stationen laden (nach Klicks/Hörern), mit Cache.
+   * @param {boolean} force Cache umgehen & frisch holen
+   */
+  async fetchStations(force = false) {
+    this.fetching = true;
+    try {
+      if (!force && this.stations.length > 0) {
+        return this.stations;
+      }
+
+      console.log('📡 Lade Top-Stationen von RadioBrowser.info …');
+      const raw = await this._apiFetch(
+        '/json/stations/search?limit=250&hidebroken=true&order=clickcount&reverse=true'
+      );
+
+      const seen = new Set();
+      const mapped = (Array.isArray(raw) ? raw : [])
+        .map((rb) => this._mapStation(rb))
+        .filter((s) => s.url && /^https?:\/\//.test(s.url) && s.name && !seen.has(s.name.toLowerCase()))
+        .slice(0, 250);
+      seen.clear();
+      mapped.forEach((s) => seen.add(s.name.toLowerCase()));
+
+      this.stations = mapped;
+      this.cachedAt = Date.now();
+      this.persistCache();
+
       this.emit('stationsLoaded', { count: this.stations.length });
+      console.log(`✅ ${this.stations.length} Stationen geladen`);
       return this.stations;
 
     } catch (error) {
       console.error('Radio stations fetch error:', error.message);
-      return [];
+      return this.stations;
+    } finally {
+      this.fetching = false;
     }
   }
 
-  async fetchFromSource(url, sourceName) {
+  /**
+   * Suche: nach Name (q) und/oder Tag (tag)
+   */
+  async searchStations({ q = '', tag = '', limit = 80 } = {}) {
+    const params = new URLSearchParams({
+      limit: String(Math.min(150, Math.max(10, limit))),
+      hidebroken: 'true',
+      order: 'clickcount',
+      reverse: 'true',
+    });
+    if (q) params.set('name', q);
+    if (tag) params.set('tagList', tag);
+
+    const raw = await this._apiFetch('/json/stations/search?' + params.toString());
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : [])
+      .map((rb) => this._mapStation(rb))
+      .filter((s) => s.url && /^https?:\/\//.test(s.url) && s.name && !seen.has(s.name.toLowerCase()))
+      .slice(0, limit);
+  }
+
+  /** Cache-Datei schreiben (best effort) */
+  persistCache() {
     try {
-      return new Promise((resolve, reject) => {
-        const request = url.startsWith('https') ? https : http;
-        
-        request.get(url, (response) => {
-          let body = '';
-          
-          response.on('data', (chunk) => {
-            body += chunk.toString();
-          });
-          
-          response.on('end', () => {
-            try {
-              const data = JSON.parse(body);
-              this.parseStations(data, sourceName);
-              resolve();
-            } catch (e) {
-              console.warn('Failed to parse API response:', e.message);
-            }
-          });
-        }).on('error', (err) => reject(err));
-      });
-    } catch (error) {
-      console.error(`Failed to fetch from ${sourceName}:`, error.message);
-    }
-  }
-
-  async fetchShoutcastStations() {
-    // Shoutcast/Icecast server discovery
-    const servers = [
-      'https://icecast.somafm.com',
-      'https://shoutcast.radio.co',
-      'https://stream.zeno.fm'
-    ];
-
-    for (const serverUrl of servers) {
-      try {
-        await this.fetchFromSource(serverUrl, serverUrl);
-      } catch (err) {
-        console.warn(`Could not fetch from ${serverUrl}: ${err.message}`);
-      }
+      const dir = path.dirname(this.cachePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(
+        this.cachePath,
+        JSON.stringify({ fetchedAt: this.cachedAt, stations: this.stations }),
+        'utf8'
+      );
+    } catch (e) {
+      console.warn('⚠️ Radio-Cache nicht gespeichert:', e.message);
     }
   }
 
   async addStation(name, url, category = null) {
     try {
       const station = {
-        id: `custom_${Date.now()}_${Math.random().toString(36).substr(2, 8)}`,
-        name: name || 'Custom Radio',
+        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        name: name || 'Eigene Station',
         url: url || '',
-        category: category || 'Uncategorized',
-        type: 'stream' // or 'shoutcast', 'icecast', 'mp3'
+        category: category || 'Eigen',
+        tags: category || '',
+        country: '',
+        codec: '',
+        bitrate: 0,
+        clicks: 0,
       };
 
-      this.stations.push(station);
+      this.stations.unshift(station);
+      this.persistCache();
       this.emit('stationAdded', station);
       
-      return true;
+      return station;
     } catch (error) {
       console.error('Failed to add radio station:', error.message);
       return false;
@@ -205,29 +287,18 @@ class RadioSource extends EventEmitter {
     return ok;
   }
 
+  /**
+   * Direkten Stream-URL abspielen (Suchergebnisse/Favoriten).
+   * Die URL wird an den System-Player gereicht → ALSA → HiFiBerry.
+   */
   async playStream(streamUrl, options = {}) {
-    try {
-      const streamConfig = options || {};
-      
-      // Create HTTP range request for streaming
-      const response = await fetch(streamUrl, {
-        headers: { 'Range': '0-1' },
-        redirect: 'follow'
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status} error`);
-      }
-
-      return {
-        url: streamUrl,
-        response: response
-      };
-
-    } catch (error) {
-      console.error('Stream playback failed:', error.message);
-      throw error;
+    if (!streamUrl || !/^https?:\/\//.test(streamUrl)) {
+      throw new Error('Ungültige Stream-URL');
     }
+    const ok = await this.play({ url: streamUrl });
+    if (!ok) throw new Error('Stream konnte nicht gestartet werden');
+    this.currentStation = this.currentStation || { url: streamUrl, name: options.name || 'Livestream' };
+    return { url: streamUrl, ok: true };
   }
 
   pause() {

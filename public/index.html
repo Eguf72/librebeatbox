@@ -74,9 +74,31 @@
     <!-- ── INTERNET RADIO ── -->
     <section id="screen-radio" class="screen hidden">
       <div class="screen-toolbar">
-        <button id="radio-refresh" class="chip"><span data-icon="refresh"></span>Stationen laden</button>
-        <span id="radio-count" class="chip chip-passive">0 Stationen</span>
+        <div class="search-row">
+          <input id="radio-search" class="search-input" type="text"
+                 placeholder="Station suchen…" autocomplete="off" enterkeyhint="search">
+          <button id="radio-clear" class="chip chip-icon hidden" title="Suche löschen">✕</button>
+        </div>
+        <span id="radio-count" class="chip chip-passive">–</span>
       </div>
+
+      <div class="tag-row" id="radio-tags">
+        <button class="tag-chip active" data-tag="">Top</button>
+        <button class="tag-chip" data-tag="jazz">Jazz</button>
+        <button class="tag-chip" data-tag="classical">Klassik</button>
+        <button class="tag-chip" data-tag="pop">Pop</button>
+        <button class="tag-chip" data-tag="rock">Rock</button>
+        <button class="tag-chip" data-tag="chillout">Chillout</button>
+        <button class="tag-chip" data-tag="80s">80er</button>
+        <button class="tag-chip" data-tag="oldies">Oldies</button>
+        <button class="tag-chip" data-tag="news">News</button>
+        <button class="tag-chip" data-tag="electro">Electro</button>
+      </div>
+
+      <div id="radio-fav-list" class="fav-group hidden">
+        <h3 class="fav-title"><span data-icon="starFill"></span>Favoriten</h3>
+      </div>
+
       <div id="radio-list" class="item-list scroll-y">
         <div class="list-hint">Lade Stationen…</div>
       </div>

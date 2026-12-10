@@ -38,11 +38,25 @@ router.get('/stations', (req, res) => {
   }
 });
 
-// POST /api/radio/fetch - Fetch stations from online sources (TuneIn/Shoutcast)
+// POST /api/radio/fetch - Top-Stationen von RadioBrowser.info frisch holen
 router.post('/fetch', async (req, res) => {
   try {
-    const stations = await getSources().sources.radio.fetchStations();
-    res.json({ status: 'success', count: stations ? stations.length : 0, stations });
+    const stations = await getSources().sources.radio.fetchStations(true);
+    res.json({ status: 'success', count: stations.length, stations });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// GET /api/radio/search - Stationen suchen (q = Name, tag = Genre)
+// Beispiel: /api/radio/search?tag=jazz&limit=60
+router.get('/search', async (req, res) => {
+  try {
+    const { q = '', tag = '', limit = 80 } = req.query;
+    const stations = await getSources().sources.radio.searchStations({
+      q: String(q), tag: String(tag), limit: parseInt(limit, 10) || 80
+    });
+    res.json({ status: 'success', count: stations.length, stations });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }

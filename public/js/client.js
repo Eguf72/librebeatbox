@@ -33,6 +33,9 @@
 
     localDir: '',
     stations: [],
+    radioTag: '',        // aktueller Genre-Filter ('' = Top)
+    radioQuery: '',      // aktueller Suchtext
+    favs: loadFavs(),    // Favoriten (persistiert)
   };
 
   // ════════ KURZ-HELFER ════════
@@ -115,7 +118,7 @@
 
     // Screenspezifische Daten nachladen
     if (name === 'local') loadLocalDir(state.localDir || '');
-    if (name === 'radio') loadStations(false);
+    if (name === 'radio') radioOpen();
     if (name === 'spotify') loadSpotifyStatus();
     if (name === 'settings') loadSettings();
   }
@@ -415,38 +418,162 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  // ════════ RADIO ════════
-  async function loadStations(fetchFirst) {
-    const list = $('#radio-list');
-    list.innerHTML = '<div class="list-hint">Lade Stationen…</div>';
+  // ════════ INTERNET RADIO ════════
+
+  function loadFavs() {
+    try { const f = JSON.parse(localStorage.getItem('lb.radioFavs') || '[]'); return Array.isArray(f) ? f : []; }
+    catch (e) { return []; }
+  }
+  function saveFavs() {
+    try { localStorage.setItem('lb.radioFavs', JSON.stringify(state.favs)); } catch (e) {}
+  }
+  function isFav(id) { return state.favs.some((f) => f.id === id); }
+
+  function toggleFav(item) {
+    const idx = state.favs.findIndex((f) => f.id === item.id);
+    if (idx >= 0) {
+      state.favs.splice(idx, 1);
+      toast('Favorit entfernt');
+    } else {
+      state.favs.unshift({
+        id: item.id, name: item.name, url: item.url,
+        category: item.category, country: item.country, bitrate: item.bitrate,
+      });
+      toast('★ ' + item.name, 'ok');
+    }
+    saveFavs();
+    renderRadio(state.radioItems || state.stations);
+    renderFavs();
+  }
+
+  async function radioOpen() {
+    // Erst Cache (schnell), sonst Top-Liste frisch holen
+    if (state.stations.length) {
+      renderRadio(state.stations);
+      renderFavs();
+      return;
+    }
+    $('#radio-count').textContent = 'lade…';
+    $('#radio-list').innerHTML = '<div class="list-hint">📡 Verbinde mit Radio-Browser …</div>';
     try {
-      if (fetchFirst) {
-        toast('Lade Stationen von TuneIn/Shoutcast…');
-        await api('/api/radio/fetch', { method: 'POST' }, 15000);
+      const data = await api('/api/radio/fetch', { method: 'POST' }, 20000);
+      state.stations = data.stations || [];
+      renderRadio(state.stations);
+      renderFavs();
+    } catch (e) {
+      $('#radio-list').innerHTML = `<div class="list-hint">Stations-DB nicht erreichbar.<br>${esc(e.message)}</div>`;
+      $('#radio-count').textContent = 'offline';
+      renderFavs();
+    }
+  }
+
+  async function radioSearchTag(tag) {
+    state.radioTag = tag;
+    state.radioQuery = '';
+    $('#radio-search').value = '';
+    $('#radio-clear').classList.add('hidden');
+    const list = $('#radio-list');
+    list.innerHTML = '<div class="list-hint">📡 Suche ' + (tag ? '"' + esc(tag) + '"…' : 'Top-Stationen…') + '</div>';
+    try {
+      const data = tag
+        ? await api('/api/radio/search?tag=' + encodeURIComponent(tag) + '&limit=80', {}, 15000)
+        : await (async () => {
+            await api('/api/radio/fetch', { method: 'POST' }, 20000);
+            return await api('/api/radio/stations');
+          })();
+      state.stations = data.stations || [];
+      if (tag) state.radioItems = state.stations; else state.radioItems = null;
+      renderRadio(state.stations);
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  let searchTimer = null;
+  async function radioSearch(q) {
+    state.radioQuery = q;
+    $('#radio-clear').classList.toggle('hidden', !q);
+    if (!q) {
+      renderRadio(state.radioItems || state.stations);
+      return;
+    }
+    if (q.length < 2) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      const list = $('#radio-list');
+      list.innerHTML = '<div class="list-hint">Suche „' + esc(q) + '"…</div>';
+      try {
+        const data = await api('/api/radio/search?q=' + encodeURIComponent(q) + '&limit=60', {}, 15000);
+        const found = data.stations || [];
+        state.radioItems = found;
+        renderRadio(found);
+        if (!found.length) list.innerHTML = '<div class="list-hint">Keine Station zu „' + esc(q) + '" gefunden.</div>';
+      } catch (e) {
+        list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
       }
-      const data = await api('/api/radio/stations');
-      const stations = data.stations || [];
-      state.stations = stations;
+    }, 550);
+  }
 
-      $('#radio-count').textContent = `${stations.length} Stationen`;
+  function stationRow(s, ctxKey) {
+    const fav = isFav(s.id);
+    const sub = [s.category, s.country, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
+    return `
+      <button class="list-item" data-station="${esc(s.id)}" data-url="${esc(s.url || '')}" data-name="${esc(s.name)}" data-ctx="${ctxKey}">
+        <span class="li-icon">${LB.get('radio')}</span>
+        <span class="li-main">
+          <span class="li-title">${esc(s.name)}</span>
+          <span class="li-sub">${esc(sub || 'Livestream')}</span>
+        </span>
+        <span class="star-btn" data-fav="${esc(s.id)}" title="Favorit">${LB.get(fav ? 'starFill' : 'star')}</span>
+        <span class="li-badge">${esc((s.category || 'Live').slice(0, 9))}</span>
+      </button>`;
+  }
 
-      if (!stations.length) {
-        list.innerHTML = `<div class="list-hint">Noch keine Stationen.<br>
-          <button class="chip" style="margin-top:10px" onclick="document.getElementById('radio-refresh').click()">window.LB_ICONS.get('refresh') Beispiel-Stationen laden</button></div>`;
-        return;
-      }
+  function renderRadio(arr) {
+    state.radioItems = arr;
+    $('#radio-count').textContent = `${arr.length} Stationen`;
+    const list = $('#radio-list');
+    list.innerHTML = arr.length
+      ? arr.map((s) => stationRow(s, 'main')).join('')
+      : '<div class="list-hint">Keine Stationen in dieser Kategorie.</div>';
+    renderFavs();
+  }
 
-      list.innerHTML = stations.map((s) => `
-        <button class="list-item" data-station="${esc(s.id)}">
-          <span class="li-icon">window.LB_ICONS.get('radio')</span>
+  function renderFavs() {
+    const box = $('#radio-fav-list');
+    if (!state.favs.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.innerHTML =
+      '<h3 class="fav-title">' + LB.get('starFill') + 'Favoriten</h3>' +
+      state.favs.map((s) => `
+        <button class="list-item fav-row" data-station="${esc(s.id)}" data-url="${esc(s.url)}" data-name="${esc(s.name)}" data-ctx="fav">
+          <span class="li-icon">${LB.get('radio')}</span>
           <span class="li-main">
             <span class="li-title">${esc(s.name)}</span>
             <span class="li-sub">${esc(s.category || 'Livestream')}</span>
           </span>
-          <span class="li-badge">${esc(s.category ? s.category.slice(0, 8) : 'Live')}</span>
+          <span class="star-btn filled" data-unfav="${esc(s.id)}" title="Favorit entfernen">${LB.get('starFill')}</span>
         </button>`).join('');
+  }
+
+  async function radioPlay(item) {
+    try {
+      await api('/api/radio/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: item.url, name: item.name }),
+      });
+      state.track = {
+        title: item.name, artist: item.category || 'Livestream',
+        source: 'radio', cover: null, format: 'LIVESTREAM',
+      };
+      state.activeSource = 'radio';
+      state.playStartAt = Date.now();
+      renderTrackUI();
+      openPlayer('radio');
+      toast('Radio: ' + item.name, 'ok');
     } catch (e) {
-      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+      toast(e.message || 'Stream startet nicht', 'err');
     }
   }
 
@@ -577,17 +704,51 @@
       }
     });
 
-    // Radio
-    $('#radio-refresh').addEventListener('click', () => {
-      if (!state.stations.length) loadStations(true);
-      else api('/api/radio/samples', { method: 'POST' }).then(() => loadStations(false)).catch(() => loadStations(false));
+    // Radio: Suche / Tags / Stars / Play
+    $('#radio-search').addEventListener('input', (e) => radioSearch(e.target.value.trim()));
+    $('#radio-search').addEventListener('search', (e) => radioSearch(e.target.value.trim()));
+    $('#radio-clear').addEventListener('click', () => radioSearchTag(''));
+
+    $$('#radio-tags .tag-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $$('#radio-tags .tag-chip').forEach((c) => c.classList.toggle('active', c === chip));
+        radioSearchTag(chip.dataset.tag);
+      });
+      chip.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        $$('#radio-tags .tag-chip').forEach((c) => c.classList.toggle('active', c === chip));
+        radioSearchTag(chip.dataset.tag);
+      }, { passive: false });
     });
-    $('#radio-list').addEventListener('click', (e) => {
-      const st = e.target.closest('[data-station]');
-      if (!st) return;
-      const index = state.stations.findIndex((s) => s.id === st.dataset.station);
-      playRadioStation(st.dataset.station, { type: 'radio', items: state.stations, index }, index);
-    });
+
+    const radioRowClick = (e) => {
+      const unfav = e.target.closest('[data-unfav]');
+      if (unfav) {
+        const idx = state.favs.findIndex((f) => f.id === unfav.dataset.unfav);
+        if (idx >= 0) state.favs.splice(idx, 1);
+        saveFavs();
+        renderRadio(state.radioItems || state.stations);
+        renderFavs();
+        return;
+      }
+      const star = e.target.closest('[data-fav]');
+      if (star) {
+        const arr = state.radioItems || state.stations;
+        const item = arr.find((x) => String(x.id) === String(star.dataset.fav));
+        if (item) toggleFav(item);
+        return;
+      }
+      const row = e.target.closest('[data-station]');
+      if (row && row.dataset.url) {
+        const url = row.dataset.url;
+        const items = row.dataset.ctx === 'fav' ? state.favs : (state.radioItems || state.stations);
+        const index = items.findIndex((x) => x.id === row.dataset.station);
+        radioPlay({ id: row.dataset.station, url, name: row.dataset.name,
+                    category: (state.favs.find((f) => f.id === row.dataset.station) || {}).category });
+      }
+    };
+    $('#radio-list').addEventListener('click', radioRowClick);
+    $('#radio-fav-list').addEventListener('click', radioRowClick);
 
     // Player-Steuerung
     $('#btn-play-pause').addEventListener('click', togglePlayPause);

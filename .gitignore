@@ -25,3 +25,4 @@ temp/
 src/audio/output-complete.js
 src/server-librebeatbox.js
 src/homeassistant/librebeatbox-index.js
+data/

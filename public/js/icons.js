@@ -69,6 +69,10 @@
       '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/>',
     info:
       '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M12 11v5"/>',
+    star:
+      '<path d="M12 3.6l2.6 5.4 5.9.85-4.25 4.15 1 5.9L12 17.1l-5.25 2.75 1-5.9L2.9 9.85l5.9-.85z"/>',
+    starFill:
+      '<path d="M12 3.6l2.6 5.4 5.9.85-4.25 4.15 1 5.9L12 17.1l-5.25 2.75 1-5.9L2.9 9.85l5.9-.85z" fill="currentColor" stroke="none"/>',
   };
 
   /** svg-String erzeugen (size in px, sonst CSS steuert) */

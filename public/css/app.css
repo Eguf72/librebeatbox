@@ -222,7 +222,87 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   text-align: left;
 }
 
-/* ── Listen ── */
+.tag-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  flex: 0 0 auto;
+  scrollbar-width: none;
+}
+.tag-row::-webkit-scrollbar { display: none; }
+
+.tag-chip {
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-dim);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.tag-chip:active { transform: scale(0.95); }
+.tag-chip.active {
+  background: linear-gradient(145deg, var(--accent-2), var(--accent));
+  color: #fff;
+  font-weight: 700;
+  border-color: transparent;
+}
+
+/* Suchfeld */
+.search-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 999px;
+  color: var(--text);
+  padding: 9px 16px;
+  font-size: 14px;
+  outline: none;
+}
+.search-input::placeholder { color: var(--text-dim); }
+.search-input:focus { border-color: rgba(122,71,239,0.6); }
+.chip-icon { padding: 8px 12px; font-size: 14px; }
+
+/* Favoriten-Gruppe */
+.fav-group { flex: 0 0 auto; margin-bottom: 10px; }
+.fav-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ffd76e;
+  margin-bottom: 6px;
+}
+.fav-title span { line-height: 0; }
+.fav-title svg { width: 14px; height: 14px; }
+
+/* Stern-Aktion in Stationszeilen */
+.star-btn {
+  flex: 0 0 auto;
+  width: 34px; height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--text-dim);
+  background: transparent;
+}
+.star-btn svg { width: 19px; height: 19px; }
+.star-btn:active { transform: scale(0.85); background: rgba(255,215,110,0.15); }
+.star-btn.filled, .star-btn[data-fav] .svg-fill { color: #ffd76e; }
+.list-item .star-btn.filled svg { filter: drop-shadow(0 0 6px rgba(255,215,110,0.5)); }
+
 .item-list {
   flex: 1;
   min-height: 0;
