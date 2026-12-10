@@ -41,10 +41,10 @@
 
   const SCREEN_TITLES = {
     home: 'LibreBeatbox',
-    local: '📂 Lokale Dateien',
-    radio: '📻 Internet Radio',
-    spotify: '🎧 Spotify',
-    settings: '⚙️ Einstellungen',
+    local: 'Lokale Dateien',
+    radio: 'Internet Radio',
+    spotify: 'Spotify',
+    settings: 'Einstellungen',
     player: '▶ Wiedergabe',
   };
 
@@ -74,6 +74,15 @@
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  // ════════ ICONS (SVG, kein Emoji-Font nötig) ════════
+  const LB = window.LB_ICONS || { get: () => '' };
+
+  function hydrateIcons() {
+    document.querySelectorAll('[data-icon]').forEach((el) => {
+      el.innerHTML = LB.get(el.dataset.icon);
+    });
   }
 
   // ════════ NAVIGATION ════════
@@ -251,7 +260,7 @@
         renderTrackUI();
       }
       openPlayer(state.screen === 'player' ? state.playerReturn : 'local');
-      toast('▶ ' + (item ? item.title : 'wird abgespielt'), 'ok');
+      toast('Wird abgespielt: ' + (item ? item.title : 'Track'), 'ok');
     } catch (e) {
       toast(e.message || 'Wiedergabe fehlgeschlagen', 'err');
     }
@@ -275,7 +284,7 @@
         renderTrackUI();
       }
       openPlayer(state.screen === 'player' ? state.playerReturn : 'radio');
-      toast('📻 ' + (st ? st.name : 'Radio läuft'), 'ok');
+      toast('Radio: ' + (st ? st.name : 'läuft'), 'ok');
     } catch (e) {
       toast(e.message || 'Radio konnte nicht starten', 'err');
     }
@@ -298,7 +307,7 @@
     bar.querySelector('.npb-title').textContent = state.track.title || 'Unbekannter Track';
     bar.querySelector('.npb-sub').textContent =
       (SOURCE_LABELS[state.track.source || state.activeSource] || '') + (state.track.artist ? ' · ' + state.track.artist : '');
-    $('#npb-toggle-play').textContent = state.isPlaying ? '⏸' : '▶';
+    $('#npb-toggle-play').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
   }
 
   function renderPlayer() {
@@ -324,7 +333,7 @@
       img.classList.add('hidden'); fallback.classList.remove('hidden');
     }
 
-    $('#btn-play-pause').textContent = state.isPlaying ? '⏸' : '▶️';
+    $('#btn-play-pause').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
     $('#btn-prev').disabled = !(state.listContext.type && state.listContext.index > 0);
     $('#btn-next').disabled = !(state.listContext.type && state.listContext.index >= 0
       && state.listContext.index < state.listContext.items.length - 1);
@@ -377,18 +386,18 @@
       const hasParent = state.localDir && state.localDir !== '/';
       let html = '';
       if (hasParent) {
-        html += `<button class="list-item" data-dir-up="1"><span class="li-icon">⬆️</span>
+        html += `<button class="list-item" data-dir-up="1"><span class="li-icon">window.LB_ICONS.get('up')</span>
                  <span class="li-main"><span class="li-title">Übergeordneter Ordner</span></span></button>`;
       }
       (res.folders || []).forEach((f) => {
         html += `<button class="list-item" data-dir="${esc(f.path)}"
-                  title="${esc(f.path)}"><span class="li-icon">📁</span>
+                  title="${esc(f.path)}"><span class="li-icon">window.LB_ICONS.get('folder')</span>
                   <span class="li-main"><span class="li-title">${esc(f.name)}</span>
                   <span class="li-sub">Ordner</span></span></button>`;
       });
       (res.tracks || []).forEach((t) => {
         html += `<button class="list-item" data-track="${esc(t.path)}"
-                  title="${esc(t.path)}"><span class="li-icon">🎵</span>
+                  title="${esc(t.path)}"><span class="li-icon">window.LB_ICONS.get('music')</span>
                   <span class="li-main"><span class="li-title">${esc(t.title)}</span>
                   <span class="li-sub">${esc((t.type || 'audio').toUpperCase())}${t.artist ? ' · ' + esc(t.artist) : ''}</span></span>
                   <span class="li-badge">Datei</span></button>`;
@@ -423,13 +432,13 @@
 
       if (!stations.length) {
         list.innerHTML = `<div class="list-hint">Noch keine Stationen.<br>
-          <button class="chip" style="margin-top:10px" onclick="document.getElementById('radio-refresh').click()">⟳ Beispiel-Stationen laden</button></div>`;
+          <button class="chip" style="margin-top:10px" onclick="document.getElementById('radio-refresh').click()">window.LB_ICONS.get('refresh') Beispiel-Stationen laden</button></div>`;
         return;
       }
 
       list.innerHTML = stations.map((s) => `
         <button class="list-item" data-station="${esc(s.id)}">
-          <span class="li-icon">📻</span>
+          <span class="li-icon">window.LB_ICONS.get('radio')</span>
           <span class="li-main">
             <span class="li-title">${esc(s.name)}</span>
             <span class="li-sub">${esc(s.category || 'Livestream')}</span>
@@ -622,7 +631,7 @@
 
   // ════════ INIT ════════
   document.addEventListener('DOMContentLoaded', () => {
-    console.log('🎵 LibreBeatbox UI wird gestartet…');
+    console.log('LibreBeatbox UI wird gestartet…');
 
     // Pegel-Anzeige anlegen (4 Versionen, antippen wechselt)
     if (window.MeterCarousel) {
@@ -631,6 +640,7 @@
       });
     }
 
+    hydrateIcons();
     bind();
     initRotation();
     showScreen('home');

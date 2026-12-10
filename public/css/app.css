@@ -170,9 +170,15 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .menu-card:active { transform: scale(0.96); }
 .menu-card:hover::before { opacity: 1; }
 
-.menu-icon { font-size: 40px; line-height: 1; }
+/* SVG-Icons statt Emojis (Lite hat keine Emoji-Fonts) */
+.menu-icon { color: var(--accent-2); line-height: 0; }
+.menu-icon svg { width: 46px; height: 46px; display: block; }
 .menu-label { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
 .menu-desc  { font-size: 12px; color: var(--text-dim); }
+.card-local    .menu-icon { color: #4ea1ff; }
+.card-radio    .menu-icon { color: #ff9d4e; }
+.card-spotify  .menu-icon { color: #1ed760; }
+.card-settings .menu-icon { color: var(--accent-2); }
 
 .card-local::after    { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:#4ea1ff; }
 .card-radio::after    { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:#ff9d4e; }
@@ -237,6 +243,8 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   font-size: 14px;
 }
 
+.li-icon { line-height: 0; }
+.li-icon svg { width: 20px; height: 20px; display: block; }
 .list-item {
   display: flex;
   align-items: center;
@@ -505,6 +513,27 @@ input[type="range"]::-webkit-slider-thumb {
 .player-volume input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -6px; }
 .vol-icon { font-size: 17px; }
 .player-volume .readout { min-width: 46px; text-align: right; font-size: 13px; }
+
+/* SVG-Größen für Steuer- & Symbolflächen (kein Emoji-Font nötig) */
+.ctl { display: flex; align-items: center; justify-content: center; }
+.ctl svg { width: 26px; height: 26px; display: block; }
+.ctl-main svg { width: 34px; height: 34px; }
+#btn-home svg { width: 17px; height: 17px; display: block; }
+#btn-home { display: flex; align-items: center; justify-content: center; }
+#btn-back svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
+.chip svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px; }
+.h-ic { display: inline-block; line-height: 0; vertical-align: -2px; margin-right: 7px; }
+.h-ic svg { width: 15px; height: 15px; }
+.vol-icon { line-height: 0; }
+.vol-icon svg { width: 17px; height: 17px; }
+.npb-play { display: flex; align-items: center; justify-content: center; }
+.npb-play svg { width: 18px; height: 18px; }
+.npb-cover { line-height: 0; }
+.npb-cover svg { width: 20px; height: 20px; color: rgba(255,255,255,0.9); }
+.cover-fallback { line-height: 0; }
+.cover-fallback svg { width: 56px; height: 56px; color: rgba(255,255,255,0.85); }
+.placeholder-icon { line-height: 0; color: #1ed760; }
+.placeholder-icon svg { width: 56px; height: 56px; }
 
 /* ─────────────── NOW-PLAYING BAR (Hauptmenü) ─────────────── */
 #now-playing-bar {
