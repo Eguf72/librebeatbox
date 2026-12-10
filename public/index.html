@@ -7,14 +7,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>LibreBeatbox</title>
 
-  <!-- Display-Rotation SOFORT anwenden (vor CSS, kein Blitzen beim Start) -->
-  <script>
-    try {
-      var _r = parseInt(localStorage.getItem('lb.rotate') || '0', 10);
-      if (_r) document.documentElement.classList.add('rot-' + _r);
-    } catch (e) {}
-  </script>
-
   <!-- Design (extern, cachebar) -->
   <link rel="stylesheet" href="css/app.css">
 </head>
@@ -163,20 +155,6 @@
             <span id="volume-readout" class="readout">75 %</span>
             <button id="btn-mute" class="chip"><span data-icon="volMute"></span>Stumm</button>
           </div>
-        </div>
-
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="screen"></span>Display-Rotation</h3>
-          <div class="rot-seg" id="rot-seg">
-            <button class="chip" data-rot="0">0°</button>
-            <button class="chip" data-rot="90">90°</button>
-            <button class="chip" data-rot="180">180°</button>
-            <button class="chip" data-rot="270">270°</button>
-          </div>
-          <p class="rot-hint">Display im Einbau auf dem Kopf → <b>180°</b> wählen.
-            Die Drehung gilt für die App-Oberfläche. Externe Seiten (z. B. der
-            Spotify-Login) brauchen die <b>Systemrotation</b>:
-            <code>install.sh --rotate 180</code> – dann hier auf <b>0°</b> lassen!</p>
         </div>
 
         <div class="settings-group">

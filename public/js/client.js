@@ -960,12 +960,6 @@
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());
 
-    // Display-Rotation (0/90/180/270)
-    $$('#rot-seg .chip').forEach((btn) => {
-      btn.addEventListener('click', () => setRotation(parseInt(btn.dataset.rot, 10)));
-      btn.addEventListener('touchstart', (e) => { e.preventDefault(); setRotation(parseInt(btn.dataset.rot, 10)); }, { passive: false });
-    });
-
     // Bildausgabe (Systemrotation)
     $$('#out-rot-seg .chip').forEach((btn) => {
       btn.addEventListener('click', () => setSystemRotation(parseInt(btn.dataset.ang, 10)));
@@ -1029,17 +1023,6 @@
     });
   }
 
-  /** Display-Rotation setzen (Oberfläche im Einbau gedreht) */
-  function setRotation(deg) {
-    [0, 90, 180, 270].forEach((d) => {
-      document.documentElement.classList.toggle('rot-' + d, d === deg);
-    });
-    try { localStorage.setItem('lb.rotate', String(deg)); } catch (e) {}
-    $$('#rot-seg .chip').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.rot, 10) === deg));
-    toast(deg === 0 ? 'Display: Normal' : 'Display: ' + deg + '° gedreht');
-    window._meter && window._meter.setActive(state.isPlaying);
-  }
-
   function refreshOskMode() {
     let cur = 'auto';
     try { cur = localStorage.getItem('lb.osk') || 'auto'; } catch (e) {}
@@ -1047,13 +1030,6 @@
     if (btn) btn.textContent = cur === '1' ? 'Modus: Immer' : 'Modus: Auto';
     const ro = $('#osk-mode-readout');
     if (ro) ro.textContent = cur === '1' ? 'immer einblenden (Touch erzwungen)' : 'auto (Touch)';
-  }
-
-  function initRotation() {
-    let deg = 0;
-    try { deg = parseInt(localStorage.getItem('lb.rotate') || '0', 10) || 0; } catch (e) {}
-    document.documentElement.classList.toggle('rot-' + deg, deg !== 0);
-    $$('#rot-seg .chip').forEach((b) => b.classList.toggle('active', parseInt(b.dataset.rot, 10) === deg));
   }
 
   async function setSystemRotation(angle) {
@@ -1081,7 +1057,7 @@
     } catch (e) {
       $$('#out-rot-seg .chip').forEach((b) => b.classList.add('hidden'));
       const hint = $('#out-rot-hint');
-      if (hint) hint.innerHTML = 'System-Rotations-Tool nicht installiert – Installer einmalig mit sudo neu ausführen. Nur UI-Rotation aktiv.';
+      if (hint) hint.innerHTML = 'System-Rotations-Tool nicht installiert – Installer einmalig mit sudo neu ausführen. App-Anzeige ohne Rotation aktiv.';
     }
   }
 
@@ -1202,7 +1178,10 @@
 
     hydrateIcons();
     bind();
-    initRotation();
+    // UI-Rotation (CSS) entfernt: gespeicherte Werte + Klassen aufräumen
+    try { localStorage.removeItem('lb.rotate'); } catch (e) {}
+    document.documentElement.className = document.documentElement.className
+      .replace(/[ ]?rot-[0-9]+/g, '').trim();
     showScreen('home');
     connect();
 

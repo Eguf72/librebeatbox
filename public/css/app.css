@@ -35,21 +35,7 @@ body {
   user-select: none;
 }
 
-/* ── Display-Rotation (Einstellungen) ──
-   180°: ganze Seite kopfüber – Maße bleiben, nur um 180° gedreht.
-   90°/270°: Viewport wird getauscht (Breite↔Höhe) und das APP-Fenster
-   zentriert gedreht – Touch-Events folgen der Transformation korrekt. */
-html.rot-180 body { transform: rotate(180deg); }
-html.rot-90 body,
-html.rot-270 body {
-  position: fixed;
-  top: 50%; left: 50%;
-  width: 100vh; height: 100vw;
-  transform-origin: center;
-}
-html.rot-90 body { transform: translate(-50%, -50%) rotate(90deg); }
-html.rot-270 body { transform: translate(-50%, -50%) rotate(270deg); }
-html.rot-90 #app, html.rot-270 #app { height: 100vw; max-width: none; }
+#app { height: 100vw; max-width: none; }
 
 html.rot-90 body, html.rot-270 body, html.rot-180 body {
   background: radial-gradient(800px 1200px at 20% -10%, #26264a 0%, var(--bg-1) 45%, var(--bg-0) 100%);
