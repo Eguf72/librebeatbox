@@ -390,11 +390,9 @@ class StreamingSource extends EventEmitter {
 
   async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
     this.requireConn();
-    // Spotify Feb-2026 & librespot-Geräte: "Restriction violated" tritt auf, wenn
-    // Transfer+Play zu schnell hintereinander kommen / body position_ms:0 enthält.
-    // Strategie: DIREKT-Play mit device_id (aktiviert selbst!) → bei Ablehnung
-    // Reaktivieren (Transfer) + warten + Retry (max. 4 Versuche).
-    const body = playlistId
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const urisBody = playlistId
       ? { context_uri: `spotify:playlist:${playlistId}` }
       : (() => {
         const b = { uris: [uri] };
@@ -402,6 +400,11 @@ class StreamingSource extends EventEmitter {
         return b;
       })();
 
+    /** Bewährte Muster beispotifyd/Connect-Geräten (Restriction violated umgehen):
+     *  A: Direkt-Play mit device_id (Geräte-Sync-Zufall)
+     *  B: Transfer + Pause (State clearen) + Play            ← GitHub-Workaround
+     *  C: Track in die QUEUE + Play (leerer Body = Context "queue")
+     */
     let lastErr = null;
     for (let attempt = 1; attempt <= 4; attempt++) {
       let target = null;
@@ -409,24 +412,34 @@ class StreamingSource extends EventEmitter {
         target = { id: deviceId };
       } else {
         target = await this._resolveTarget();
-        if (!target) { await new Promise((r) => setTimeout(r, 500)); continue; }
+        if (!target) { await sleep(500); continue; }
       }
       const q = `?device_id=${encodeURIComponent(target.id)}`;
       try {
-        await this._api('/me/player/play' + q, { method: 'PUT', body });
+        if (attempt <= 2) {
+          if (attempt === 2) {
+            // Muster B: State clearen
+            try { await this._api('/me/player', { method: 'PUT', body: { device_ids: [target.id] } }); } catch (e2) { /* egal */ }
+            await sleep(600);
+            try { await this._api('/me/player/pause' + q, { method: 'PUT' }); } catch (e2) { /* egal */ }
+            await sleep(600);
+          }
+          await this._api('/me/player/play' + q, { method: 'PUT', body: urisBody });
+        } else {
+          // Muster C: Queue (spotifyd-freundlich)
+          if (playlistId) throw lastErr || new Error('Playlist-Start fehlgeschlagen'); // Queue nur für Einzel-Tracks
+          await this._api(`/me/player/queue${q}&uri=${encodeURIComponent(uri)}`, { method: 'POST' });
+          await sleep(300);
+          await this._api('/me/player/play' + q, { method: 'PUT', body: {} });
+        }
         this._markProvenPremium();
         return true;
       } catch (e) {
         lastErr = e;
         const m = String((e && e.message) || '');
-        if (/premium/i.test(m)) throw e;          // Echter Tarif-Fehler → sofort melden
-        if (attempt === 4) throw e;               // 4 Versuche vorbei → Original-Fehler
-        // Reaktivieren + warten, dann frisch auflösen (deviceId ignoriert ab hier)
-        try {
-          await this._api('/me/player', { method: 'PUT', body: { device_ids: [target.id] } });
-        } catch (e2) { /*egal – Retry sagt die Wahrheit*/ }
-        await new Promise((r) => setTimeout(r, 1100));
-        deviceId = null;
+        if (/premium/i.test(m)) throw e;   // Echter Tarif-Fehler → sofort melden
+        if (attempt === 4) throw e;        // 4 Muster durch → Original-Fehler weiterreichen
+        deviceId = null;                   // ab Runde 2 Ziel frisch auflösen
       }
     }
     throw lastErr || new Error('Play nicht möglich (unbekannt)');
