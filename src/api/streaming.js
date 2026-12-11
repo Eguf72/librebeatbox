@@ -25,7 +25,7 @@ function sendErr(res, error, code = 500) {
 router.get('/', async (req, res) => {
   try {
     const sp = getSpotify();
-    res.json({ status: 'success', ...sp.status() });
+    res.json({ status: 'success', ...(await sp.status()) });
   } catch (error) {
     sendErr(res, error);
   }

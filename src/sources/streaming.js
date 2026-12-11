@@ -120,6 +120,7 @@ class StreamingSource extends EventEmitter {
       access_token: j.access_token,
       refresh_token: j.refresh_token || (this.tokens && this.tokens.refresh_token) || null,
       expires_at: Date.now() + ((j.expires_in || 3600) - 30) * 1000,
+      scope: j.scope || '',
     };
     this._saveTokens();
     this.isConnected = true;
@@ -204,14 +205,34 @@ class StreamingSource extends EventEmitter {
   }
 
   /* ───── Öffentliche Methoden (Bibliothek) ───── */
-  status() {
-    return {
+  async status() {
+    const base = {
       connected: !!this.tokens,
       clientIdSet: !!this.clientId,
       user: this.user,
       premium: !!(this.user && this.user.premium),
+      scopes: (this.tokens && this.tokens.scope) || '',
       redirectUri: this.redirectUri,
     };
+    // Produktsignal unklar → echter Premium-Test über /me/player (Premium nötig)
+    if (this.tokens && (!this.user || !this.user.product || this.user.product === 'unknown')) {
+      try {
+        await this._api('/me/player');
+        base.premium = true;
+        base.premiumSource = 'player-probe';
+        if (this.user) this.user.premium = true;
+      } catch (e) {
+        const m = String(e.message);
+        if (m.indexOf('Premium') > -1 || m.indexOf('403') > -1) {
+          base.premium = false;
+          base.premiumSource = 'player-probe (kein Premium-Playback)';
+          if (this.user) this.user.premium = false;
+        } else {
+          base.premiumSource = 'unbestimmbar (' + m.slice(0, 60) + ')';
+        }
+      }
+    }
+    return base;
   }
 
   requireConn() {
