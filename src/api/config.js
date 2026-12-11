@@ -184,4 +184,14 @@ router.post('/rotate', (req, res) => {
   });
 });
 
+// POST /api/osk-toggle – System-Tastatur (matchbox) ein/aus (X-Ebene):
+// liegt üBER allen Fenstern — auch auf externen Seiten wie dem Spotify-Login.
+router.post('/osk-toggle', (req, res) => {
+  const { exec } = require('child_process');
+  exec('bash -c \'if pgrep -f matchbox-keyboard >/dev/null; then pkill -f matchbox-keyboard; echo AUS; else DISPLAY=:0 setsid matchbox-keyboard >/dev/null 2>&1 & echo AN; fi\'', { timeout: 5000 }, (err, stdout) => {
+    if (err) return res.status(500).json({ status: 'error', message: 'matchbox-keyboard fehlt: sudo apt-get install -y matchbox-keyboard' });
+    res.json({ status: 'success', output: String(stdout || '').trim() });
+  });
+});
+
 module.exports = router;

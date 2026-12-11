@@ -966,6 +966,16 @@
       btn.addEventListener('touchstart', (e) => { e.preventDefault(); setSystemRotation(parseInt(btn.dataset.ang, 10)); }, { passive: false });
     });
 
+    // System-Tastatur-Toggle (matchbox — funktioniert auch auf externen Seiten)
+    $('#btn-kybd').addEventListener('click', async () => {
+      try {
+        const r = await api('/api/osk-toggle', { method: 'POST' });
+        toast('System-Tastatur: ' + (r.output || r.status));
+      } catch (e) {
+        toast('Tastatur-Toggle fehlgeschlagen: ' + (e.message || e), 'err');
+      }
+    });
+
     // OSK-Modus Schalter
     $('#btn-osk-toggle').addEventListener('click', () => {
       let cur = 'auto';
