@@ -61,7 +61,6 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   padding: 0 12px;
   background: rgba(20, 20, 36, 0.85);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(6px);
   z-index: 50;
 }
 
@@ -105,7 +104,7 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   display: inline-block;
 }
 #conn-dot.connected { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-#conn-dot.connecting { background: var(--warn); animation: pulse 1.2s infinite; }
+#conn-dot.connecting { background: var(--warn); }
 #conn-dot.error { background: var(--err); box-shadow: 0 0 8px var(--err); }
 
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
