@@ -281,9 +281,10 @@ class StreamingSource extends EventEmitter {
     }));
   }
 
-  async myLiked(limit = 100) {
+  async myLiked(limit = 50) {
     this.requireConn();
-    const data = await this._api(`/me/tracks?limit=${limit}`);
+    // Spotify: /me/tracks akzeptiert nur limit 1..50 (100 → 'Invalid limit')
+    const data = await this._api(`/me/tracks?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
       uri: i.track.uri,
       name: i.track.name,
