@@ -195,7 +195,7 @@ class StreamingSource extends EventEmitter {
       return this._api(p, { method, body, raw });
     }
     if (res.status === 204) return { __status: 204 };
-    if (res.status === 404) throw new Error('Kein aktives Gerät – in der Spotify-App einmal Abspielen starten');
+    if (res.status === 404) throw new Error('Kein Spotify-Gerät verfügbar – Spotify-App öffnen oder spotifyd prüfen (systemctl status spotifyd)');
     if (res.status === 403) throw new Error('Playback nur mit Spotify-Premium möglich');
     if (!res.ok) {
       const t = await res.json().catch(() => ({}));
@@ -301,6 +301,25 @@ class StreamingSource extends EventEmitter {
     }
   }
 
+  /**
+   * Ziel-Gerät auflösen (Auto-Targeting):
+   *   1. LibreBeatbox Speaker (spotifyd auf diesem Pi) — Vorrang
+   *   2. das aktuell aktive Gerät
+   *   3. das einzige verfügbare Gerät
+   * → ohne Spotify-App-Berührung spielbar ("Kein aktives Gerät" verschwindet)
+   */
+  async _resolveTarget() {
+    let list = [];
+    try {
+      const data = await this._api('/me/player/devices');
+      list = (data && data.devices) || [];
+    } catch (e) { return null; }
+    if (!list.length) return null;
+    const box = list.find((d) => (d.name || '').toLowerCase().includes('librebeatbox'));
+    const active = list.find((d) => d.is_active);
+    return box || active || (list.length === 1 ? list[0] : null);
+  }
+
   async devices() {
     this.requireConn();
     const data = await this._api('/me/player/devices');
@@ -339,20 +358,44 @@ class StreamingSource extends EventEmitter {
 
   async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
     this.requireConn();
-    const q = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : '';
+    // Ohne Ziel → Speaker/aktives Gerät automatisch finden; inaktives Ziel vorher aktivieren
+    let target = deviceId ? { id: deviceId, is_active: true } : await this._resolveTarget();
+    if (target && !target.is_active) {
+      try {
+        await this._api('/me/player', { method: 'PUT', body: { device_ids: [target.id], play: false } });
+        await new Promise((r) => setTimeout(r, 400)); // Connect-Gerät braucht einen Moment
+      } catch (e) { /* 403 (Free) meldet sich beim Play selbst */ }
+    }
+    const q = target ? `?device_id=${encodeURIComponent(target.id)}` : '';
     const body = playlistId ? { context_uri: `spotify:playlist:${playlistId}` } : { uris: [uri], position_ms: positionMs };
     await this._api('/me/player/play' + q, { method: 'PUT', body });
     return true;
   }
 
-  async pause() { this.requireConn(); this.requirePremium(); await this._api('/me/player/pause', { method: 'PUT' }); return true; }
-  async resume() { this.requireConn(); this.requirePremium(); await this._api('/me/player/play', { method: 'PUT' }); return true; }
-  async next() { this.requireConn(); this.requirePremium(); await this._api('/me/player/next', { method: 'POST' }); return true; }
-  async previous() { this.requireConn(); this.requirePremium(); await this._api('/me/player/previous', { method: 'POST' }); return true; }
-  async seek(ms) { this.requireConn(); this.requirePremium(); await this._api(`/me/player/seek?position_ms=${Math.round(ms)}`, { method: 'PUT' }); return true; }
+  /** Steuerbefehl → wirft bei 404 (kein aktives Gerät) einmalig mit Auto-Ziel nachgeschickt */
+  async _ctrl(p, { method = 'PUT' } = {}) {
+    this.requireConn();
+    try {
+      await this._api(p, { method });
+      return true;
+    } catch (e) {
+      if (String(e.message).indexOf('Kein aktives Gerät') === -1) throw e;
+      const target = await this._resolveTarget();
+      if (!target) throw e;
+      const sep = p.indexOf('?') > -1 ? '&' : '?';
+      await this._api(p + sep + 'device_id=' + encodeURIComponent(target.id), { method });
+      return true;
+    }
+  }
+
+  async pause() { await this._ctrl('/me/player/pause'); return true; }
+  async resume() { await this._ctrl('/me/player/play'); return true; }
+  async next() { await this._ctrl('/me/player/next', { method: 'POST' }); return true; }
+  async previous() { await this._ctrl('/me/player/previous', { method: 'POST' }); return true; }
+  async seek(ms) { await this._ctrl(`/me/player/seek?position_ms=${Math.round(ms)}`); return true; }
   async volume(v) {
     this.requireConn(); this.requirePremium();
-    await this._api(`/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, v)))}`, { method: 'PUT' });
+    await this._ctrl(`/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, v)))}`);
     return true;
   }
 
