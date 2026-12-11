@@ -59,7 +59,7 @@ if [ -f "$CFG_FILE" ] && ! grep -Eq '(dtoverlay=[^#]*kms|dtoverlay=[^#]*v3d)' "$
 fi
 echo "DRIVER=$DRIVER"
 
-# AKTIV im Kernel (/proc/cmdline)
+# AKTIV: Kernel (/proc/cmdline) ODER X-Transform (Autostart, läuft nach Boot)
 ACTIVE=0
 PROC=$(cat /proc/cmdline 2>/dev/null)
 A=$(printf '%s' "$PROC" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1)
@@ -69,7 +69,15 @@ A=$(printf '%s' "$PROC" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1
   *right_side_up*)  A=270 ;;
 esac
 ACTIVE=${A:-0}
-echo "ACTIVE_ROT=$ACTIVE"
+# X-Transform prüfen (falls der Kernel-Schreibzugriff nicht greift, greift der Autostart)
+if [ "$ACTIVE" = "0" ]; then
+  DIM=$(su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr --query 2>/dev/null" 2>/dev/null | grep "^DTOP" | head -1)
+  case "$(DISPLAY=:0 xrandr --verbose 2>/dev/null | awk '/Transform:/{getline; print substr($2,1,2); exit}')" in
+    -1) ACTIVE=180 ;;
+  esac
+  [ -n "$DIM" ] && echo "$DIM" >> "$LOGF" 2>/dev/null
+fi
+echo "ACTIVE_ROT=\$ACTIVE"
 
 # GESPEICHERT: bei DSI aus dem Autostart-Marker, sonst aus der Datei
 if [ "$ANGLE" = "info" ]; then
