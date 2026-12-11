@@ -280,7 +280,21 @@ class StreamingSource extends EventEmitter {
 
   async playlistTracks(id) {
     this.requireConn();
-    const data = await this._api(`/playlists/${encodeURIComponent(id)}/tracks?limit=100`);
+    // Spotify Feb-2026-Migration: /playlists/{id}/tracks wurde ENTFERNT → /items
+    let data;
+    try {
+      data = await this._api(`/playlists/${encodeURIComponent(id)}/items?limit=100`);
+    } catch (e) {
+      const m = String(e.message);
+      if (m.includes('404') || m.includes('Invalid')) {
+        // Falls eine alte API-Stage /items noch nicht kennt → klassischer Track-Endpunkt
+        data = await this._api(`/playlists/${encodeURIComponent(id)}/tracks?limit=100`);
+      } else if (m.includes('Forbidden') || m.includes('verweigert')) {
+        throw new Error('Playlist nicht lesbar (Spotify: nur eigene/kollaborierte Playlists) — Tipp: In der Spotify-App „Zu Playlist hinzufügen" → eigene Kopie erstellen');
+      } else {
+        throw e;
+      }
+    }
     return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
       uri: i.track.uri,
       name: i.track.name,
@@ -345,6 +359,7 @@ class StreamingSource extends EventEmitter {
       method: 'PUT',
       body: { device_ids: [deviceId], play: false },
     });
+    this._markProvenPremium();
     return true;
   }
 
@@ -378,7 +393,17 @@ class StreamingSource extends EventEmitter {
     const q = target ? `?device_id=${encodeURIComponent(target.id)}` : '';
     const body = playlistId ? { context_uri: `spotify:playlist:${playlistId}` } : { uris: [uri], position_ms: positionMs };
     await this._api('/me/player/play' + q, { method: 'PUT', body });
+    this._markProvenPremium();
     return true;
+  }
+
+  /** Playback lief wirklich → Premium ist bewiesen (Spotify ließ product:'unknown' unklar) */
+  _markProvenPremium() {
+    if (this.user && !this.user.premium) {
+      this.user.premium = true;
+      this.user.product = 'premium';
+      this.emit('spotifyState', { connected: true, premium: true, user: this.user, current: this.currentStatus });
+    }
   }
 
   /** Steuerbefehl → wirft bei 404 (kein aktives Gerät) einmalig mit Auto-Ziel nachgeschickt */
