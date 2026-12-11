@@ -31,6 +31,9 @@ done
 OB_DIR="${USER_HOME}/.config/openbox"
 AS_FILE="${OB_DIR}/autostart"
 LOGF="${USER_HOME}/librebeatbox-rotation.log"
+if ! command -v xinput >/dev/null 2>&1; then
+  apt-get install -y xinput > /dev/null 2>&1 || true
+fi
 # Log-Datei für BEIDE Schreiber (Root-Tool + oliver-Snippet) nutzbar machen:
 if [ -n "$TARGET_USER" ] && [ -f "$LOGF" ]; then
   chown "$TARGET_USER" "$LOGF" 2>/dev/null
