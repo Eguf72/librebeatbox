@@ -336,25 +336,15 @@ else
   info "5/9  HiFiBerry übersprungen (Flag --hifiberry nicht gesetzt)"
 fi
 
-# ── Schritt 5b: Display-Systemrotation (Framebuffer) ───────────────────────
-if [ -n "$SYSTEM_ROTATE" ] && [ "$SYSTEM_ROTATE" != "0" ]; then
-  step "5b/9  Display-Systemrotation: ${SYSTEM_ROTATE}°"
-  CMD_FILE="/boot/firmware/cmdline.txt"
-  [ -f "$CMD_FILE" ] || CMD_FILE="/boot/cmdline.txt"
-  if [ -f "$CMD_FILE" ]; then
-    # Alte Rotation entfernen, neue anhängen (cmdline.txt = eine Zeile)
-    sed -i 's/[[:space:]]*video=[^ ]*rotate=[0-9]*//g' "$CMD_FILE"
-    sed -i "s/\$/ video=DSI-1:rotate=${SYSTEM_ROTATE}/" "$CMD_FILE"
-    log "video=DSI-1:rotate=${SYSTEM_ROTATE} in $CMD_FILE gesetzt (KMS-Framebuffer)"
-    info "Gilt für ALLE Anzeigen – inkl. externer Seiten wie dem Spotify-Login."
-    info "⚠️ Nach dem Neustart UI-Rotation in den Einstellungen auf 0° lassen,"
-    info "   sonst ist die App doppelt gedreht!"
-    REBOOT_HINT=1
-  else
-    warn "cmdline.txt nicht gefunden – Rotation übersprungen"
-  fi
+# ── Schritt 5b: Display-Systemrotation ──────────────────────────────────────
+# HINWEIS: Die Rotation selbst passiert NACH Schritt 9 — dann ist das Tool
+# /usr/local/bin/librebeatbox-rotate installiert (X-Transform + Touch-Matrix,
+# vc4-DSI ignoriert cmdline-rotate= → cmdline wird vom Tool stattdessen
+# GEREINIGT). Hier nur eine Vormerkung.
+if [ -n "$SYSTEM_ROTATE" ]; then
+  info "5b/9  Systemrotation ${SYSTEM_ROTATE}° vorgemerkt → wird nach Schritt 9 via librebeatbox-rotate aktiv"
 else
-  info "5b/9  Systemrotation nicht angefordert (-rotate N)"
+  info "5b/9  Systemrotation nicht angefordert (--rotate N)"
 fi
 
 # ── Schritt 5c: Spotify Connect (spotifyd) — optional ─────────────────────
@@ -549,6 +539,18 @@ EOF
     else
       rm -f /etc/sudoers.d/0-librebeatbox-rotate
       warn "Sudoers-Validierung fehlgeschlagen – Rotation-Button ohne Root-Wirkung"
+    fi
+    # Angeforderte Rotation JETZT anwenden (X-Transform + Touch-Matrix + cmdline-Bereinigung)
+    if [ -n "$SYSTEM_ROTATE" ]; then
+      if /usr/local/bin/librebeatbox-rotate "$SYSTEM_ROTATE" 2>&1 | tail -2; then
+        log "Display-Rotation ${SYSTEM_ROTATE}° gesetzt (X-Transform, rebootfest)"
+      else
+        warn "Rotations-Tool Fehler — manuell: sudo /usr/local/bin/librebeatbox-rotate ${SYSTEM_ROTATE}"
+      fi
+    fi
+  else
+    if [ -n "$SYSTEM_ROTATE" ]; then
+      warn "rotate-display.sh nicht gefunden — Rotation übersprungen"
     fi
   fi
 else
