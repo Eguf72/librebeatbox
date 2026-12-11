@@ -27,6 +27,11 @@
 # ============================================================================
 set -euo pipefail
 
+# Voll-Protokoll + Abbruch-Ortung: JEDER Abbruch zeigt Zeile + letzte Schritte
+exec 9> /tmp/librebeatbox-installer-trace.log
+BASH_XTRACEFD=9; set -x
+trap 'echo; err "Installateur ABBRUCH in Zeile $LINENO – letzte Schritte in /tmp/librebeatbox-installer-trace.log"; tail -10 /tmp/librebeatbox-installer-trace.log' ERR
+
 # ── Konfiguration ───────────────────────────────────────────────────────────
 REPO_URL="${LIBREBEATBOX_REPO:-https://github.com/Eguf72/librebeatbox.git}"
 BRANCH="main"
@@ -91,7 +96,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.5
+            Raspberry Pi Musik-Player  ·  Installer v1.6
 BANNER
 echo -e "${NC}"
 
@@ -198,10 +203,10 @@ if [ "$NEED_GUI" -eq 1 ]; then
 
   info "Installiere Chromium (Kiosk-Browser)…"
   CHROMIUM_BIN=""
-  if apt-get install -y chromium-browser > /tmp/chromium-rpi.log 2>&1; then
+  if apt-get install -y --no-install-recommends chromium-browser > /tmp/chromium-rpi.log 2>&1; then
     CHROMIUM_BIN="$(command -v chromium-browser)"
     log "Chromium (RPi-Repo) installiert: $CHROMIUM_BIN"
-  elif apt-get install -y chromium > /tmp/chromium-debian.log 2>&1; then
+  elif apt-get install -y --no-install-recommends chromium > /tmp/chromium-debian.log 2>&1; then
     CHROMIUM_BIN="$(command -v chromium)"
     log "Debian-Chromium installiert: $CHROMIUM_BIN"
   else
