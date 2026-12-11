@@ -96,7 +96,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.7
+            Raspberry Pi Musik-Player  ·  Installer v1.8
 BANNER
 echo -e "${NC}"
 
@@ -353,12 +353,26 @@ fi
 
 # ── Schritt 6: Projekt klonen / aktualisieren ──────────────────────────────
 step "6/9  LibreBeatbox nach $INSTALL_DIR"
+# Selbstheilende Update-Logik: kaputte .git-Reste → sauberer Re-Clone
 if [ -d "$INSTALL_DIR/.git" ]; then
   cd "$INSTALL_DIR"
-  git fetch --all -q
-  git reset --hard "origin/$BRANCH" -q
-  log "Bestehende Installation aktualisiert ($BRANCH)"
+  if git fsck --no-progress --no-dangling > /dev/null 2>&1 && git fetch --all -q 2> /tmp/git-clone-error.log; then
+    git reset --hard "origin/$BRANCH" -q
+    log "Bestehende Installation aktualisiert ($BRANCH)"
+  else
+    warn "Git-Repository beschädigt oder unerreichbar – selbstheilender Re-Clone"
+    cp -f "$INSTALL_DIR/.env" /tmp/librebeatbox-env-backup 2>/dev/null || true
+    cd /
+    rm -rf "$INSTALL_DIR"
+    git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2> /tmp/git-clone-error.log \
+      || { err "Konnte Repository nicht klonen: $REPO_URL"
+           err "Grund: $(tail -1 /tmp/git-clone-error.log)"
+           exit 1; }
+    cd "$INSTALL_DIR"
+    log "Repository selbstheilend neu geklonnt"
+  fi
 else
+  cp -f "$INSTALL_DIR/.env" /tmp/librebeatbox-env-backup 2>/dev/null || true
   rm -rf "$INSTALL_DIR"
   git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2> /tmp/git-clone-error.log \
     || { err "Konnte Repository nicht klonen: $REPO_URL"
@@ -367,7 +381,6 @@ else
   cd "$INSTALL_DIR"
   log "Repository geklonnt"
 fi
-
 # ── Schritt 7: npm-Abhängigkeiten ───────────────────────────────────────────
 step "7/9  npm-Abhängigkeiten installieren (Pi-optimiert)"
 if command -v npm >/dev/null 2>&1; then
@@ -381,6 +394,10 @@ fi
 
 # ── Schritt 8: Konfiguration & Berechtigungen ──────────────────────────────
 step "8/9  Konfiguration anlegen"
+# .env-Rettung: bei Re-Clone den alten Stand wiederherstellen
+if [ -f /opt/librebeatbox-old.env ] && [ ! -f .env ]; then
+  mv /opt/librebeatbox-old.env .env
+fi
 if [ ! -f .env ] && [ -f .env.example ]; then
   cp .env.example .env
   log ".env aus Vorlage erstellt (Broker/Passwort bei Bedarf anpassen)"
