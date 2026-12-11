@@ -125,19 +125,36 @@ for U in "$TARGET_USER" oliver pi root; do
 done
 
 run_xr() {
+  # Bewiesener Weg zuerst: als Ziel-Benutzer mit DISPLAY=:0
+  if [ -n "$TARGET_USER" ] && su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1; then return 0; fi
   if [ -n "$XAUTH" ] && DISPLAY=":0" XAUTHORITY="$XAUTH" xrandr "$@" >/dev/null 2>&1; then return 0; fi
   DISPLAY=":0" xrandr "$@" >/dev/null 2>&1 && return 0
-  if [ -n "$TARGET_USER" ]; then
-    su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1 && return 0
-  fi
   return 1
+}
+
+# Aktuell wirksame X-Transform-Matrix (für Doppel-Drehung-Schutz)
+current_x_transform() {
+  run_xr --verbose 2>/dev/null | awk -v c="$CONN" \
+    'index($0, c" connected")==1 {f=1; next} f && /Transform:/{getline; gsub(/^[[:space:]]*/,""); print; exit}'
 }
 
 # ══════════ SOFORT: X-Transform anwenden ══════════
 IMMEDIATE=0
 XROT=none
+# Doppel-Drehung-Schutz: ist der Ziel-Zustinand im X schon aktiv?
+T_NOW=$(current_x_transform)
+ALREADY=0
+case "$ANGLE" in
+  180) echo "$T_NOW" | grep -qE '^-1' && ALREADY=1 ;;
+  90)  echo "$T_NOW" | grep -qE '^0[ ,]-1' && ALREADY=1 ;;
+  270) echo "$T_NOW" | grep -qE '^0[ ,]+1' && ALREADY=1 ;;
+  0)   echo "$T_NOW" | grep -qE '^1[ ,]' && ALREADY=1 ;;
+esac
+
 RDIM=$(run_xr --query 2>/dev/null | grep "^${CONN} connected" | grep -oE '[0-9]+x[0-9]+' | head -1)
-if [ -n "$RDIM" ]; then
+if [ "$ALREADY" = "1" ]; then
+  XROT=transform
+elif [ -n "$RDIM" ]; then
   W=$(( ${RDIM%%x*} - 1 ))
   HRAW=${RDIM#*x}
   H=$(( ${HRAW%%+*} - 1 ))
@@ -239,7 +256,9 @@ else
   chmod 0644 "$CMD_FILE" 2>/dev/null || true
 fi
 
-if [ "$IMMEDIATE" = "1" ]; then
+if [ "$ALREADY" = "1" ]; then
+  echo "MSG=${ANGLE}° waren bereits aktiv – Autostart/cmdline bestätigt (keine Doppel-Drehung)"
+elif [ "$IMMEDIATE" = "1" ]; then
   echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (X-Transform) und bootfest (Autostart)"
 else
   echo "MSG=Rotation ${ANGLE}° bootfest im Autostart eingetragen – beim nächsten Start aktiv"
