@@ -769,7 +769,6 @@ input[type="range"]::-webkit-slider-thumb {
   background: rgba(16, 16, 26, 0.97);
   border-top: 1px solid rgba(255,255,255,0.12);
   padding: 8px 8px 10px;
-  backdrop-filter: blur(10px);
 }
 .osk-head {
   display: flex;
