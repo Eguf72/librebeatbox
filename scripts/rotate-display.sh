@@ -31,7 +31,12 @@ done
 OB_DIR="${USER_HOME}/.config/openbox"
 AS_FILE="${OB_DIR}/autostart"
 LOGF="${USER_HOME}/librebeatbox-rotation.log"
-
+# Log-Datei für BEIDE Schreiber (Root-Tool + oliver-Snippet) nutzbar machen:
+if [ -n "$TARGET_USER" ] && [ -f "$LOGF" ]; then
+  chown "$TARGET_USER" "$LOGF" 2>/dev/null
+  chmod 0664 "$LOGF" 2>/dev/null
+fi
+touch "$LOGF" 2>/dev/null && chown "$TARGET_USER" "$LOGF" 2>/dev/null && chmod 0664 "$LOGF" 2>/dev/null
 run_xr() {
   # Bewiesener Weg zuerst: als Ziel-Benutzer mit DISPLAY=:0
   if [ -n "$TARGET_USER" ] && su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1; then return 0; fi
