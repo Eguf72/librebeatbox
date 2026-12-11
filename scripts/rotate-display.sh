@@ -185,6 +185,7 @@ if [ "$ANGLE" != "0" ]; then
 # LibreBeatbox-Rotation beginn (${ANGLE}°)
 if command -v xrandr >/dev/null 2>&1 && xrandr --query 2>/dev/null | grep -q "^${CONN} connected"; then
   RDIM=\$(xrandr --query 2>/dev/null | grep "^${CONN} connected" | grep -oE "[0-9]+x[0-9]+" | head -1)
+  echo "Rotations-Snippet RDIM=\$RDIM ANGLE=${ANGLE}" >> /tmp/librebeatbox-rotation.log
   ANGLE_ROT=${ANGLE}
   if [ -n "\$RDIM" ]; then
     W=\$(( \${RDIM%%x*} - 1 ))
