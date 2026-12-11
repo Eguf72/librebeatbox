@@ -156,9 +156,24 @@ if echo "$CONN" | grep -q '^DSI'; then
       echo "ANGLE_ROT=$ANGLE"
       echo 'if command -v xrandr >/dev/null 2>&1; then'
       echo "    xrandr --output '$CONN' --transform '$MAT' >/dev/null 2>&1"
-      echo "    xinput set-prop \$(xinput list 2>/dev/null | grep -i 'touch' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+') --type=float \"libinput Calibration Matrix\" ${TMAT} >/dev/null 2>&1"
-      echo '  fi'
+      echo 'else'
+      echo '  exit 0'
       echo 'fi'
+      echo '# Touch: Property-Kalibrierung mit RETRY (Boot: X-Gerät/Property erscheint verzögert)'
+      echo 'TRY=0; OK=0'
+      echo 'while [ "$OK" -eq 0 ] && [ "$TRY" -lt 12 ]; do'
+      echo '  TRY=$((TRY+1))'
+      echo "  DEVS=\$(DISPLAY=":0" xinput list 2>/dev/null | grep -i 'touch' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+')"
+      echo '  [ -n "$DEVS" ] || { sleep 2; continue; }'
+      echo '  for D in $DEVS; do'
+      echo '    if xinput list-props "$D" 2>/dev/null | grep -q "libinput Calibration Matrix"; then'
+      echo "      xinput set-prop "\$D" --type=float \"libinput Calibration Matrix\" ${TMAT}"
+      echo "      echo "\$(date '+%T') touch: id=\$D → \$ANGLE_ROT° (Versuch \$TRY)" >> \"$LOGF\""
+      echo '      OK=1'
+      echo '    fi'
+      echo '  done'
+      echo '  [ "$OK" -eq 0 ] && sleep 2'
+      echo 'done'
       echo "# LibreBeatbox-Rotation end"
     } >> "$AS_FILE"
   fi
