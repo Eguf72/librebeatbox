@@ -179,6 +179,7 @@ if [ "$NEED_GUI" -eq 1 ]; then
     xserver-xorg-video-fbdev \
     xserver-xorg-input-libinput \
     xinit \
+    x11-xserver-utils \
     openbox \
     lightdm \
     unclutter \
