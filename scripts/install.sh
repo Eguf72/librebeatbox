@@ -91,7 +91,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.4
+            Raspberry Pi Musik-Player  ·  Installer v1.5
 BANNER
 echo -e "${NC}"
 
@@ -198,14 +198,17 @@ if [ "$NEED_GUI" -eq 1 ]; then
 
   info "Installiere Chromium (Kiosk-Browser)…"
   CHROMIUM_BIN=""
-  if apt-get install -y -qq chromium-browser > /dev/null 2>&1; then
+  if apt-get install -y chromium-browser > /tmp/chromium-rpi.log 2>&1; then
     CHROMIUM_BIN="$(command -v chromium-browser)"
     log "Chromium (RPi-Repo) installiert: $CHROMIUM_BIN"
-  elif apt-get install -y -qq chromium > /dev/null 2>&1; then
+  elif apt-get install -y chromium > /tmp/chromium-debian.log 2>&1; then
     CHROMIUM_BIN="$(command -v chromium)"
     log "Debian-Chromium installiert: $CHROMIUM_BIN"
   else
     warn "Chromium nicht verfügbar – Kiosk-Modus übersprungen (UI via Netzwerk-Browser nutzbar)"
+    warn "Grund RPi-Repo: $(tail -2 /tmp/chromium-rpi.log | tr '\n' ' ')"
+    warn "Grund Debian:    $(tail -2 /tmp/chromium-debian.log | tr '\n' ' ')"
+    err "Diagnose: $(apt-cache policy chromium-browser chromium 2>/dev/null | grep -E 'candidate| Installed|installed' | head -4 | tr '\n' ' | ')"
   fi
   log "Chromium-Status: ${CHROMIUM_BIN:-FEHLER/FEHLT}" 
 
@@ -344,8 +347,10 @@ if [ -d "$INSTALL_DIR/.git" ]; then
   log "Bestehende Installation aktualisiert ($BRANCH)"
 else
   rm -rf "$INSTALL_DIR"
-  git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2>/dev/null \
-    || err "Konnte Repository nicht klonen: $REPO_URL"
+  git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2> /tmp/git-clone-error.log \
+    || { err "Konnte Repository nicht klonen: $REPO_URL"
+         err "Grund: $(tail -1 /tmp/git-clone-error.log)"
+         exit 1; }
   cd "$INSTALL_DIR"
   log "Repository geklonnt"
 fi
