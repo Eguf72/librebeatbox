@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════
-#  LibreBeatbox – Display drehen v4.4
+#  LibreBeatbox – Display drehen v4.7
 #  Aufruf: /usr/local/bin/librebeatbox-rotate <0|90|180|270|info>
 #
-#  Mechanismus (nur EINER, kein Doppel-Flip):
-#   · DSI-Panel (vc4): X-Transform-Matrix (sofort try/retry +
-#     bootfest im openbox-Autostart). cmdline bekommt KEINEN
-#     rotate-Token (vc4-DSI ignoriert ihn/hängt doppelt).
-#   · HDMI (vc4): cmdline rotate= (Plane-Flip wirkt).
-#   · LEGACY (kein KMS): display_rotate in config.txt.
+#  DSI-Panel: Drehung via X-Transform (im Kiosk-Kontext bewiesen) –
+#  sofort + bootfest im Autostart; Touch via libinput CalibrationMatrix
+#  (gleicher Snippet-Block). KEIN rotate= für DSI (vc4 ignoriert es /
+#  Doppel-Flip-Gefahr).
+#  HDMI: rotate= im video-Token. LEGACY: display_rotate in config.txt.
 #
 #  Ausgabe: KEY=VALUE-Zeilen
 # ═══════════════════════════════════════════════════════════════
@@ -20,6 +19,7 @@ CFG_FILE="/boot/firmware/config.txt"
 [ -f "$CMD_FILE" ] || { echo "MSG=cmdline.txt nicht gefunden"; exit 1; }
 
 LINE=$(tr '\r\n' '  ' < "$CMD_FILE" | sed 's/[[:space:]]*$//')
+LOGF="${USER_HOME:-/home/oliver}/librebeatbox-rotation.log"
 
 TARGET_USER="${SUDO_USER:-}"
 USER_HOME=""
@@ -31,39 +31,14 @@ done
 OB_DIR="${USER_HOME}/.config/openbox"
 AS_FILE="${OB_DIR}/autostart"
 LOGF="${USER_HOME}/librebeatbox-rotation.log"
-if ! command -v xinput >/dev/null 2>&1; then
-  apt-get install -y xinput > /dev/null 2>&1 || true
-fi
-# Log-Datei für BEIDE Schreiber (Root-Tool + oliver-Snippet) nutzbar machen:
-if [ -n "$TARGET_USER" ] && [ -f "$LOGF" ]; then
-  chown "$TARGET_USER" "$LOGF" 2>/dev/null
-  chmod 0664 "$LOGF" 2>/dev/null
-fi
-touch "$LOGF" 2>/dev/null && chown "$TARGET_USER" "$LOGF" 2>/dev/null && chmod 0664 "$LOGF" 2>/dev/null
-run_xr() {
-  # Bewiesener Weg zuerst: als Ziel-Benutzer mit DISPLAY=:0
-  if [ -n "$TARGET_USER" ] && su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1; then return 0; fi
-  DISPLAY=":0" xrandr "$@" >/dev/null 2>&1 && return 0
-  return 1
-}
 
-# Touch-Rotation via libinput CalibrationMatrix (passt zur Bildrotation)
-apply_touch_rotation() {
-  command -v xinput >/dev/null 2>&1 || { echo "$(date '+%F %T') touch: xinput fehlt" >> "$LOGF"; return; }
-  local ANG="$1" DEVS DEV M
-  DEVS=$(DISPLAY=":0" xinput list 2>/dev/null | grep -iE 'touch|ft5x|ft5406|raspberrypi-ts' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+' || true)
-  [ -n "$DEVS" ] || echo "$(date '+%F %T') touch: kein Touch-Gerät (xinput-Liste leer)" >> "$LOGF"
-  for DEV in $DEVS; do
-    case "$ANG" in
-      0)   M="1 0 0 0 1 0 0 0 1" ;;
-      90)  M="0 -1 1 1 0 0 0 0 1" ;;
-      180) M="-1 0 1 0 -1 1 0 0 1" ;;
-      270) M="0 1 0 -1 0 1 0 0 1" ;;
-    esac
-    if DISPLAY=":0" xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" $M >/dev/null 2>&1; then
-      echo "$(date '+%F %T') touch: id=$DEV → $ANG°" >> "$LOGF"
-    fi
-  done
+# X-Verbindung: als Ziel-Benutzer (bewiesener Weg: DISPLAY=:0, ohne Xauth-Zauber)
+run_as_user() {
+  if [ -n "$TARGET_USER" ]; then
+    su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 $*" >/dev/null 2>&1 && return 0
+  fi
+  DISPLAY=":0" "$@" >/dev/null 2>&1 && return 0
+  return 1
 }
 
 detect_conn() {
@@ -93,7 +68,7 @@ if [ -f "$CFG_FILE" ] && ! grep -Eq '(dtoverlay=[^#]*kms|dtoverlay=[^#]*v3d)' "$
 fi
 echo "DRIVER=$DRIVER"
 
-# AKTIV: Kernel (/proc/cmdline) ODER X-Transform (Autostart, läuft nach Boot)
+# AKTIV: Kernel-Rotation (/proc/cmdline) ODER X-Transform (xrandr --verbose)
 ACTIVE=0
 PROC=$(cat /proc/cmdline 2>/dev/null)
 A=$(printf '%s' "$PROC" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1)
@@ -103,28 +78,48 @@ A=$(printf '%s' "$PROC" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1
   *right_side_up*)  A=270 ;;
 esac
 ACTIVE=${A:-0}
-# X-Transform prüfen (falls der Kernel-Schreibzugriff nicht greift, greift der Autostart)
 if [ "$ACTIVE" = "0" ]; then
-  DIM=$(su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr --query 2>/dev/null" 2>/dev/null | grep "^DTOP" | head -1)
-  case "$(DISPLAY=:0 xrandr --verbose 2>/dev/null | awk '/Transform:/{getline; print substr($2,1,2); exit}')" in
-    -1) ACTIVE=180 ;;
+  T=$(run_as_user "xrandr --verbose" 2>/dev/null | awk -v c="$CONN" '
+    index($0, c" connected")==1 {f=1; next}
+    f && /Transform:/ {getline; gsub(/^[[:space:]]*/,""); print; exit}')
+  case "$T" in
+    -1*) ACTIVE=180 ;;
+    0,-*) ACTIVE=90 ;;
+    0,1*) ACTIVE=270 ;;
   esac
-  [ -n "$DIM" ] && echo "$DIM" >> "$LOGF" 2>/dev/null
+  case "$T" in
+    -1,) ACTIVE=180 ;;
+    "0,-1,"*) ACTIVE=90 ;;
+    "0,1,"*)  ACTIVE=270 ;;
+  esac
 fi
 echo "ACTIVE_ROT=$ACTIVE"
 
-# GESPEICHERT: bei DSI aus dem Autostart-Marker, sonst aus der Datei
+# GESPEICHERT: Autostart-Marker (DSI) / Datei (HDMI, LEGACY)
+SAVED="$ANGLE"
 if [ "$ANGLE" = "info" ]; then
   SAVED=0
   if grep -q 'LibreBeatbox-Rotation beginn' "$AS_FILE" 2>/dev/null; then
-    SAVED=$(sed -n 's/.*beginn (\([0-9]*\)°).*/\1/p' "$AS_FILE" | head -1)
+    S=$(sed -n 's/.*beginn (\([0-9]*\)°).*/\1/p' "$AS_FILE" | head -1)
+    [ -n "$S" ] && SAVED="$S"
+  else
+    if [ "$DRIVER" = "LEGACY" ]; then
+      S=$(grep -oE 'display_rotate=[0-9]' "$CFG_FILE" 2>/dev/null | grep -oE '[0-9]' | head -1)
+      case "$S" in 1) SAVED=90 ;; 2) SAVED=180 ;; 3) SAVED=270 ;; *) SAVED=0 ;; esac
+    else
+      S=$(printf '%s' "$LINE" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1)
+      [ -n "$S" ] && SAVED="$S"
+    fi
   fi
-  [ -n "$SAVED" ] || SAVED=$(printf '%s' "$LINE" | grep -oE 'rotate=[0-9]+' | grep -oE '[0-9]+' | head -1)
-  [ -n "$SAVED" ] || SAVED=0
-  echo "SAVED_ROT=$SAVED"
-  AUTOSTART=0
-  grep -q 'LibreBeatbox-Rotation beginn' "$AS_FILE" 2>/dev/null && AUTOSTART=1
-  echo "AUTOSTART=$AUTOSTART"
+fi
+echo "SAVED_ROT=$SAVED"
+
+# AUTOSTART-Block vorhanden?
+AUTOSTART=0
+grep -q "LibreBeatbox-Rotation beginn" "$AS_FILE" 2>/dev/null && AUTOSTART=1
+echo "AUTOSTART=$AUTOSTART"
+
+if [ "$ANGLE" = "info" ]; then
   echo "MSG=info ok"
   exit 0
 fi
@@ -134,11 +129,9 @@ case "$ANGLE" in
   *) echo "MSG=ungültiger Winkel"; exit 1 ;;
 esac
 
-# ══════ DSI (vc4): X-Transform — sofort (3 Versuche) + Autostart ══════
+# ══════ DSI (vc4): Autostart-Block (Transform + Touch-Matrix) und sofort-Anwendung ══════
 if echo "$CONN" | grep -q '^DSI'; then
-  # X-Verbindung: als Ziel-Benutzer (bewiesener Weg)
   DIM=$(su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr --query 2>/dev/null" 2>/dev/null | grep "^${CONN} connected" | grep -oE '[0-9]+x[0-9]+' | head -1)
-  [ -n "$DIM" ] || { echo "$(date '+%F %T') KEIN X-Funds (RDIM leer) – Transform übersprungen" >> "$LOGF"; }
   W=$(( ${DIM%%x*} - 1 ))
   H=$(( ${DIM#*x} - 1 ))
   case "$ANGLE" in
@@ -148,54 +141,66 @@ if echo "$CONN" | grep -q '^DSI'; then
     0)   MAT="1,0,0,0,1,0,0,0,1" ;;
   esac
 
-  if [ "$ANGLE" != "0" ]; then
-    IMMED_OK=0
-    for i in 1 2 3; do
-      echo "$(date '+%F %T') sofort-Versuch $i: xrandr $CONN transform ($ANGLE°)" >> "$LOGF"
-      if su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xrandr --output $CONN --transform '$MAT' 2>>$LOGF" \
-         || su "$TARGET_USER" -c "DISPLAY=:0 xrandr --output $CONN --transform '$MAT' 2>>$LOGF"; then
-        IMMED_OK=1; break
-      fi
-      sleep 1
-    done
-  fi
-
-  # Autostart-Block nur mit dieser Matrix bauen (baked Zahlen)
+  # Autostart: alten Rotations-Block ersetzen / neuen anfangen
   mkdir -p "$OB_DIR"
   [ -f "$AS_FILE" ] || touch "$AS_FILE"
   awk 'BEGIN{skip=0}
        /^# LibreBeatbox-Rotation beginn/ {skip=1; next}
        /^# LibreBeatbox-Rotation end/    {skip=0; next}
        skip==0 {print}' "$AS_FILE" > "${AS_FILE}.tmp" && mv "${AS_FILE}.tmp" "$AS_FILE"
+
   if [ "$ANGLE" != "0" ]; then
     {
-      echo "# LibreBeatbox-Rotation beginn (${ANGLE}°)"
+      echo '# LibreBeatbox-Rotation beginn'
+      echo "CONNECTOR=\"$CONN\""
+      echo "ANGLE_ROT=$ANGLE"
       echo 'if command -v xrandr >/dev/null 2>&1; then'
-      echo "  RDIM=\$(xrandr --query 2>/dev/null | grep '^${CONN} connected' | grep -oE '[0-9]+x[0-9]+' | head -1)"
-      echo '  W=$(( ${RDIM%%x*} - 1 ))'
-      echo '  H=$(( ${RDIM##*x} - 1 ))'
-      echo "  xrandr --output ${CONN} --transform \"${MAT}\" >/dev/null 2>&1"
-      echo '  case "$ANGLE_ROT" in'
-      echo '    180) for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" -1 0 1 0 -1 1 0 0 1; done ;;'
-      echo '    90)  for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" 0 -1 1 1 0 0 0 0 1; done ;;'
-      echo '    270) for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" 0 1 0 -1 0 1 0 0 1; done ;;'
-      echo '  esac'
+      echo "    xrandr --output '$CONN' --transform '$MAT' >/dev/null 2>&1"
+      echo "    xinput set-prop \$(xinput list 2>/dev/null | grep -i 'touch' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+') --type=float \"libinput Calibration Matrix\" ${TMAT} >/dev/null 2>&1"
+      echo '  fi'
       echo 'fi'
       echo "# LibreBeatbox-Rotation end"
     } >> "$AS_FILE"
   fi
-  chown "$TARGET_USER" "$AS_FILE" 2>/dev/null
+  [ -n "$TARGET_USER" ] && chown "$TARGET_USER" "$AS_FILE" 2>/dev/null
   AUTOSTART=0
-  grep -q 'LibreBeatbox-Rotation beginn' "$AS_FILE" 2>/dev/null && AUTOSTART=1
+  grep -q "LibreBeatbox-Rotation beginn" "$AS_FILE" 2>/dev/null && AUTOSTART=1
   echo "AUTOSTART=$AUTOSTART"
 
-  # cmdline: Rotations-Reste für DSI ENTFERNEN (der Flip läuft via X —
-  # ein zusätzlicher rotate=-Token erzeugt sonst Doppel/Konfusion)
-  LINE=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g; s/[ ]{2,}/ /g; s/,$//; s/^ //")
+  # SOFORT: Transform + Touch anwenden (im oliver-Kontext, wie der manuelle,
+  # nachweislich funktionierende Weg — mit expliziter Xauthority)
+  IMMEDIATE=0
+  DIM=$(su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xrandr --query 2>/dev/null" 2>/dev/null | grep "^${CONN} connected" | grep -oE '[0-9]+x[0-9]+' | head -1)
+  if [ -n "$DIM" ]; then
+    W=$(( ${DIM%%x*} - 1 ))
+    H=$((${DIM#*x} - 1))
+    case "$ANGLE" in
+      180) MAT="-1,0,${W},0,-1,${H},0,0,1"
+           TMAT="-1 0 1 0 -1 1 0 0 1" ;;
+      90)  MAT="0 -1 ${H} 1 0 0 0 0 1"
+           TMAT="0 -1 1 1 0 0 0 0 1" ;;
+      270) MAT="0 1 0 -1 0 ${W} 0 0 1"
+           TMAT="0 1 0 -1 0 1 0 0 1" ;;
+      0)   MAT="1 0 0 0 1 0 0 0 1"
+           TMAT="1 0 0 0 1 0 0 0 1" ;;
+    esac
+    if su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xrandr --output $CONN --transform '$MAT' 2>>$LOGF"; then
+      XROT=transform
+      IMMEDIATE=1
+      DEVS=$(su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xinput list 2>/dev/null" | grep -iE 'touch|ft5x|ft5406' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+' || true)
+      for DEV in $DEVS; do
+        su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xinput set-prop '$DEV' --type=float 'libinput Calibration Matrix' '$TMAT' 2>>$LOGF" \
+          && echo "$(date '+%F %T') touch: id=$DEV → calibration gesetzt" >> "$LOGF"
+      done
+    fi
+  fi
+
+  # cmdline: DSI-Rotations-Reste entfernen (der Flip läuft via X)
+  LINE=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g; s/[ ]{2,}/ /g; s/,\?panel_orientation=[a-z_]+//g; s/,$//; s/^ //")
   printf '%s\n' "$LINE" > "$CMD_FILE"
   chmod 0644 "$CMD_FILE" 2>/dev/null || true
 
-  # Touch passend drehen (180° = invx,invy; 0° = zurück)
+  # Touch-Hardware-Invertierung in der config.txt (overlay-Parameter)
   if grep -qE '^dtoverlay=vc4-kms-dsi-7inch' "$CFG_FILE" 2>/dev/null; then
     case "$ANGLE" in
       180)
@@ -213,19 +218,16 @@ if echo "$CONN" | grep -q '^DSI'; then
     esac
   fi
 
-  if [ "${IMMED_OK:-0}" = "1" ]; then
-    apply_touch_rotation
-    echo "IMMEDIATE=1"
-    echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (X-Transform) und bootfest (Autostart)"
+  if [ "$IMMEDIATE" = "1" ]; then
+    echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (Transform + Touch) und bootfest (Autostart)"
   else
-    echo "IMMEDIATE=0"
     echo "MSG=Rotation ${ANGLE}° bootfest im Autostart eingetragen – beim nächsten Start aktiv"
   fi
   exit 0
 fi
 
 # ══════ HDMI (vc4): rotate= im video-Token ══════
-if [ "$CONN" = "HDMI-1" ] || [ "$CONN" = "HDMI-A-1" ] || echo "$CONN" | grep -q '^HDMI'; then
+if echo "$CONN" | grep -q '^HDMI'; then
   LINE=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g; s/[ ]{2,}/ /g; s/,$//; s/^ //")
   if [ "$ANGLE" != "0" ]; then
     LINE=$(printf '%s %s' "$LINE" "video=${CONN}:rotate=${ANGLE}")
