@@ -90,6 +90,12 @@ class StreamingSource extends EventEmitter {
     const verifier = crypto.randomBytes(48).toString('base64url');
     this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url') };
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    // PKCE persistieren (überlebt Service-Restarts zwischen Login-Start und Callback)
+    try {
+      const d = path.join(__dirname, '..', '..', 'data');
+      if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, 'spotify-pkce.json'), JSON.stringify(this.pkce), 'utf8');
+    } catch (e) { /* best effort */ }
     const params = new URLSearchParams({
       client_id: this.clientId,
       response_type: 'code',
@@ -122,7 +128,15 @@ class StreamingSource extends EventEmitter {
 
   /** Callback-Code → Tokens → Profil laden */
   async completeLogin(code, state) {
-    if (!this.pkce || String(state) !== String(this.pkce.state)) {
+    // PKCE: Memory bevorzugt, sonst die persistierte Datei (Reboot/Restart-fest)
+    let pkce = this.pkce;
+    if (!pkce) {
+      try {
+        pkce = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'spotify-pkce.json'), 'utf8'));
+      } catch (e) { pkce = null; }
+    }
+    if (!pkce) throw new Error('Keine laufende Anmeldung – im Spotify-Menü erneut „Verbinden“ antippen');
+    if (String(state) !== String(pkce.state)) {
       throw new Error('CSRF/State-Mismatch (Login erneut starten)');
     }
     await this._tokenRequest({
@@ -130,9 +144,10 @@ class StreamingSource extends EventEmitter {
       code,
       redirect_uri: this.redirectUri,
       client_id: this.clientId,
-      code_verifier: this.pkce.verifier,
+      code_verifier: pkce.verifier,
     });
     this.pkce = null;
+    try { fs.unlinkSync(path.join(__dirname, '..', '..', 'data', 'spotify-pkce.json')); } catch (e) { /* egal */ }
     await this._loadMe();
     this._startPoll();
     return { user: this.user };
