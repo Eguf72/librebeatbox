@@ -361,7 +361,8 @@ class StreamingSource extends EventEmitter {
   /** Transfer playback to device (null = aktives Gerät) */
   async transfer(deviceId) {
     this.requireConn();
-    this.requirePremium();
+    // Kein lokales Premium-Gate: Spotify hat das product-Feld entfernt (Feb 2026) —
+    // Spotify selbst antwortet 403/404, unsere Meldung reicht es 1:1 weiter.
     await this._api('/me/player', {
       method: 'PUT',
       body: { device_ids: [deviceId], play: false },
@@ -435,7 +436,7 @@ class StreamingSource extends EventEmitter {
   async previous() { await this._ctrl('/me/player/previous', { method: 'POST' }); return true; }
   async seek(ms) { await this._ctrl(`/me/player/seek?position_ms=${Math.round(ms)}`); return true; }
   async volume(v) {
-    this.requireConn(); this.requirePremium();
+    this.requireConn();
     await this._ctrl(`/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, v)))}`);
     return true;
   }
