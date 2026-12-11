@@ -140,7 +140,12 @@ if echo "$CONN" | grep -q '^DSI'; then
       echo "  RDIM=\$(xrandr --query 2>/dev/null | grep '^${CONN} connected' | grep -oE '[0-9]+x[0-9]+' | head -1)"
       echo '  W=$(( ${RDIM%%x*} - 1 ))'
       echo '  H=$(( ${RDIM##*x} - 1 ))'
-      echo "  xrandr --output ${CONN} --transform \"${MAT}\" | grep -v '^$' >> $LOGF 2>&1"
+      echo "  xrandr --output ${CONN} --transform \"${MAT}\" >/dev/null 2>&1"
+      echo '  case "$ANGLE_ROT" in'
+      echo '    180) for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" -1 0 1 0 -1 1 0 0 1; done ;;'
+      echo '    90)  for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" 0 -1 1 1 0 0 0 0 1; done ;;'
+      echo '    270) for DEV in $(xinput list 2>/dev/null | grep -iE "touch|ft5x|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+"); do xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" 0 1 0 -1 0 1 0 0 1; done ;;'
+      echo '  esac'
       echo 'fi'
       echo "# LibreBeatbox-Rotation end"
     } >> "$AS_FILE"
@@ -175,6 +180,7 @@ if echo "$CONN" | grep -q '^DSI'; then
   fi
 
   if [ "${IMMED_OK:-0}" = "1" ]; then
+    apply_touch_rotation
     echo "IMMEDIATE=1"
     echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (X-Transform) und bootfest (Autostart)"
   else
