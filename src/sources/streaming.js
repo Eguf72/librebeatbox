@@ -257,7 +257,8 @@ class StreamingSource extends EventEmitter {
 
   async search(q, { type = 'track', limit = 30 } = {}) {
     this.requireConn();
-    const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=${type}&limit=${limit}`);
+    // Spotify Feb-2026: /search limit max 10 (vorher 50)
+    const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=${type}&limit=${Math.min(10, Math.max(1, limit))}`);
     return (data.tracks && data.tracks.items || []).map((t) => ({
       uri: t.uri,
       name: t.name,
@@ -273,7 +274,8 @@ class StreamingSource extends EventEmitter {
     return (data.items || []).map((p) => ({
       id: p.id,
       name: p.name,
-      tracks: p.tracks && p.tracks.total || 0,
+      // Feb-2026: tracks → items umbenannt (Feld heisst jetzt items.total)
+      tracks: (p.items && p.items.total) || (p.tracks && p.tracks.total) || 0,
       image: p.images && p.images[0] && p.images[0].url || null,
     }));
   }
@@ -295,13 +297,18 @@ class StreamingSource extends EventEmitter {
         throw e;
       }
     }
-    return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
-      uri: i.track.uri,
-      name: i.track.name,
-      artist: (i.track.artists && i.track.artists[0] && i.track.artists[0].name) || '',
-      album: (i.track.album && i.track.album.name) || '',
-      duration: Math.round((i.track.duration_ms || 0) / 1000),
-    }));
+    return (data.items || []).map((v) => {
+      // Spotify Feb-2026: items.items.item (neu) — früher items[.track]
+      const t = v.item || v.track;
+      if (!t || !t.uri) return null;
+      return {
+        uri: t.uri,
+        name: t.name,
+        artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
+        album: (t.album && t.album.name) || '',
+        duration: Math.round((t.duration_ms || 0) / 1000),
+      };
+    }).filter(Boolean);
   }
 
   async myLiked(limit = 50) {
