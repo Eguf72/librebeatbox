@@ -210,7 +210,6 @@ if [ "$IMMEDIATE" = "1" ]; then
   echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (X-Transform) — Touch via InputClass nach Reboot"
 else
   echo "MSG=Rotation ${ANGLE}° bootfest im Autostart eingetragen – beim nächsten Start aktiv (Touch-Regel aktiv)"
-fi
 exit 0
 fi
 # ══════ HDMI (vc4): rotate= im video-Token ══════
