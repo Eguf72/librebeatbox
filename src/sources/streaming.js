@@ -156,11 +156,12 @@ class StreamingSource extends EventEmitter {
 
   async _loadMe() {
     const me = await this._api('/me');
+    const wasPremium = !!(this.user && this.user.premium);
     this.user = {
       name: me.display_name || me.id,
       id: me.id,
       product: me.product || 'unknown',
-      premium: me.product === 'premium',
+      premium: me.product === 'premium' || (me.product === 'unknown' && wasPremium),
     };
   }
 
@@ -193,7 +194,7 @@ class StreamingSource extends EventEmitter {
       await this._refreshAccessToken();
       return this._api(p, { method, body, raw });
     }
-    if (res.status === 204) return {};
+    if (res.status === 204) return { __status: 204 };
     if (res.status === 404) throw new Error('Kein aktives Gerät – in der Spotify-App einmal Abspielen starten');
     if (res.status === 403) throw new Error('Playback nur mit Spotify-Premium möglich');
     if (!res.ok) {
@@ -217,10 +218,16 @@ class StreamingSource extends EventEmitter {
     // Produktsignal unklar → echter Premium-Test über /me/player (Premium nötig)
     if (this.tokens && (!this.user || !this.user.product || this.user.product === 'unknown')) {
       try {
-        await this._api('/me/player');
-        base.premium = true;
-        base.premiumSource = 'player-probe';
-        if (this.user) this.user.premium = true;
+        const res = await this._api('/me/player');
+        if (res && res.__status === 200) {
+          // 200 mit Player-Daten = definitiv Premium (Player-Endpunkte sind Premium-Endpunkte)
+          base.premium = true;
+          base.premiumSource = 'player-probe';
+          if (this.user) this.user.premium = true;
+        } else {
+          // 204 = kein aktiver Player — sagt nichts über den Tarif aus
+          base.premiumSource = 'unbestimmbar (kein aktiver Player)';
+        }
       } catch (e) {
         const m = String(e.message);
         if (m.indexOf('Premium') > -1 || m.indexOf('403') > -1) {
@@ -331,7 +338,6 @@ class StreamingSource extends EventEmitter {
 
   async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
     this.requireConn();
-    this.requirePremium();
     const q = deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : '';
     const body = playlistId ? { context_uri: `spotify:playlist:${playlistId}` } : { uris: [uri], position_ms: positionMs };
     await this._api('/me/player/play' + q, { method: 'PUT', body });
