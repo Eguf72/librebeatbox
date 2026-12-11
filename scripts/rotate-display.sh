@@ -20,7 +20,6 @@ CFG_FILE="/boot/firmware/config.txt"
 [ -f "$CMD_FILE" ] || { echo "MSG=cmdline.txt nicht gefunden"; exit 1; }
 
 LINE=$(tr '\r\n' '  ' < "$CMD_FILE" | sed 's/[[:space:]]*$//')
-LOGF=/tmp/librebeatbox-rotation.log
 
 TARGET_USER="${SUDO_USER:-}"
 USER_HOME=""
@@ -31,6 +30,33 @@ done
 [ -d "$USER_HOME" ] || USER_HOME="/home/$TARGET_USER"
 OB_DIR="${USER_HOME}/.config/openbox"
 AS_FILE="${OB_DIR}/autostart"
+LOGF="${USER_HOME}/librebeatbox-rotation.log"
+
+run_xr() {
+  # Bewiesener Weg zuerst: als Ziel-Benutzer mit DISPLAY=:0
+  if [ -n "$TARGET_USER" ] && su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1; then return 0; fi
+  DISPLAY=":0" xrandr "$@" >/dev/null 2>&1 && return 0
+  return 1
+}
+
+# Touch-Rotation via libinput CalibrationMatrix (passt zur Bildrotation)
+apply_touch_rotation() {
+  command -v xinput >/dev/null 2>&1 || { echo "$(date '+%F %T') touch: xinput fehlt" >> "$LOGF"; return; }
+  local ANG="$1" DEVS DEV M
+  DEVS=$(DISPLAY=":0" xinput list 2>/dev/null | grep -iE 'touch|ft5x|ft5406|raspberrypi-ts' | grep -oE 'id=[0-9]+' | grep -oE '[0-9]+' || true)
+  [ -n "$DEVS" ] || echo "$(date '+%F %T') touch: kein Touch-Gerät (xinput-Liste leer)" >> "$LOGF"
+  for DEV in $DEVS; do
+    case "$ANG" in
+      0)   M="1 0 0 0 1 0 0 0 1" ;;
+      90)  M="0 -1 1 1 0 0 0 0 1" ;;
+      180) M="-1 0 1 0 -1 1 0 0 1" ;;
+      270) M="0 1 0 -1 0 1 0 0 1" ;;
+    esac
+    if DISPLAY=":0" xinput set-prop "$DEV" --type=float "libinput Calibration Matrix" $M >/dev/null 2>&1; then
+      echo "$(date '+%F %T') touch: id=$DEV → $ANG°" >> "$LOGF"
+    fi
+  done
+}
 
 detect_conn() {
   local d name status best="" any=""
@@ -77,7 +103,7 @@ if [ "$ACTIVE" = "0" ]; then
   esac
   [ -n "$DIM" ] && echo "$DIM" >> "$LOGF" 2>/dev/null
 fi
-echo "ACTIVE_ROT=\$ACTIVE"
+echo "ACTIVE_ROT=$ACTIVE"
 
 # GESPEICHERT: bei DSI aus dem Autostart-Marker, sonst aus der Datei
 if [ "$ANGLE" = "info" ]; then
