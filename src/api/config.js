@@ -183,3 +183,5 @@ router.post('/rotate', (req, res) => {
     });
   });
 });
+
+module.exports = router;
