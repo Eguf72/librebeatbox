@@ -91,7 +91,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.3
+            Raspberry Pi Musik-Player  ·  Installer v1.4
 BANNER
 echo -e "${NC}"
 
@@ -180,17 +180,34 @@ if [ "$NEED_GUI" -eq 1 ]; then
     fonts-dejavu-core > /dev/null
   log "Minimales X11 + openbox + lightdm + unclutter installiert"
 
-  # Chromium (Kiosk-Browser) – RPi-Repo heißt 'chromium-browser', Debian 'chromium'
+  # ── WICHTIG auf Pi 3B+ (1GB): Swap erhöhen, sonst killt der OOM-Killer
+  #    apt beim Chromium-Entpacken und das Skript stirbt lautlos ──
+  if command -v dphys-swapfile >/dev/null 2>&1; then
+    CURRENT_SWAP=$(grep -E '^CONF_SWAPSIZE=' /etc/dphys-swapfile | cut -d= -f2 || echo 100)
+    if [ "${CURRENT_SWAP%%\ *}" -lt 512 ] 2>/dev/null; then
+      sed -i 's/^CONF_SWAPSIZE=.*/CONF_SWAPSIZE=512/' /etc/dphys-swapfile
+      systemctl restart dphys-swapfile
+      log "Swap auf 512MB erhöht (vorher ${CURRENT_SWAP}MB) – OOM-Schutz für Chromium"
+    fi
+  else
+    apt-get install -y -qq dphys-swapfile > /dev/null
+    sed -i 's/^CONF_SWAPSIZE=.*/CONF_SWAPSIZE=512/' /etc/dphys-swapfile
+    systemctl restart dphys-swapfile
+    log "dphys-swapfile installiert + Swap auf 512MB (OOM-Schutz)"
+  fi
+
+  info "Installiere Chromium (Kiosk-Browser)…"
+  CHROMIUM_BIN=""
   if apt-get install -y -qq chromium-browser > /dev/null 2>&1; then
     CHROMIUM_BIN="$(command -v chromium-browser)"
-    log "Chromium installiert: $CHROMIUM_BIN"
+    log "Chromium (RPi-Repo) installiert: $CHROMIUM_BIN"
   elif apt-get install -y -qq chromium > /dev/null 2>&1; then
     CHROMIUM_BIN="$(command -v chromium)"
     log "Debian-Chromium installiert: $CHROMIUM_BIN"
   else
-    CHROMIUM_BIN=""
     warn "Chromium nicht verfügbar – Kiosk-Modus übersprungen (UI via Netzwerk-Browser nutzbar)"
   fi
+  log "Chromium-Status: ${CHROMIUM_BIN:-FEHLER/FEHLT}" 
 
   # ── Kiosk-Konfiguration ──
   if [ -n "$CHROMIUM_BIN" ]; then
