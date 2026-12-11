@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════
-#  LibreBeatbox – Display drehen v4 (VC4-Plane-Flip mit Mode-Token)
+#  LibreBeatbox – Display drehen v4.2 (X-Transform, vc4-bewährt)
 #  Aufruf: /usr/local/bin/librebeatbox-rotate <0|90|180|270|info>
 #
-#  1. SOFORT: xrandr --transform (funzt mit vc4/KMS, auch wenn --rotate
-#     abgelehnt wird – Touch folgt der Transformation korrekt)
-#  2. DAUERHAFT: Block im openbox-Autostart (jeder X-Start wendet an)
-#  3. BEST-EFFORT: cmdline-Token (rotate/panel_orientation)
+#  1. SOFORT: xrandr --transform-Matrix (funktioniert zuverlässig
+#     mit vc4/KMS – der Plane-Flip via rotate= wird ignoriert und
+#     xrandr --rotate wird abgelehnt; Touch folgt korrekt)
+#  2. DAUERHAFT: Transform-Block im openbox-Autostart (jeder X-Start)
+#  3. BEST-EFFORT: cmdline/panel_orientation-Token für die Zukunft
 #
-#  Ausgabe: KEY=VALUE-Zeilen
+#  Ausgabe: KEY=VALUE-Zeilen (CONN, DRIVER, ACTIVE_ROT, SAVED_ROT,
+#           AUTOSTART, XROT, IMMEDIATE, MSG)
 # ═══════════════════════════════════════════════════════════════
 ANGLE="$1"
 CMD_FILE="/boot/firmware/cmdline.txt"
@@ -60,7 +62,7 @@ for U in "$TARGET_USER" oliver pi; do
 done
 [ -z "$USER_HOME" ] && USER_HOME="${HOME:-/home/oliver}"
 
-# AKTIVE Kernel-Rotation (/proc/cmdline)
+# AKTIVE Kernel-Rotation (/proc/cmdline – Wahrheit nach Reboot)
 ACTIVE=0
 PROC=$(cat /proc/cmdline 2>/dev/null)
 A=$(printf '%s' "$PROC" | grep -oE 'rotate=[0-9]*' | grep -oE '[0-9]+' | head -1)
@@ -101,11 +103,11 @@ echo "SAVED_ROT=$SAVED"
 
 OB_DIR="${USER_HOME}/.config/openbox"
 AS_FILE="${OB_DIR}/autostart"
-AUTO_START=0
+AUTOSTART=0
 if [ -f "$AS_FILE" ] && grep -q '# LibreBeatbox-Rotation beginn' "$AS_FILE"; then
-  AUTO_START=1
+  AUTOSTART=1
 fi
-echo "AUTOSTART=$AUTO_START"
+echo "AUTOSTART=$AUTOSTART"
 
 if [ "$ANGLE" = "info" ]; then
   echo "MSG=info ok"
@@ -113,47 +115,90 @@ if [ "$ANGLE" = "info" ]; then
 fi
 
 case "$ANGLE" in
-  0|90|180|270) ROT="inverted" ;;
+  0|90|180|270) ;;
   *) echo "MSG=ungültiger Winkel"; exit 1 ;;
 esac
-# xrandr --rotate-Name je Winkel
-case "$ANGLE" in
-  0)   XROT_NAME="normal" ;;
-  90)  XROT_NAME="right" ;;
-  180) XROT_NAME="inverted" ;;
-  270) XROT_NAME="left" ;;
-esac
 
-# ══════ 1/2) DAUERHAFT (Korrekt-Token; Sofort-X-Transform wird von vc4 nicht unterstützt) ══════
-# vc4-Doku (6by9): rotate= wirkt als Plane-Flip NUR mit Modus-Angabe:
-#   video=DSI-1:800x480@60,rotate=180
-# Touch dreht mit: dtoverlay=vc4-kms-dsi-7inch,invx,invy (config.txt)
+XAUTH=""
+for U in "$TARGET_USER" oliver pi root; do
+  [ -f "/home/$U/.Xauthority" ] && XAUTH="/home/$U/.Xauthority" && break
+done
 
-OB_DIR="${USER_HOME}/.config/openbox"
-AS_FILE="${OB_DIR}/autostart"
-# Veralteten (zerrissenen) X-Transform-Block entfernen, falls vorhanden
-if [ -f "$AS_FILE" ]; then
-  awk 'BEGIN{skip=0}
-       /^# LibreBeatbox-Rotation beginn/ {skip=1; next}
-       /^# LibreBeatbox-Rotation end/    {skip=0; next}
-       skip==0 {print}' "$AS_FILE" > "${AS_FILE}.tmp" && mv "${AS_FILE}.tmp" "$AS_FILE"
+run_xr() {
+  if [ -n "$XAUTH" ] && DISPLAY=":0" XAUTHORITY="$XAUTH" xrandr "$@" >/dev/null 2>&1; then return 0; fi
+  DISPLAY=":0" xrandr "$@" >/dev/null 2>&1 && return 0
+  if [ -n "$TARGET_USER" ]; then
+    su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr $*" >/dev/null 2>&1 && return 0
+  fi
+  return 1
+}
+
+# ══════════ SOFORT: X-Transform anwenden ══════════
+IMMEDIATE=0
+XROT=none
+RDIM=$(run_xr --query 2>/dev/null | grep "^${CONN} connected" | grep -oE '[0-9]+x[0-9]+' | head -1)
+if [ -n "$RDIM" ]; then
+  W=$(( ${RDIM%%x*} - 1 ))
+  HRAW=${RDIM#*x}
+  H=$(( ${HRAW%%+*} - 1 ))
+  case "$ANGLE" in
+    180) MAT="-1,0,${W},0,-1,${H},0,0,1" ;;
+    90)  MAT="0,-1,${H},1,0,0,0,0,1" ;;
+    270) MAT="0,1,0,-1,0,${W},0,0,1" ;;
+    0)   MAT="1,0,0,0,1,0,0,0,1" ;;
+  esac
+  if run_xr --output "$CONN" --transform "$MAT"; then
+    XROT=transform
+    IMMEDIATE=1
+  fi
 fi
+echo "XROT=$XROT"
+echo "IMMEDIATE=$IMMEDIATE"
 
-# ══════ 2) BEST-EFFORT / KORREKT: cmdline + config.txt ══════
+# ══════════ DAUERHAFT: Block in den openbox-Autostart ══════════
+mkdir -p "$OB_DIR"
+[ -f "$AS_FILE" ] || touch "$AS_FILE"
+awk 'BEGIN{skip=0}
+     /^# LibreBeatbox-Rotation beginn/ {skip=1; next}
+     /^# LibreBeatbox-Rotation end/    {skip=0; next}
+     skip==0 {print}' "$AS_FILE" > "${AS_FILE}.tmp" && mv "${AS_FILE}.tmp" "$AS_FILE"
+
+if [ "$ANGLE" != "0" ]; then
+  cat >> "$AS_FILE" <<EOF
+# LibreBeatbox-Rotation beginn (${ANGLE}°)
+if command -v xrandr >/dev/null 2>&1 && xrandr --query 2>/dev/null | grep -q "^${CONN} connected"; then
+  RDIM=\$(xrandr --query 2>/dev/null | grep "^${CONN} connected" | grep -oE "[0-9]+x[0-9]+" | head -1)
+  ANGLE_ROT=${ANGLE}
+  if [ -n "\$RDIM" ]; then
+    W=\$(( \${RDIM%%x*} - 1 ))
+    H=\$(( \${RDIM##*x} - 1 ))
+    case "\$ANGLE_ROT" in
+      90)  xrandr --output ${CONN} --transform "0,-1,\$H,1,0,0,0,0,1" >/dev/null 2>&1 & ;;
+      180) xrandr --output ${CONN} --transform "-1,0,\$W,0,-1,\$H,0,0,1" >/dev/null 2>&1 & ;;
+      270) xrandr --output ${CONN} --transform "0,1,0,-1,0,\$W,0,0,1" >/dev/null 2>&1 & ;;
+    esac
+  fi
+fi
+# LibreBeatbox-Rotation end
+EOF
+fi
+[ -n "$TARGET_USER" ] && chown "$TARGET_USER" "$AS_FILE" 2>/dev/null
+AUTOSTART=$([ "$ANGLE" != "0" ] && echo 1 || echo 0)
+echo "AUTOSTART=$AUTOSTART"
+
+# ══════════ BEST-EFFORT: cmdline/panel_orientation ══════════
 if [ "$DRIVER" = "LEGACY" ]; then
-  # Legacy: display_rotate (0/1/2/3) idempotent in config.txt
   if grep -qE '^[#]?\s*display_rotate=' "$CFG_FILE"; then
-    sed -i.bak -E "s/^[#]?\s*display_rotate=[0-9]*/display_rotate=${LEG}/" "$CFG_FILE"
+    sed -i.bak -E "s/^[#]?\s*display_rotate=[0-9]*/display_rotate=${LEG:-0}/" "$CFG_FILE"
     rm -f "$CFG_FILE.bak"
   else
-    printf '\ndisplay_rotate=%s\n' "$LEG" >> "$CFG_FILE"
+    printf '\ndisplay_rotate=%s\n' "${LEG:-0}" >> "$CFG_FILE"
   fi
-  echo "SAVED_OK=1"
-  echo "IMMEDIATE=0"
   echo "MSG=Legacy-Rotation ${ANGLE}° gespeichert – Neustart nötig (sudo reboot)"
 elif echo "$CONN" | grep -q '^DSI'; then
-  # VC4 + DSI: Mode-Token MIT Auflösung (sonst wird rotate ignoriert!)
-  # Strip: ALLE Tokens des Konnektors (auch leere Mode-Tokens)
+  # VC4 + DSI: rotate= hat OHNE Modus-Angabe KEINE Wirkung; mit Modus-
+  # Angabe wirkt der Plane-Flip (getestet) – wir setzen ihn zusätzlich
+  # zu der laufenden X-Transform (doppelt hält besser, beide identisch)
   LINE_C=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g")
   LINE_C=$(printf '%s' "$LINE_C" | sed -E 's/[ ]{2,}/ /g; s/,$//')
   if [ "$ANGLE" = "0" ]; then
@@ -165,7 +210,7 @@ elif echo "$CONN" | grep -q '^DSI'; then
   printf '%s\n' "$LINE_C" > "$CMD_FILE"
   chmod 0644 "$CMD_FILE" 2>/dev/null || true
 
-  # Touch-Invertierung passend drehen (180° = invx,invy)
+  # Touch-Invertierung passend zum Bild (180° = invx,invy)
   if grep -qE '^dtoverlay=vc4-kms-dsi-7inch' "$CFG_FILE" 2>/dev/null; then
     case "$ANGLE" in
       180)
@@ -175,33 +220,27 @@ elif echo "$CONN" | grep -q '^DSI'; then
         fi
         ;;
       0)
-        sed -i.bak 's/^\(dtoverlay=vc4-kms-dsi-7inch\),invx,invy/\1/' "$CFG_FILE"
+        if grep -qE '^dtoverlay=vc4-kms-dsi-7inch,invx,invy' "$CFG_FILE"; then
+          sed -i.bak 's/^dtoverlay=vc4-kms-dsi-7inch,invx,invy$/dtoverlay=vc4-kms-dsi-7inch/' "$CFG_FILE"
           rm -f "$CFG_FILE.bak"
-        ;;
-      # 90/270: swapxy-Varianten (experimental)
-      90)
-        sed -i 's/^dtoverlay=vc4-kms-dsi-7inch$/dtoverlay=vc4-kms-dsi-7inch,swapxy/' "$CFG_FILE" 2>/dev/null || true
+        fi
         ;;
     esac
   fi
-
-  echo "SAVED_OK=1"
-  echo "IMMEDIATE=0"
-  echo "MSG=Plane-Flip ${ANGLE}° gespeichert (cmdline video ${TOKEN#*=}) – Neustart nötig (sudo reboot)"
 else
   # HDMI & Co: rotate= direkt im video-Token
-  # Strip: ALLE Tokens des Konnektors (auch leere Mode-Tokens)
   LINE_C=$(printf '%s' "$LINE" | sed -E "s/[ ]*video=${CONN}:[^ ]*//g")
   LINE_C=$(printf '%s' "$LINE_C" | sed -E 's/[ ]{2,}/ /g; s/,$//')
-  if [ "$ANGLE" = "0" ]; then
-    :
-  else
+  if [ "$ANGLE" != "0" ]; then
     TOKEN="video=${CONN}:rotate=${ANGLE}"
     LINE_C=$(printf '%s %s' "$LINE_C" "$TOKEN")
   fi
   printf '%s\n' "$LINE_C" > "$CMD_FILE"
   chmod 0644 "$CMD_FILE" 2>/dev/null || true
-  echo "SAVED_OK=1"
-  echo "IMMEDIATE=0"
-  echo "MSG=Rotation ${ANGLE}° gespeichert – Neustart nötig (sudo reboot)"
+fi
+
+if [ "$IMMEDIATE" = "1" ]; then
+  echo "MSG=Rotation ${ANGLE}° SOFORT aktiv (X-Transform) und bootfest (Autostart)"
+else
+  echo "MSG=Rotation ${ANGLE}° bootfest im Autostart eingetragen – beim nächsten Start aktiv"
 fi
