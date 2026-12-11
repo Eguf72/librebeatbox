@@ -91,11 +91,13 @@ journalctl -u librebeatbox -f        # Live-Logs
 
 ### Kern-Wiedergabe
 - ✅ **Lokale Medien** – USB-Sticks, NAS/Netzwerk-Shares, Musik-Ordner (MP3/FLAC/OGG/WAV)
-- ⚠️ **Spotify** – Struktur implementiert, OAuth 2.0-Flow folgt (Phase 3)
+- ✅ **Spotify** – OAuth 2.0 (PKCE), Playlists/Gelikte/Suche, **Spotify Connect**-Gerät am Pi
+  *(Feb-2026-Web-API-kompatibel: `/playlists/{id}/items`-Formate, Search-Limit 10, kein `product`-Feld mehr)*
 - ✅ **Internet-Radio** – TuneIn/Shoutcast/Icecast, 10 Beispiel-Stationen inklusive
 
 ### Fortgeschritten
 - 🏠 **Home Assistant** – MQTT-Discovery, Play/Pause/Stop/Volume/Track-Steuerung, Voice-Support
+- 📺 (**Kiosk-Touch**) **Display-Rotation + Touch-Matrix** rebootfest per One-Tool (`librebeatbox-rotate`)
 - 🎨 **Audio-Visualizer** – animiertes Canvas-Spektrum (echte FFT-Analyse folgt)
 - 🎚️ **Volumensteuerung** – 0–100 %, synchronisiert über UI und MQTT
 - ✋ **Touch-UI** – optimiert für das Original-Raspberry-Pi-Display (800×480)
@@ -104,7 +106,45 @@ journalctl -u librebeatbox -f        # Live-Logs
 - 🔊 **HiFiBerry DAC+ Plus** – via JACK/ASLib-Bindings (benötigt Pi-Hardware zum Testen)
 - ⚙️ **Praktischer Fallback** – `ffplay`/`mpg123` über ALSA (funktioniert sofort auf jedem Pi)
 - 🎵 **CD-Qualität** – 44,1 kHz / 16-Bit
+- 🗣️ **Spotify Connect (spotifyd)** – Pi = Spotify-Gerät „LibreBeatbox Speaker", Ton aus der Wand
 
+---
+
+## 🎧 Spotify Connect (spotifyd) — Pi als Spotify-Gerät
+
+```bash
+# Bei der Installation mit-einrichten:
+sudo bash scripts/install.sh --spotifyd
+```
+
+Der Installer lädt `spotifyd v0.4.2` (aarch64), installiert **libssl1.1** (Koexistenz mit OpenSSL 3),
+richtet die systemd-Unit mit **dbus-run-session** ein (kopflos-stabil — ohne X11) und setzt die Config:
+
+```toml
+[global]
+backend = "alsa"
+device = "default"
+device_name = "LibreBeatbox Speaker"
+bitrate = 160
+volume_controller = "softvol"
+use_mpris = false
+```
+
+**Spotify-Konto verbinden:** Web-UI → Spotify → *„Mit Spotify verbinden"* (Redirect-URI
+`http://127.0.0.1:3000/api/streaming/spotify/callback` bei developer.spotify.com registrieren,
+`SPOTIFY_CLIENT_ID` in `.env`). Steuerung (Track-Tap, Pause/Next/Volume) **steuert die Wand-Box** —
+die Web-API findet das Gerät automatisch (Auto-Target) + Retry-Kaskade gegen „Restriction violated".
+
+| Account | Fähigkeit |
+|---------|-----------|
+| Premium | Playback auf dem Speaker (`Restriction`-Fallback: Direkt-Play → Transfer/Pause/Play → Queue) |
+| Free | Bibliothek lesen (Playlists/Gelikte/Suche); Playback braucht Premium *(Spotify-Bedingung)* |
+
+⚠️ **Dev-Mode-Limitierung (Spotify):** Dev-Apps (hinzugefügte Nutzer ≤ 25) können nur
+Playlists lesen, die der eingeloggte Account **selbst erstellt** hat oder als Mitwirkender —
+fremde/gefolgte Playlists antworten `403 Forbidden`. Workaround: eigene Kopie der Playlist.
+
+---
 
 ---
 

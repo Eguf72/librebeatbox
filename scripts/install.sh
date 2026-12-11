@@ -10,6 +10,8 @@
 #    --gui          Minimal-GUI + Kiosk erzwingen (auch wenn X schon da ist)
 #    --no-gui       Keine GUI installieren (reiner Headless-Server)
 #    --hifiberry    Aktiviert dtoverlay=hifiberry-dacplus in /boot/config.txt
+#    --spotifyd     Spotify Connect: Pi wird Gerät „LibreBeatbox Speaker"
+#                   (spotifyd → ALSA; Steuerung über Web-UI mit Premium-Konto)
 #    --rotate N     Systemrotation des Displays: 0|90|180|270
 #                   (Framebuffer-Ebene → gilt für KIOSK **und** externe
 #                    Seiten wie den Spotify-Login; danach UI-Rotation in
@@ -38,6 +40,7 @@ BRANCH="main"
 INSTALL_DIR="/opt/librebeatbox"
 SERVICE_NAME="librebeatbox"
 ENABLE_HIFIBERRY=0
+ENABLE_SPOTIFYD=0
 CREATE_SERVICE=1
 SYSTEM_ROTATE=""
 GUI_MODE="auto"   # auto | yes | no
@@ -48,6 +51,7 @@ while [ $# -gt 0 ]; do
     --gui)        GUI_MODE="yes" ;;
     --no-gui)     GUI_MODE="no" ;;
     --hifiberry)  ENABLE_HIFIBERRY=1 ;;
+    --spotifyd)   ENABLE_SPOTIFYD=1 ;;
     --rotate)     SYSTEM_ROTATE="$2"; shift ;;
     --branch)     BRANCH="$2"; shift ;;
     --repo)       REPO_URL="$2"; shift ;;
@@ -351,6 +355,96 @@ if [ -n "$SYSTEM_ROTATE" ] && [ "$SYSTEM_ROTATE" != "0" ]; then
   fi
 else
   info "5b/9  Systemrotation nicht angefordert (-rotate N)"
+fi
+
+# ── Schritt 5c: Spotify Connect (spotifyd) — optional ─────────────────────
+# Bewiesene Konfiguration:
+#   - Binary v0.4.2 (aarch64) linkt gegen libssl.so.1.1 → Bullseye-Deb koexistiert
+#     neben OpenSSL 3 (Bookworm/Trixie)
+#   - use_mris=false + dbus-run-session → kopflos-stabil (kein "DBus without DISPLAY")
+#   - Gerätename "LibreBeatbox Speaker" → Web-UI findet ihn automatisch (Auto-Ziel)
+if [ "$ENABLE_SPOTIFYD" -eq 1 ]; then
+  step "5c/9  Spotify Connect (spotifyd) installieren"
+  if [ "$(uname -m)" != "aarch64" ]; then
+    warn "spotifyd-Binary nur für aarch64 bereit — übersprungen ($(uname -m))"
+  else
+    # dbus (dbus-run-session) für den kopflosen Dienst
+    command -v dbus-run-session >/dev/null 2>&1 || \
+      { apt-get install -y -qq dbus >/dev/null 2>&1 && log "dbus installiert"; } || \
+      warn "dbus-Install fehlgeschlagen — spotifyd läuft evtl. nicht kopflos"
+
+    # libssl1.1 (spotifyd 0.4.2 → libssl.so.1.1) — koexistiert mit OpenSSL 3
+    if ! ldconfig -p 2>/dev/null | grep -q 'libssl.so.1.1'; then
+      LSSL_URL="http://deb.debian.org/debian/pool/main/o/openssl/libssl1.1_1.1.1w-0+deb11u1_arm64.deb"
+      if curl -fsSL "$LSSL_URL" -o /tmp/libssl1.1.deb 2>/dev/null; then
+        dpkg -i /tmp/libssl1.1.deb >/dev/null 2>&1 || true
+        rm -f /tmp/libssl1.1.deb
+        log "libssl1.1 installiert (Koexistenz mit OpenSSL 3)"
+      else
+        warn "libssl1.1-Deb nicht erreichbar — spotifyd startet sonst mit fehlendem libssl"
+      fi
+    fi
+
+    # Binary laden + installieren
+    SPOTIFYD_URL="https://github.com/Spotifyd/spotifyd/releases/download/v0.4.2/spotifyd-linux-aarch64-default.tar.gz"
+    SPOTIFYD_TMP="$(mktemp -d)"
+    if curl -fsSL "$SPOTIFYD_URL" -o "$SPOTIFYD_TMP/spotifyd.tar.gz" \
+       && tar -C "$SPOTIFYD_TMP" -xzf "$SPOTIFYD_TMP/spotifyd.tar.gz" \
+       && [ -n "$(find "$SPOTIFYD_TMP" -type f -name 'spotifyd' | head -1)" ]; then
+      install -m 0755 "$(find "$SPOTIFYD_TMP" -type f -name 'spotifyd' | head -1)" /usr/local/bin/spotifyd
+      rm -rf "$SPOTIFYD_TMP"
+      log "spotifyd installiert: $(/usr/local/bin/spotifyd --version 2>/dev/null || echo 'ok')"
+
+      # Konfig (ALSA + ohne DBus/Media-Keys = kopflos-sicher)
+      SPOTIFYD_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
+      mkdir -p "$SPOTIFYD_HOME/.config/spotifyd"
+      cat > "$SPOTIFYD_HOME/.config/spotifyd/spotifyd.conf" <<'SPOTIFYDCONF'
+[global]
+backend = "alsa"
+device = "default"
+device_name = "LibreBeatbox Speaker"
+bitrate = 160
+volume_controller = "softvol"
+use_mpris = false
+SPOTIFYDCONF
+      chown -R "$SERVICE_USER":"$SERVICE_USER" "$SPOTIFYD_HOME/.config/spotifyd" 2>/dev/null \
+        || chown -R "$SERVICE_USER" "$SPOTIFYD_HOME/.config/spotifyd"
+
+      # systemd-Unit — ExecStart in privater DBus-Sitzung (kein X11 nötig)
+      cat > /etc/systemd/system/spotifyd.service <<SPOTIFYDUNIT
+[Unit]
+Description=spotifyd — Spotify Connect (LibreBeatbox Speaker)
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${SERVICE_USER}
+SupplementaryGroups=audio
+ExecStart=/usr/bin/dbus-run-session -- /usr/local/bin/spotifyd --no-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+SPOTIFYDUNIT
+      systemctl daemon-reload
+      systemctl enable spotifyd -q 2>/dev/null || true
+      systemctl restart spotifyd
+      sleep 5
+      if systemctl is-active --quiet spotifyd; then
+        log "Spotify Connect aktiv — Gerät \"LibreBeatbox Speaker\" ist in der Spotify-App wählbar"
+        info "   Einrichtung: Web-UI → Spotify → „Mit Spotify verbinden“ (Premium-Konto)"
+      else
+        warn "spotifyd noch nicht aktiv — Log: journalctl -u spotifyd -n 20 --no-pager"
+      fi
+    else
+      rm -rf "$SPOTIFYD_TMP"
+      warn "spotifyd-Download fehlgeschlagen — Spotify Connect übersprungen (manuell laut README)"
+    fi
+  fi
+else
+  info "5c/9  Spotify Connect übersprungen (--spotifyd nicht gesetzt)"
 fi
 
 # ── Schritt 6: Projekt klonen / aktualisieren ──────────────────────────────
