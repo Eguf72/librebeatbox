@@ -182,10 +182,15 @@
       syncVolumeUI();
     });
 
-    // Spotify-Live-State (Poll → Server → Broadcast)
+    // Spotify-Live-State: LEICHTGEWICHTIG — kein Neuaufbau der Listen pro Poll
     state.socket.on('spotifyState', (st) => {
       if (!st) return;
-      if (st.user) { state.spUser = st.user; loadSpotifyStatus(); }
+      if (st.user) {
+        const u = $('#sp-user');
+        if (u) u.textContent = (st.user.name || 'Spotify');
+        const pr = $('#sp-premium');
+        if (pr) pr.textContent = st.premium ? 'Premium' : 'Free';
+      }
       updateSpNow(st.current);
     });
   }
@@ -1014,6 +1019,13 @@
     });
     $('#sp-prev').addEventListener('click', () =>
       api('/api/streaming/previous', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
+    $('#sp-logout').addEventListener('click', async () => {
+      try {
+        await api('/api/streaming/spotify/logout');
+        toast('Spotify abgemeldet – beim Verbinden mit dem PREMIUM-Konto einloggen');
+        loadSpotifyStatus();
+      } catch (e) { toast(e.message || e, 'err'); }
+    });
     $('#sp-next').addEventListener('click', () =>
       api('/api/streaming/next', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
     $('#sp-tabs').addEventListener('click', (e) => {
