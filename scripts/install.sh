@@ -96,7 +96,7 @@ cat << 'BANNER'
     | |__| (_| | (__|   <  |_| | |_) \__ \ | | | |_| | (_| |
     |_____\__,_|\___|_|\_\_____| .__/|___/_| |_|\__,_|\__, |
                               |_|                     |___/
-            Raspberry Pi Musik-Player  ·  Installer v1.6
+            Raspberry Pi Musik-Player  ·  Installer v1.7
 BANNER
 echo -e "${NC}"
 
@@ -202,18 +202,25 @@ if [ "$NEED_GUI" -eq 1 ]; then
   fi
 
   info "Installiere Chromium (Kiosk-Browser)…"
+  # Bookworm-Falle: RPi-'chromium-browser' ist ein STUB (exit 0, KEINE Binary!)
+  # → Probe-Schleife über beide Paketnamen + echte Binary-Prüfung
   CHROMIUM_BIN=""
-  if apt-get install -y --no-install-recommends chromium-browser > /tmp/chromium-rpi.log 2>&1; then
-    CHROMIUM_BIN="$(command -v chromium-browser)"
-    log "Chromium (RPi-Repo) installiert: $CHROMIUM_BIN"
-  elif apt-get install -y --no-install-recommends chromium > /tmp/chromium-debian.log 2>&1; then
-    CHROMIUM_BIN="$(command -v chromium)"
-    log "Debian-Chromium installiert: $CHROMIUM_BIN"
-  else
+  for SPKG in chromium-browser chromium; do
+    if apt-get install -y --no-install-recommends "$SPKG" > /tmp/chromium-$SPKG.log 2>&1; then
+      CAND="$(command -v "$SPKG" 2>/dev/null || true)"
+      CAND="${CAND:-$(command -v chromium 2>/dev/null || true)}"
+      if [ -n "$CAND" ] && [ -x "$CAND" ]; then
+        CHROMIUM_BIN="$CAND"
+        log "Chromium $SPKG installiert: $CHROMIUM_BIN"
+        break
+      fi
+      warn "Paket $SPKG installiert, aber keine Binary – nächster Versuch"
+    fi
+  done
+  if [ -z "$CHROMIUM_BIN" ]; then
     warn "Chromium nicht verfügbar – Kiosk-Modus übersprungen (UI via Netzwerk-Browser nutzbar)"
-    warn "Grund RPi-Repo: $(tail -2 /tmp/chromium-rpi.log | tr '\n' ' ')"
-    warn "Grund Debian:    $(tail -2 /tmp/chromium-debian.log | tr '\n' ' ')"
-    err "Diagnose: $(apt-cache policy chromium-browser chromium 2>/dev/null | grep -E 'candidate| Installed|installed' | head -4 | tr '\n' ' | ')"
+    warn "Grund (RPi):   $(tail -2 /tmp/chromium-chromium-browser.log 2>/dev/null | tr '\n' ' ')"
+    warn "Grund (Debian): $(tail -2 /tmp/chromium-chromium.log 2>/dev/null | tr '\n' ' ')"
   fi
   log "Chromium-Status: ${CHROMIUM_BIN:-FEHLER/FEHLT}" 
 
