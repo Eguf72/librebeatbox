@@ -196,7 +196,16 @@ class StreamingSource extends EventEmitter {
     }
     if (res.status === 204) return { __status: 204 };
     if (res.status === 404) throw new Error('Kein Spotify-Gerät verfügbar – Spotify-App öffnen oder spotifyd prüfen (systemctl status spotifyd)');
-    if (res.status === 403) throw new Error('Playback nur mit Spotify-Premium möglich');
+    if (res.status === 403) {
+      // 403 = Spotify verweigert: Scope fehlt ODER Free-Account. Echter Grund, nicht pauschal "Premium"
+      const t = await res.json().catch(() => ({}));
+      const why = (t.error && t.error.message) || '';
+      const reason = (t.error && t.error.reason) || '';
+      if (String(why + reason).toLowerCase().includes('scope')) {
+        throw new Error('Spotify-Scope fehlt am Token – bitte Abmelden + erneut Verbinden (neuer Consent)' + (reason ? ` [${reason}]` : ''));
+      }
+      throw new Error((why || 'Spotify verweigert (403)') + (reason ? ` [${reason}]` : ''));
+    }
     if (!res.ok) {
       const t = await res.json().catch(() => ({}));
       throw new Error((t.error && t.error.message) || `Spotify HTTP ${res.status}`);
