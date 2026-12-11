@@ -361,16 +361,17 @@ if [ -d "$INSTALL_DIR/.git" ]; then
     git reset --hard "origin/$BRANCH" -q
     log "Bestehende Installation aktualisiert ($BRANCH)"
   else
-    warn "Git-Repository beschädigt oder unerreichbar – selbstheilender Re-Clone"
-    cp -f "$INSTALL_DIR/.env" /tmp/librebeatbox-env-backup 2>/dev/null || true
-    cd /
-    rm -rf "$INSTALL_DIR"
-    git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2> /tmp/git-clone-error.log \
-      || { err "Konnte Repository nicht klonen: $REPO_URL"
-           err "Grund: $(tail -1 /tmp/git-clone-error.log)"
-           exit 1; }
-    cd "$INSTALL_DIR"
-    log "Repository selbstheilend neu geklonnt"
+    warn "Git-Repository beschädigt oder unerreichbar – Re-Clone in TEMP-Verzeichnis…"
+    if git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR.new" 2> /tmp/git-clone-error.log; then
+      cp -f "$INSTALL_DIR/.env" "$INSTALL_DIR.new/.env" 2>/dev/null || true
+      rm -rf "$INSTALL_DIR"
+      mv "$INSTALL_DIR.new" "$INSTALL_DIR"
+      cd "$INSTALL_DIR"
+      log "Repository selbstheilend neu geklonnt (.env gesichert)"
+    else
+      err "Re-Clone fehlgeschlagen: $(tail -1 /tmp/git-clone-error.log)"
+      [ -d "$INSTALL_DIR" ] && cd "$INSTALL_DIR" && warn "Bestehendes Verzeichnis blieb erhalten"
+    fi
   fi
 else
   cp -f "$INSTALL_DIR/.env" /tmp/librebeatbox-env-backup 2>/dev/null || true
