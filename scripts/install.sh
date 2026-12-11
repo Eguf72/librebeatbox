@@ -276,7 +276,7 @@ for i in \$(seq 1 60); do
   sleep 1
 done
 
-${CHROMIUM_BIN} --kiosk --noerrdialogs --disable-infobars \\
+${CHROMIUM_BIN} --use-angle=gles --kiosk --noerrdialogs --disable-infobars \\
   --no-first-run --no-default-browser-check \\
   --lang=de \\
   --disable-session-crashed-bubble --hide-crash-restore-bubble \\
