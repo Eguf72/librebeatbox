@@ -64,7 +64,7 @@ router.get('/audio', (req, res) => {
 router.get('/rotate', (req, res) => {
   try {
     const { execSync } = require('child_process');
-    const out = execSync('/usr/local/bin/librebeatbox-rotate info', {
+    const out = execSync('sudo -n /usr/local/bin/librebeatbox-rotate info', {
       encoding: 'utf8', timeout: 6000,
     }).trim();
     const info = {};
@@ -88,12 +88,12 @@ router.post('/rotate', (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Winkel muss 0, 90, 180 oder 270 sein' });
   }
   const { exec } = require('child_process');
-  exec(`/usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
+  exec(`sudo -n /usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
     if (err) {
       return res.status(500).json({
         status: 'error',
         message: 'Systemrotation fehlgeschlagen',
-        hint: 'Tool wird vom Installer eingerichtet (einmalig mit sudo laufen lassen)',
+        hint: 'Root-Tool nicht per sudo ausführbar – sudoers-Regel prüfen (Installer v1.6+)',
       });
     }
     const info = {};
