@@ -21,9 +21,11 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-/* Touch-Display: keinen Mauszeiger zeichnen (page-level, immer wirksam)
-   – unabhängig von unclutter/X11-Settings, Browser rendert schlicht keinen. */
-*, *::before, *::after { cursor: none !important; }
+/* Touch-Displays (Kiosk): keinen Mauszeiger zeichnen — PCs mit Maus
+   behalten ihren Zeiger (pointer: fine). */
+@media (pointer: coarse) {
+  *, *::before, *::after { cursor: none !important; }
+}
 
 html, body { height: 100%; }
 
