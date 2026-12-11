@@ -390,19 +390,46 @@ class StreamingSource extends EventEmitter {
 
   async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
     this.requireConn();
-    // Ohne Ziel → Speaker/aktives Gerät automatisch finden; inaktives Ziel vorher aktivieren
-    let target = deviceId ? { id: deviceId, is_active: true } : await this._resolveTarget();
-    if (target && !target.is_active) {
+    // Spotify Feb-2026 & librespot-Geräte: "Restriction violated" tritt auf, wenn
+    // Transfer+Play zu schnell hintereinander kommen / body position_ms:0 enthält.
+    // Strategie: DIREKT-Play mit device_id (aktiviert selbst!) → bei Ablehnung
+    // Reaktivieren (Transfer) + warten + Retry (max. 4 Versuche).
+    const body = playlistId
+      ? { context_uri: `spotify:playlist:${playlistId}` }
+      : (() => {
+        const b = { uris: [uri] };
+        if (positionMs > 0) b.position_ms = positionMs; // position_ms:0 weglassen
+        return b;
+      })();
+
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      let target = null;
+      if (deviceId) {
+        target = { id: deviceId };
+      } else {
+        target = await this._resolveTarget();
+        if (!target) { await new Promise((r) => setTimeout(r, 500)); continue; }
+      }
+      const q = `?device_id=${encodeURIComponent(target.id)}`;
       try {
-        await this._api('/me/player', { method: 'PUT', body: { device_ids: [target.id], play: false } });
-        await new Promise((r) => setTimeout(r, 400)); // Connect-Gerät braucht einen Moment
-      } catch (e) { /* 403 (Free) meldet sich beim Play selbst */ }
+        await this._api('/me/player/play' + q, { method: 'PUT', body });
+        this._markProvenPremium();
+        return true;
+      } catch (e) {
+        lastErr = e;
+        const m = String((e && e.message) || '');
+        if (/premium/i.test(m)) throw e;          // Echter Tarif-Fehler → sofort melden
+        if (attempt === 4) throw e;               // 4 Versuche vorbei → Original-Fehler
+        // Reaktivieren + warten, dann frisch auflösen (deviceId ignoriert ab hier)
+        try {
+          await this._api('/me/player', { method: 'PUT', body: { device_ids: [target.id] } });
+        } catch (e2) { /*egal – Retry sagt die Wahrheit*/ }
+        await new Promise((r) => setTimeout(r, 1100));
+        deviceId = null;
+      }
     }
-    const q = target ? `?device_id=${encodeURIComponent(target.id)}` : '';
-    const body = playlistId ? { context_uri: `spotify:playlist:${playlistId}` } : { uris: [uri], position_ms: positionMs };
-    await this._api('/me/player/play' + q, { method: 'PUT', body });
-    this._markProvenPremium();
-    return true;
+    throw lastErr || new Error('Play nicht möglich (unbekannt)');
   }
 
   /** Playback lief wirklich → Premium ist bewiesen (Spotify ließ product:'unknown' unklar) */
