@@ -64,6 +64,21 @@ router.get('/spotify/callback', async (req, res) => {
   }
 });
 
+/* GET /api/streaming/spotify/manual – Login-Redirect manuell vollenden:
+ * Falls der Spotify-Redirect auf 127.0.0.1 beim PC landet (Seite nicht erreichbar),
+ * die FULL-URL kopieren und den QUERY-Teil (code=…&state=…) hier anfügen.
+ * Beispiel: curl "http://<PI>:3000/api/streaming/spotify/manual?code=ABC&state=DEF"
+ */
+router.get('/spotify/manual', async (req, res) => {
+  try {
+    const sp = getSpotify();
+    await sp.completeLogin(req.query.code, req.query.state);
+    res.json({ status: 'success', user: sp.status().user, premium: sp.status().premium });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
 /* GET /api/streaming/spotify/logout – Verbindung trennen */
 router.get('/spotify/logout', async (req, res) => {
   try {
