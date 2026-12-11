@@ -99,6 +99,14 @@ router.post('/rotate', (req, res) => {
   // SOFORT: transformiert als Dienst-Benutzer (bewiesener Weg: DISPLAY=:0)
   exec(`DISPLAY=:0 xrandr --output ${conn} --transform "${matrix}"`, { timeout: 8000 }, (terr) => {
     const immediate = !terr;
+    const TOUCH_MATS = {
+      0: '1 0 0 0 1 0 0 0 1',
+      90: '0 -1 1 1 0 0 0 0 1',
+      180: '-1 0 1 0 -1 1 0 0 1',
+      270: '0 1 0 -1 0 1 0 0 1',
+    };
+    exec(`DISPLAY=:0 bash -c 'xinput list 2>/dev/null | grep -iE "touch|ft5x|ft5406|raspberrypi-ts" | grep -oE "id=[0-9]+" | grep -oE "[0-9]+" | while read d; do xinput set-prop "$d" --type=float "libinput Calibration Matrix" ${TOUCH_MATS[angle]}; done'`, { timeout: 8000 }, (terr2) => {
+    const touchApplied = !terr2;
     exec(`sudo -n /usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
     if (err) {
       return res.status(500).json({
@@ -169,10 +177,9 @@ router.post('/rotate', (req, res) => {
       status: 'success',
       angle,
       connector: info.CONN || '?',
-      immediate: info.IMMEDIATE === '1',
-      message: info.MSG || 'gesetzt',
+      immediate,
+      touchApplied,
+    });
     });
   });
 });
-
-module.exports = router;
