@@ -88,7 +88,18 @@ router.post('/rotate', (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Winkel muss 0, 90, 180 oder 270 sein' });
   }
   const { exec } = require('child_process');
-  exec(`sudo -n /usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
+  const MATS = {
+    0: '1,0,0,0,1,0,0,0,1',
+    90: '0,-1,479,1,0,0,0,0,1',
+    180: '-1,0,799,0,-1,479,0,0,1',
+    270: '0,1,0,-1,0,799,0,0,1',
+  };
+  const matrix = MATS[angle];
+  const conn = process.env.LIBREBEATBOX_CONNECTOR || 'DSI-1';
+  // SOFORT: transformiert als Dienst-Benutzer (bewiesener Weg: DISPLAY=:0)
+  exec(`DISPLAY=:0 xrandr --output ${conn} --transform "${matrix}"`, { timeout: 8000 }, (terr) => {
+    const immediate = !terr;
+    exec(`sudo -n /usr/local/bin/librebeatbox-rotate ${angle}`, { timeout: 15000 }, (err, stdout) => {
     if (err) {
       return res.status(500).json({
         status: 'error',
@@ -105,8 +116,10 @@ router.post('/rotate', (req, res) => {
       status: 'success',
       angle,
       connector: info.CONN || '?',
-      immediate: info.IMMEDIATE === '1',
-      message: info.MSG || 'gesetzt',
+      immediate,
+      xtransformError: terr ? String(terr.message || terr).slice(0, 120) : null,
+      message: (info.MSG || 'gesetzt') + (immediate ? ' + SOFORT angezeigt' : ' + X-Transform sofort attempted'),
+    });
     });
   });
 });

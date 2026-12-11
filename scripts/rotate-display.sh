@@ -110,7 +110,8 @@ if echo "$CONN" | grep -q '^DSI'; then
     IMMED_OK=0
     for i in 1 2 3; do
       echo "$(date '+%F %T') sofort-Versuch $i: xrandr $CONN transform ($ANGLE°)" >> "$LOGF"
-      if su -s /bin/sh "$TARGET_USER" -c "DISPLAY=:0 xrandr --output $CONN --transform '$MAT' 2>>$LOGF"; then
+      if su "$TARGET_USER" -c "DISPLAY=:0 XAUTHORITY=$USER_HOME/.Xauthority xrandr --output $CONN --transform '$MAT' 2>>$LOGF" \
+         || su "$TARGET_USER" -c "DISPLAY=:0 xrandr --output $CONN --transform '$MAT' 2>>$LOGF"; then
         IMMED_OK=1; break
       fi
       sleep 1
