@@ -35,6 +35,7 @@ app.use('/api/radio', require('./api/radio'));
 app.use('/api/ha', require('./api/homeassistant'));
 app.use('/api/config', require('./api/config'));
 app.use('/api/gpio', require('./api/gpio'));
+app.use('/api/library', require('./api/library'));
 
 // Health/status endpoint
 app.get('/api/status', (req, res) => {
@@ -76,6 +77,8 @@ if (require.main === module) {
     console.log('✅ Socket.IO WebSocket aktiviert');
     // GPIO-Routen mit dem Socket verbinden (Pressevents → UI-Toast)
     require('./api/gpio').setSocketIo(io);
+    // Bibliothek-Scan-Fortschritt → UI (Einstellungen → Speicher)
+    require('./library').musicLibrary.on('progress', (st) => io.emit('libraryScan', st));
 
     // ─── Socket.IO ↔ SourcesManager/AudioOutput Event-Bridge ───
     // SourcesManager singleton eager-load

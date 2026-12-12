@@ -58,6 +58,13 @@
         <button id="local-refresh" class="chip"><span data-icon="refresh"></span>Neu laden</button>
         <div id="local-breadcrumb" class="breadcrumb">/</div>
       </div>
+      <!-- Bibliothek: Playlisten · Genres · Suche über alle Attribute -->
+      <div class="tag-row hidden" id="local-lib-chips"></div>
+      <div class="search-row hidden" id="local-search-row">
+        <input id="local-search" class="search-input" type="text"
+               placeholder="Suche: Titel · Interpret · Album · Genre · Jahr…" autocomplete="off">
+        <button id="local-search-clear" class="chip chip-icon hidden" title="Suche löschen">✕</button>
+      </div>
       <div id="local-list" class="item-list scroll-y">
         <div class="list-hint">Lade Verzeichnis…</div>
       </div>
@@ -360,6 +367,17 @@
           </div>
 
           <div class="set-pane hidden" data-setcat="speicher">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="music"></span>Musik-Bibliothek (Genre-Suche)</h3>
+              <div id="library-info" class="kv-list">Lade…</div>
+              <div class="settings-row-inline">
+                <button id="btn-library-scan" class="chip chip-primary">Bibliothek scannen</button>
+              </div>
+              <p class="rot-hint">Scannt den Musik-Ordner nach <b>Titeln</b> (ID3-Tags: Interpret, Album, Genre, Jahr) und
+                <b>Playlisten</b> (.m3u/.m3u8/.pls/.xspf) und legt alles in der Bibliotheks-Datenbank ab —
+                dadurch funktionieren <b>Genre-Filter</b> und die <b>Suche über alle Attribute</b> in „Lokale Dateien“.
+                Wird automatisch nach jedem Musik-Ordner-Wechsel ausgeführt.</p>
+            </div>
             <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="folder"></span>Musik-Ordner (lokal / gemountet)</h3>
               <div class="settings-row-inline">

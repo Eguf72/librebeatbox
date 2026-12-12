@@ -421,6 +421,9 @@
 
   // ════════ LOKALE DATEIEN ════════
   async function loadLocalDir(dir) {
+    // Bibliothek-Chips + Suchzeile aktualisieren (nicht blockierend)
+    refreshLibChips().catch(() => {});
+
     const list = $('#local-list');
     list.innerHTML = '<div class="list-hint">Lade Verzeichnis…</div>';
 
@@ -474,6 +477,91 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // ════════ MUSIK-BIBLIOTHEK (Genre · Playlisten · Suche über alle Attribute) ════════
+  let libSearchTimer = null;
+  let libMode = 'dir';
+
+  async function refreshLibChips() {
+    try {
+      const st = await api('/api/library/status');
+      const chips = $('#local-lib-chips');
+      const srow = $('#local-search-row');
+      const libOk = st.tracks > 0 || st.playlists > 0;
+      chips.classList.toggle('hidden', !libOk);
+      srow.classList.toggle('hidden', !libOk);
+      if (!libOk) return;
+      const [g, p] = await Promise.all([api('/api/library/genres'), api('/api/library/playlists')]);
+      let html = `<button class="tag-chip" data-libmode="all">Alle (${st.tracks})</button>`;
+      (p.playlists || []).forEach((pl) => {
+        html += `<button class="tag-chip" data-libmode="playlist:${esc(pl.file)}">▶ ${esc(pl.name)} (${pl.count})</button>`;
+      });
+      (g.genres || []).slice(0, 12).forEach((ge) => {
+        html += `<button class="tag-chip" data-libmode="genre:${esc(ge.name)}">${esc(ge.name)} (${ge.count})</button>`;
+      });
+      chips.innerHTML = html;
+    } catch (e) { /* Bibliothek-Endpunkt fehlt — still */ }
+  }
+
+  async function loadLibView(mode) {
+    libMode = mode;
+    const list = $('#local-list');
+    list.innerHTML = '<div class="list-hint">Lade Bibliothek…</div>';
+    try {
+      if (mode === 'all' || mode.startsWith('search:')) {
+        const q = mode.startsWith('search:') ? decodeURIComponent(mode.slice(7)) : '';
+        const d = await api('/api/library/search?q=' + encodeURIComponent(q) + '&limit=300');
+        libListItems(d.tracks || []);
+        return;
+      }
+      if (mode.startsWith('genre:')) {
+        const g = decodeURIComponent(mode.slice(6));
+        const d = await api('/api/library/tracks?genre=' + encodeURIComponent(g) + '&limit=300');
+        libListItems(d.tracks || [], 'Genre: ' + g);
+        return;
+      }
+      if (mode.startsWith('playlist:')) {
+        const f = decodeURIComponent(mode.slice(9));
+        const d = await api('/api/library/playlist?file=' + encodeURIComponent(f));
+        libListItems(d.tracks || []);
+        return;
+      }
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message || e)}</div>`;
+    }
+  }
+
+  function libListItems(tracks, ctx) {
+    const list = $('#local-list');
+    state.localItems = tracks;   // Player next/prev nutzt dieselben Items
+    const bc = $('#local-breadcrumb');
+    bc.textContent = ctx || 'Bibliothek';
+    bc.title = ctx || 'Bibliothek';
+    list.innerHTML = (tracks || []).length
+      ? tracks.map((t) => `
+          <button class="list-item" data-track="${esc(t.path)}" title="${esc(t.path)}">
+            <span class="li-icon">${LB.get('music')}</span>
+            <span class="li-main">
+              <span class="li-title">${esc(t.name)}</span>
+              <span class="li-sub">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}${(t.genres || [])[0] ? ' · ' + esc(t.genres[0]) : ''}</span>
+            </span>
+            <span class="li-badge">${t.durationSec ? Math.floor(t.durationSec / 60) + ':' + String(t.durationSec % 60).padStart(2, '0') : '–'}</span>
+          </button>`).join('')
+      : '<div class="list-hint">Keine Treffer.</div>';
+  }
+
+  async function refreshLibStatusKV() {
+    try {
+      const st = await api('/api/library/status');
+      kv('library-info', [
+        ['Titel', st.tracks],
+        ['Playlisten', st.playlists],
+        ['Genres', st.genres],
+        ['Letzter Scan', st.scannedAt ? new Date(st.scannedAt).toLocaleString('de-DE') : 'noch nie'],
+        ['Status', st.scanning ? 'läuft…' : 'bereit'],
+      ]);
+    } catch (e) { kv('library-info', [['Status', 'nicht verfügbar']]); }
   }
 
   // ════════ INTERNET RADIO ════════
@@ -1326,6 +1414,7 @@
   }
 
   async function loadStorage() {
+    refreshLibStatusKV();
     try {
       const d = await api('/api/config/storage');
       const dirInput = $('#storage-music-dir');
@@ -1561,6 +1650,49 @@
 
     // Lokale Dateien
     $('#local-refresh').addEventListener('click', () => loadLocalDir(state.localDir || ''));
+
+    // Bibliothek: Chips (Alle · Playlists · Genres)
+    const libChips = $('#local-lib-chips');
+    if (libChips) libChips.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-libmode]');
+      if (!b) return;
+      const m = b.dataset.libmode;
+      if (m === 'dir') { libMode = 'dir'; loadLocalDir(state.localDir || ''); }
+      else loadLibView(m);
+    });
+
+    // Bibliothek: Suche über alle Attribute
+    const lsIn = $('#local-search');
+    if (lsIn) {
+      lsIn.addEventListener('input', () => {
+        const v = lsIn.value.trim();
+        const clear = $('#local-search-clear');
+        if (clear) clear.classList.toggle('hidden', !v);
+        clearTimeout(libSearchTimer);
+        if (!v) { libMode = 'dir'; loadLocalDir(state.localDir || ''); return; }
+        libSearchTimer = setTimeout(() => loadLibView('search:' + encodeURIComponent(v)), 450);
+      });
+      lsIn.addEventListener('focusin', () => oskOpen(lsIn));
+    }
+    const lsClear = $('#local-search-clear');
+    if (lsClear) lsClear.addEventListener('click', () => {
+      lsIn.value = '';
+      lsClear.classList.add('hidden');
+      libMode = 'dir';
+      loadLocalDir(state.localDir || '');
+    });
+
+    // Bibliothek: Scan-Fortschritt (Socket)
+    state.socket && state.socket.on && state.socket.on('libraryScan', (st) => {
+      if (!st) return;
+      if (st.phase === 'error') { toast('Scan-Fehler: ' + st.message, 'err'); return; }
+      if (st.phase === 'done') {
+        toast('Bibliothek: ' + st.tracks + ' Titel · ' + st.playlists + ' Playlisten · ' + st.genres + ' Genres ✓', 'ok');
+        refreshLibChips().catch(() => {});
+      }
+      refreshLibStatusKV();
+    });
+
     $('#local-list').addEventListener('click', (e) => {
       const up = e.target.closest('[data-dir-up]');
       if (up) {
@@ -1732,6 +1864,16 @@
     });
 
     // Speicher: Musik-Ordner + Mount/Trennen + Typ-Sichtbarkeit
+    const libScanBtn = $('#btn-library-scan');
+    if (libScanBtn) libScanBtn.addEventListener('click', async () => {
+      try {
+        const r = await api('/api/library/scan', { method: 'POST' }, 10000);
+        toast(r.message || 'Scan gestartet', 'ok');
+        refreshLibStatusKV();
+      } catch (e) {
+        toast(e.message || 'Scan nicht gestartet', 'err');
+      }
+    });
     const mDir = $('#btn-storage-musicdir');
     if (mDir) mDir.addEventListener('click', async () => {
       const p = ($('#storage-music-dir') || {}).value || '';

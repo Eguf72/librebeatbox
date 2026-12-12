@@ -206,6 +206,9 @@ router.post('/storage/music-dir', (req, res) => {
     process.env.MUSIC_DIR = p;
     updateEnvMusicDir(p);
     rescanLocal();
+    // Bibliothek automatisch scannen (Titel · Playlisten · Genres)
+    try { require('../library').musicLibrary.startScan([p].concat((localSource() || {}).paths || [])); }
+    catch (e) { console.warn('Auto-Bibliotheksscan nicht gestartet:', e.message); }
     const l = localSource();
     res.json({ status: 'success', musicDir: p, scanPaths: (l && l.paths) || [], message: 'Musik-Ordner übernommen und Quellen neu gescannt' });
   } catch (error) { res.status(400).json({ status: 'error', message: error.message }); }
@@ -255,6 +258,10 @@ router.post('/storage/mount', (req, res) => {
     }
 
     rescanLocal();
+    // ── Neue Musik-Quelle → Bibliothek automatisch scannen (Titel/Playlisten/Genres) ──
+    try { require('../library').musicLibrary.startScan((SourcesManager.getInstance().sources.local || {}).paths || []); }
+    catch (e) { console.warn('Auto-Bibliotheksscan nicht gestartet:', e.message); }
+
     res.json({
       status: 'success',
       mounts: listNetMounts(),

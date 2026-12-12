@@ -1,0 +1,240 @@
+/**
+ * Musik-Bibliothek — Scanner + Datenbank (JSON) + Genre-Index
+ *
+ * Scannt die lokalen Musik-Ordner (USB / NAS-Mounts) nach:
+ *   - Titeln  (mp3/flac/ogg/m4a/wav/…; Tags via music-metadata)
+ *   - Playlisten (.m3u/.m3u8/.pls/.xspf — Tracks werden aufgespürt)
+ * und legt alles in data/library.json ab. Genres kommen aus den Tags;
+ * fehlen sie, hilft die Ordnerstruktur (Musik/<Genre>/…).
+ *
+ * Inkrementell: unveränderte Dateien (mtime+size) werden nicht neu gelesen.
+ * Der Server broadcastet Fortschritt als Socket-Event 'libraryScan'.
+ */
+const fs = require('fs');
+const path = require('path');
+const { EventEmitter } = require('events');
+
+const AUDIO_EXT = new Set(['.mp3', '.flac', '.ogg', '.oga', '.m4a', '.aac', '.wav', '.opus', '.wma', '.aiff', '.aif']);
+const PLIST_EXT = new Set(['.m3u', '.m3u8', '.pls', '.xspf']);
+
+class MusicLibrary extends EventEmitter {
+  constructor() {
+    super();
+    this.dbPath = path.join(__dirname, '..', 'data', 'library.json');
+    this.db = { version: 1, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
+    this.scanning = false;
+    this.load();
+  }
+
+  load() {
+    try {
+      const j = JSON.parse(fs.readFileSync(this.dbPath, 'utf8'));
+      if (Array.isArray(j.tracks)) this.db = j;
+      console.log(`📚 Bibliothek geladen: ${this.db.tracks.length} Titel · ${this.db.playlists.length} Playlisten`);
+    } catch (e) { /* erste Leihe */ }
+  }
+
+  save() {
+    try {
+      fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
+      const tmp = this.dbPath + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(this.db));
+      fs.renameSync(tmp, this.dbPath);
+    } catch (e) { console.warn('⚠️ Bibliothek nicht speicherbar:', e.message); }
+  }
+
+  get genres() {
+    const m = new Map();
+    for (const t of this.db.tracks) {
+      for (const g of (t.genres || [])) m.set(g, (m.get(g) || 0) + 1);
+    }
+    return [...m.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
+  }
+
+  /** Startet den Scan (Hintergrund). false, wenn bereits läuft. */
+  startScan(dirs) {
+    if (this.scanning) return false;
+    this.scanning = true;
+    this._scan(dirs)
+      .catch((e) => { console.error('📚 Bibliothek-Scan Fehler:', e.message); this.emit('progress', { phase: 'error', message: e.message }); })
+      .finally(() => { this.scanning = false; });
+    return true;
+  }
+
+  async _scan(dirs) {
+    const emit = (st) => this.emit('progress', st);
+    emit({ phase: 'start', dirs: dirs || this.db.dirs });
+
+    // 1) Dateien + Playlisten einsammeln
+    const SKIP = ['/proc', '/sys', '/dev', '/boot', '/run', '/snap', '/opt/librebeatbox'];
+    const files = [];
+    const plists = [];
+    const walk = (dir, depth) => {
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      for (const d of entries) {
+        if (d.name.startsWith('.')) continue;
+        const full = path.join(dir, d.name);
+        if (d.isDirectory()) {
+          if (SKIP.some((s) => full === s || full.startsWith(s + '/'))) continue;
+          if (depth > 8) continue;
+          walk(full, depth + 1);
+        } else if (d.isFile()) {
+          const ext = path.extname(d.name).toLowerCase();
+          if (AUDIO_EXT.has(ext)) files.push(full);
+          else if (PLIST_EXT.has(ext)) plists.push(full);
+        }
+      }
+    };
+    for (const d of (dirs || [])) {
+      try { if (fs.existsSync(d) && fs.statSync(d).isDirectory()) walk(d, 0); } catch (e) { /* skip */ }
+    }
+
+    // 2) Metadaten lesen (inkrementell)
+    const total = files.length;
+    emit({ phase: 'files', total });
+    const old = new Map(this.db.tracks.map((t) => [t.path, t]));
+    const mm = require('music-metadata');
+    const tracks = [];
+    let done = 0, lastEmit = 0;
+    for (const f of files) {
+      try {
+        const st = fs.statSync(f);
+        const prev = old.get(f);
+        if (prev && prev.mtime === st.mtimeMs && prev.size === st.size) {
+          tracks.push(prev);
+        } else {
+          const meta = await mm.parseFile(f, { duration: false });
+          const c = meta.common || {};
+          tracks.push({
+            path: f,
+            name: c.title || path.basename(f, path.extname(f)),
+            artist: (c.artists && c.artists[0]) || c.artist || '',
+            album: c.album || '',
+            genres: this._normalizeGenres([].concat(c.genre || []), path.dirname(f), dirs),
+            durationSec: c.duration ? Math.round(c.duration) : 0,
+            year: c.year || null,
+            mtime: st.mtimeMs, size: st.size,
+          });
+        }
+      } catch (e) {
+        // Ohne Lesbare Tags trotzdem aufnehmen (Dateiname als Titel)
+        tracks.push({
+          path: f,
+          name: path.basename(f, path.extname(f)),
+          artist: '', album: '',
+          genres: this._normalizeGenres([], path.dirname(f), dirs),
+          durationSec: 0, year: null, mtime: 0, size: 0,
+        });
+      }
+      done++;
+      if (Date.now() - lastEmit > 400) { lastEmit = Date.now(); emit({ phase: 'parse', done, total }); }
+    }
+
+    // 3) Playlisten lesen
+    emit({ phase: 'playlists', count: plists.length });
+    const playlists = [];
+    let known = tracks.map((t) => t.path);
+    for (const pf of plists) {
+      try {
+        const resolved = this._readPlaylist(pf, known);
+        if (resolved.length) {
+          playlists.push({
+            name: path.basename(pf, path.extname(pf)),
+            file: pf,
+            tracks: resolved,
+          });
+        }
+      } catch (e) { /* defekte Playlist skip */ }
+    }
+
+    this.db.dirs = (dirs || this.db.dirs);
+    this.db.tracks = tracks;
+    this.db.playlists = playlists;
+    this.db.scannedAt = Date.now();
+    this.save();
+    emit({
+      phase: 'done',
+      tracks: tracks.length,
+      playlists: playlists.length,
+      genres: this.genres.length,
+      seconds: Math.round((Date.now() - (this.db.scannedAt - 0)) / 1000),
+    });
+  }
+
+  /** Genres aus Tags; Fallback: erste Ebene unter dem Scan-Root (Musik/<Genre>/…) */
+  _normalizeGenres(raw, fileDir, scanDirs) {
+    const out = new Set();
+    for (const g of [].concat(raw || [])) {
+      String(g || '').split(/[;,/|]/).forEach((x) => {
+        const s = x.trim();
+        if (s.length > 1 && s.length < 40) out.add(s);
+      });
+    }
+    if (out.size === 0) {
+      const roots = scanDirs || this.db.dirs || [];
+      for (const r of roots) {
+        if (fileDir.startsWith(r + path.sep)) {
+          const rest = fileDir.slice((r + path.sep).length).split(path.sep);
+          if (rest[0] && rest[0].length > 1 && rest[0].length < 40) out.add(rest[0]);
+          break;
+        }
+      }
+    }
+    return [...out];
+  }
+
+  /** Playlist-Datei lesen und Einträge auf bekannte Titelpfade auflösen */
+  _readPlaylist(pf, knownPaths) {
+    const ext = path.extname(pf).toLowerCase();
+    const txt = fs.readFileSync(pf, 'utf8');
+    const baseDir = path.dirname(pf);
+    const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let entries = [];
+    if (ext === '.pls') {
+      entries = lines.filter((l) => /^File\d+=/i.test(l)).map((l) => l.slice(l.indexOf('=') + 1));
+    } else if (ext === '.xspf') {
+      entries = [...txt.matchAll(/<location>([^<]+)<\/location>/gi)].map((m) =>
+        decodeURIComponent(m[1].replace(/^file:\/\//, '')));
+    } else {
+      entries = lines.filter((l) => !l.startsWith('#'));
+    }
+    const knownBase = new Map(knownPaths.map((f) => [path.basename(f).toLowerCase(), f]));
+    const resolved = [];
+    for (let e of entries) {
+      if (/^(https?|rtsp):\/\//i.test(e)) continue;          // Streams hier außen vor
+      let p = e.startsWith('file://') ? decodeURIComponent(e.replace(/^file:\/\//, '')) : e;
+      if (!p.startsWith('/')) p = baseDir + '/' + p;
+      p = path.normalize(p);
+      if (fs.existsSync(p)) { resolved.push(p); continue; }
+      const hit = knownBase.get(path.basename(p).toLowerCase());
+      if (hit) resolved.push(hit);
+    }
+    return resolved;
+  }
+
+  /** Abfragen */
+  queryTracks({ genre, q, limit = 200, offset = 0 } = {}) {
+    let list = this.db.tracks;
+    if (genre) list = list.filter((t) => (t.genres || []).some((g) => g.toLowerCase() === String(genre).toLowerCase()));
+    if (q) {
+      const s = String(q).toLowerCase();
+      list = list.filter((t) =>
+        // ALLE Attribute: Titel · Interpret · Album · Genres · Jahr · Dateiname/Pfad
+        (t.name || '').toLowerCase().includes(s) ||
+        (t.artist || '').toLowerCase().includes(s) ||
+        (t.album || '').toLowerCase().includes(s) ||
+        (t.year ? String(t.year) : '').includes(s) ||
+        (t.genres || []).some((g) => g.toLowerCase().includes(s)) ||
+        (t.path || '').toLowerCase().includes(s));
+    }
+    const total = list.length;
+    return { total, tracks: list.slice(offset || 0, (offset || 0) + Math.min(limit, 500)) };
+  }
+
+  playlistByFile(file) { return this.db.playlists.find((p) => p.file === file); }
+}
+
+module.exports = { MusicLibrary, musicLibrary: new MusicLibrary() };
