@@ -207,7 +207,8 @@ router.post('/storage/music-dir', (req, res) => {
     updateEnvMusicDir(p);
     rescanLocal();
     // Bibliothek automatisch scannen (Titel · Playlisten · Genres)
-    try { require('../library').musicLibrary.startScan([p].concat((localSource() || {}).paths || [])); }
+    // Bibliothek automatisch scannen — NUR der gewählte Musik-Ordner (kein Default-Brei)
+    try { require('../library').musicLibrary.startScan([p]); }
     catch (e) { console.warn('Auto-Bibliotheksscan nicht gestartet:', e.message); }
     const l = localSource();
     res.json({ status: 'success', musicDir: p, scanPaths: (l && l.paths) || [], message: 'Musik-Ordner übernommen und Quellen neu gescannt' });
