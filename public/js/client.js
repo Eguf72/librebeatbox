@@ -1321,13 +1321,29 @@
       kv('system-info', rows);
     }).catch(() => kv('system-info', [['Status', 'nicht verfügbar']]));
 
-    // Netzwerk
-    kv('net-info', [
-      ['Server', window.location.host || '—'],
-      ['App-Verbindung', state.connected ? 'verbunden ✓' : 'getrennt'],
-      ['Radio-Datenbank', state.stations.length ? state.stations.length + ' Stationen gecacht' : 'nicht geladen'],
-      ['Kiosk-URL', 'http://' + (window.location.hostname || 'pi') + ':3000'],
-    ]);
+    // Netzwerk (Live-Zustand vom Pi)
+    api('/api/config/network').then((data) => {
+      const n = data.network || {};
+      const rows = [['Hostname', n.hostname || '—']];
+      // Nur echte Netzwerk-Interfaces (ohne Loopback/utun-Restzeilen ohne IP)
+      const ifaces = (n.interfaces || []).filter((i) =>
+        i.name !== 'lo' && i.name !== 'lo0' && i.type !== 'Loopback'
+        && (i.addresses.length > 0 || i.type === 'WLAN'));
+      const main = (n.interfaces || []).find((i) => i.name === n.defaultIface)
+        || ifaces.find((i) => i.addresses.length)
+        || null;
+      if (main && main.addresses.length) rows.push(['IP-Adresse', main.addresses.join(' · ')]);
+      rows.push(['Anbindung', main ? main.type + (main.addresses.length ? ' · verbunden' : ' · keine IP') : '—']);
+      ifaces.forEach((i) => {
+        if (i !== main) rows.push([i.type + ' (' + i.name + ')', i.addresses.join(', ') || 'keine IP']);
+      });
+      if (n.wifi && n.wifi.ssid) {
+        rows.push(['WLAN-Netz', n.wifi.ssid + (n.wifi.signalDbm != null ? ' · ' + n.wifi.signalDbm + ' dBm' : '')]);
+      }
+      rows.push(['App-Verbindung', state.connected ? 'verbunden ✓' : 'getrennt']);
+      rows.push(['Kiosk-URL', 'http://' + (window.location.hostname || 'pi') + ':3000']);
+      kv('net-info', rows);
+    }).catch(() => kv('net-info', [['Status', 'nicht verfügbar']]));
 
     // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
     loadSpotifyStatus().catch(() => {});

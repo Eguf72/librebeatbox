@@ -86,6 +86,56 @@ router.get('/system', (req, res) => {
   }
 });
 
+// GET /api/config/network — Netzwerk-Zustand des Pi (Anbindung, IPs, WLAN)
+router.get('/network', (req, res) => {
+  try {
+    const info = { hostname: os.hostname() };
+    // Standard-Route-Interface (Linux)
+    let defIface = null;
+    try {
+      const lines = fs.readFileSync('/proc/net/route', 'utf8').trim().split('\n').slice(1);
+      for (const l of lines) {
+        const p = l.trim().split(/\s+/);
+        if (p[1] === '00000000') { defIface = p[0]; break; }
+      }
+    } catch (e) { /* Nicht-Linux */ }
+    info.defaultIface = defIface;
+
+    // Interfaces: IPs/MAC/Typ (ohne loopback-Detail)
+    const list = [];
+    for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+      const ipv4 = (addrs || []).filter((a) => a.family === 'IPv4' && a.address).map((a) => a.address);
+      const ipv6 = (addrs || []).filter((a) => a.family === 'IPv6').map((a) => a.address.split('%')[0]);
+      list.push({
+        name,
+        type: name.startsWith('wl') ? 'WLAN' : (name.startsWith('eth') || name.startsWith('en') ? 'LAN' : (name === 'lo' ? 'Loopback' : 'Sonstige')),
+        addresses: ipv4,
+        ipv6: ipv6.slice(0, 1),
+        mac: (addrs && addrs[0] && addrs[0].mac) || '',
+        up: ipv4.length > 0,
+      });
+    }
+    info.interfaces = list;
+
+    // WLAN-Details (SSID/Signal) — nur wenn WLAN aktiv, graceful ohne Root
+    const wl = list.find((i) => i.type === 'WLAN');
+    if (wl) {
+      try {
+        const out = require('child_process')
+          .spawnSync('iw', ['dev', wl.name, 'link'], { timeout: 2500 }).stdout;
+        const txt = out ? out.toString() : '';
+        const sig = txt.match(/signal:\s*(-?\d+)/);
+        const ssid = txt.match(/SSID:\s*(.+)/);
+        info.wifi = { ssid: ssid ? ssid[1].trim() : null, signalDbm: sig ? +sig[1] : null };
+      } catch (e) { /* iw fehlt/keine Rechte */ }
+    }
+
+    res.json({ status: 'success', network: info });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
 // GET /api/config/active-source - Active source info
 router.get('/active-source', (req, res) => {
   try {
