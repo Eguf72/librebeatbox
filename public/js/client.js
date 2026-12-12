@@ -461,18 +461,18 @@
       const hasParent = state.localDir && state.localDir !== '/';
       let html = '';
       if (hasParent) {
-        html += `<button class="list-item" data-dir-up="1"><span class="li-icon">window.LB_ICONS.get('up')</span>
+        html += `<button class="list-item" data-dir-up="1"><span class="li-icon">${LB.get('up')}</span>
                  <span class="li-main"><span class="li-title">Übergeordneter Ordner</span></span></button>`;
       }
       (res.folders || []).forEach((f) => {
         html += `<button class="list-item" data-dir="${esc(f.path)}"
-                  title="${esc(f.path)}"><span class="li-icon">window.LB_ICONS.get('folder')</span>
+                  title="${esc(f.path)}"><span class="li-icon">${LB.get('folder')}</span>
                   <span class="li-main"><span class="li-title">${esc(f.name)}</span>
                   <span class="li-sub">Ordner</span></span></button>`;
       });
       (res.tracks || []).forEach((t) => {
         html += `<button class="list-item" data-track="${esc(t.path)}"
-                  title="${esc(t.path)}"><span class="li-icon">window.LB_ICONS.get('music')</span>
+                  title="${esc(t.path)}"><span class="li-icon">${LB.get('music')}</span>
                   <span class="li-main"><span class="li-title">${esc(t.title)}</span>
                   <span class="li-sub">${esc((t.type || 'audio').toUpperCase())}${t.artist ? ' · ' + esc(t.artist) : ''}</span></span>
                   <span class="li-badge">Datei</span></button>`;
