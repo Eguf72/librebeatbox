@@ -614,6 +614,19 @@ GPIOUNIT
       warn "python3-gpiozero nicht installierbar — GPIO-Taster übersprungen"
     fi
   fi
+
+  # ── Kiosk-Warteschleife: Chromium startet erst, wenn der Server da ist ──
+  AUTOSTART="$(eval getent passwd "$SERVICE_USER" | cut -d: -f6)/.config/openbox/autostart"
+  if [ -f "$INSTALL_DIR/scripts/kiosk-wait.sh" ] && [ -f "$AUTOSTART" ] && \
+     ! grep -q 'librebeatbox-kiosk-wait' "$AUTOSTART"; then
+    install -m 0755 "$INSTALL_DIR/scripts/kiosk-wait.sh" /usr/local/bin/librebeatbox-kiosk-wait
+    cp "$AUTOSTART" "${AUTOSTART}.bak" 2>/dev/null || true
+    # Die Warteschleife VOR der ersten Chromium-Zeile einfügen
+    sed -i '/^[[:space:]]*\(chromium\|chromium-browser\)/i /usr/local/bin/librebeatbox-kiosk-wait' "$AUTOSTART"
+    log "Kiosk-Warteschleife im Autostart (kein weißer Screen mehr nach Reboot)"
+  else
+    info "Kiosk-Warteschleife: bereits aktiv oder keine Autostart-Datei"
+  fi
 else
   info "9/9  systemd-Dienst übersprungen (--no-service)"
 fi
