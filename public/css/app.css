@@ -244,6 +244,9 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   gap: 10px;
 }
 .sp-mode-row { margin-left: auto; display: flex; gap: 8px; }
+/* Suchzeile ganz oben im Ansichtskopf — die alte flex:1-Streckung (horizontal Toolbar) überholen */
+#radio-view .search-row { flex: 0 0 auto; }
+#sp-view .search-row { flex: 0 0 auto; }
 .sp-mode-row .ctl { width: 36px; height: 36px; }
 .sp-mode-row .ctl svg { width: 18px; height: 18px; }
 

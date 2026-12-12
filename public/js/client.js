@@ -512,6 +512,9 @@
     '':        { title: 'Top-Stationen' },
     fav:       { title: 'Favoriten' },
     search:    { title: 'Suche' },
+    de:        { title: 'Deutsche Sender' },
+    '90s':     { title: '90er' },
+    '2000s':   { title: '2000er' },
     jazz:      { title: 'Jazz' },
     classical: { title: 'Klassik' },
     pop:       { title: 'Pop' },
@@ -529,25 +532,45 @@
 
   function radioSetCat(cat) {
     state.radioCat = cat;
+    const isSearch = cat === 'search';
     try {
       $('#radio-menu').classList.add('hidden');
       $('#radio-view').classList.remove('hidden');
       $('#radio-view-title').textContent = (RADIO_CATS[cat] || {}).title || 'Radio';
-      $('#radio-search-row').classList.toggle('hidden', cat !== 'search');
+      $('#radio-search-row').classList.toggle('hidden', !isSearch);
       $('#radio-search').value = '';
       $('#radio-clear').classList.add('hidden');
+      // Suche: Ergebnisse IMMER als Liste → Ansicht-Umschalter ausblenden
+      $('#radio-mode').classList.toggle('hidden', isSearch);
       const bb = $('#btn-sp-back');
       if (bb) bb.classList.remove('hidden');
     } catch (e) {
       toast('Radio-Kategorie fehlgeschlagen: ' + (e.message || e), 'err');
     }
     paintRadioMode();
-    if (cat === 'search') {
+    if (isSearch) {
       $('#radio-list').innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
     } else if (cat === 'fav') {
       renderFavs();
+    } else if (cat === 'de') {
+      radioCountrySearch();
     } else {
       radioSearchTag(cat);
+    }
+  }
+
+  /** Deutsche Sender (countrycode=DE, nach Hörern sortiert) */
+  async function radioCountrySearch() {
+    const list = $('#radio-list');
+    list.innerHTML = '<div class="list-hint">📡 Lade deutsche Sender…</div>';
+    try {
+      const data = await api('/api/radio/search?country=DE&limit=80', {}, 15000);
+      const st = data.stations || [];
+      state.radioItems = st;
+      state.radioQuery = '';
+      renderRadio(st);
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
   }
 
@@ -594,7 +617,7 @@
     state.radioQuery = q;
     $('#radio-clear').classList.toggle('hidden', !q);
     if (!q) {
-      renderRadio(state.radioItems || state.stations);
+      renderRadio(state.radioItems || state.stations, 'liste');   // Suche-Ergebnisse IMMER als Liste
       return;
     }
     if (q.length < 2) return;
@@ -606,7 +629,7 @@
         const data = await api('/api/radio/search?q=' + encodeURIComponent(q) + '&limit=60', {}, 15000);
         const found = data.stations || [];
         state.radioItems = found;
-        renderRadio(found);
+        renderRadio(found, 'liste');                               // IMMER Liste, nie Kacheln
         if (!found.length) list.innerHTML = '<div class="list-hint">Keine Station zu „' + esc(q) + '" gefunden.</div>';
       } catch (e) {
         list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
@@ -652,9 +675,9 @@
       </button>`;
   }
 
-  function renderRadio(arr) {
+  function renderRadio(arr, forceMode) {
     state.radioItems = arr;
-    const mode = state.radioView || 'liste';
+    const mode = forceMode || state.radioView || 'liste';
     const count = $('#radio-count');
     if (count) count.textContent = `${arr.length} Stationen`;
     const list = $('#radio-list');
@@ -1153,7 +1176,10 @@
     // Radio: Suche / Tags / Stars / Play
     $('#radio-search').addEventListener('input', (e) => radioSearch(e.target.value.trim()));
     $('#radio-search').addEventListener('search', (e) => radioSearch(e.target.value.trim()));
-    $('#radio-clear').addEventListener('click', () => radioSearchTag(''));
+    $('#radio-clear').addEventListener('click', () => {
+      $('#radio-search').value = '';
+      radioSearch('');
+    });
 
     // Radio-Kachelmenü + Zurück + Ansicht-Umschalter
     const radioMenu = $('#radio-menu');

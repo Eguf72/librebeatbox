@@ -52,9 +52,9 @@ router.post('/fetch', async (req, res) => {
 // Beispiel: /api/radio/search?tag=jazz&limit=60
 router.get('/search', async (req, res) => {
   try {
-    const { q = '', tag = '', limit = 80 } = req.query;
+    const { q = '', tag = '', country = '', limit = 80 } = req.query;
     const stations = await getSources().sources.radio.searchStations({
-      q: String(q), tag: String(tag), limit: parseInt(limit, 10) || 80
+      q: String(q), tag: String(tag), country: String(country), limit: parseInt(limit, 10) || 80
     });
     res.json({ status: 'success', count: stations.length, stations });
   } catch (error) {

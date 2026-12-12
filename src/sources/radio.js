@@ -137,9 +137,9 @@ class RadioSource extends EventEmitter {
   }
 
   /**
-   * Suche: nach Name (q) und/oder Tag (tag)
+   * Suche: nach Name (q) und/oder Tag (tag) und/oder Land (country, z. B. 'DE')
    */
-  async searchStations({ q = '', tag = '', limit = 80 } = {}) {
+  async searchStations({ q = '', tag = '', country = '', limit = 80 } = {}) {
     const params = new URLSearchParams({
       limit: String(Math.min(150, Math.max(10, limit))),
       hidebroken: 'true',
@@ -148,6 +148,7 @@ class RadioSource extends EventEmitter {
     });
     if (q) params.set('name', q);
     if (tag) params.set('tagList', tag);
+    if (country) params.set('countrycode', String(country).toUpperCase());
 
     const raw = await this._apiFetch('/json/stations/search?' + params.toString());
     const seen = new Set();
