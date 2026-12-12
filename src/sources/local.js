@@ -47,18 +47,21 @@ class LocalSource extends EventEmitter {
     // macOS (Dev) and Raspberry Pi (Production) music directories.
     // NEVER watch '/' (root) - /dev, /proc, /sys crash the FS watcher.
 
-    // DEFINIERTER Musik-Ordner gewinnt ALLEIN (MUSIC_DIR):
-    // nur dieser Ordner wird gescannt/beobachtet — keine breiten Defaults.
+    // DEFINIERTER Musik-Ordner gewinnt ALLEIN (MUSIC_DIR).
+    // WICHTIG: auch wenn der Pfad beim App-Start noch nicht gemountet ist
+    // (NAS-Mount kommt beim Boot oft NACH dem Dienst) gewinnt er -
+    // er "lebt auf", sobald systemd den Mount einhaengt.
     const custom = (process.env.MUSIC_DIR || '').trim();
     if (custom) {
+      this.paths = [custom];
       let ok = false;
       try { ok = fs.existsSync(custom) && fs.statSync(custom).isDirectory(); } catch (e) { ok = false; }
       if (ok) {
-        this.paths = [custom];
-        console.log(`📂 Musik-Ordner (MUSIC_DIR) gesetzt: ${custom}`);
-        return;
+        console.log('📂 Musik-Ordner (MUSIC_DIR) gesetzt: ' + custom);
+      } else {
+        console.warn('⚠️ Musik-Ordner (MUSIC_DIR) pendet noch (Mount nach dem Dienst) - wird genutzt, sobald er da ist: ' + custom);
       }
-      console.warn(`⚠️ MUSIC_DIR ungültig (${custom}) — falle auf Standardpfade zurück`);
+      return;
     }
 
     const defaultPaths = [
