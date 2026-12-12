@@ -233,6 +233,16 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 /* ── ③ Spotify-Listenansichten ── */
 
 /* ── ③ Spotify-Listenansichten ── */
+/* Ansicht-Wrapper: Flex-Kette (screen → wrapper → item-list) halten,
+   damit die Liste eine begrenzte Höhe bekommt und scrollbar ist */
+#sp-view, #radio-view {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .sp-mode-row { margin-left: auto; display: flex; gap: 8px; }
 .sp-mode-row .ctl { width: 36px; height: 36px; }
 .sp-mode-row .ctl svg { width: 18px; height: 18px; }
