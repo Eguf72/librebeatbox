@@ -187,8 +187,19 @@ class LocalSource extends EventEmitter {
       '**/.Trash/**', '**/lost+found/**'
     ];
 
-    const watchPaths = this.paths.filter(p =>
+    // Netzwerk-Mounts NICHT watchen (chokidar über cifs/nfs = Dauerlast auf Pi 3);
+    // die Bibliothek (Einstellungen → Speicher) indiziert Netzwerk-Ordner stattdessen.
+    let netMounts = new Set();
+    try {
+      fs.readFileSync('/proc/mounts', 'utf8').split('\n').forEach((l) => {
+        const p = l.split(' ');
+        if (/\bcifs\b|\bnfs\d?\b|\bsmbfs\b|\bfuse\./.test(l) && p[1]) netMounts.add(p[1]);
+      });
+    } catch (e) { /* Nicht-Linux */ }
+
+    const watchPaths = this.paths.filter((p) =>
       p && !['/dev', '/proc', '/sys', '/'].includes(p)
+      && ![...netMounts].some((m) => p === m || p.startsWith(m + '/'))
     );
 
     if (watchPaths.length === 0) {
@@ -234,11 +245,15 @@ class LocalSource extends EventEmitter {
 
   /**
    * Initialize the local source (start filesystem watching)
+   * Boot-Entlastung: Watching erst 45 s nach Start (Pi 3: Bootlast senken)
    */
   async initialize() {
     console.log('📂 Local Media Source initialisiert');
     try {
-      this.startScan();
+      setTimeout(() => {
+        try { this.startScan(); }
+        catch (e) { console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message); }
+      }, 45000);
     } catch (e) {
       console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message);
     }
