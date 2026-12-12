@@ -142,6 +142,7 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 }
 
 /* Einstellungs-Kategorien (Kachelmenü + Panes) */
+#settings-view { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 #settings-panes { flex: 1; min-height: 0; gap: 10px; padding-bottom: 8px; }
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
 .set-pane.hidden { display: none !important; }
