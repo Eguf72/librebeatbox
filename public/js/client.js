@@ -580,10 +580,9 @@
       state.localDir = res.path || dir || '';
       state.localItems = res.tracks || [];
 
-      // Breadcrumb
-      const bc = $('#local-breadcrumb');
-      bc.textContent = state.localDir || '/';
-      bc.title = state.localDir;
+      // Pfad-Kontext (Titelzeile der Kategorie-Ansicht)
+      const tEl = document.querySelector('#local-view-title');
+      if (tEl) tEl.textContent = state.localDir || '/';
 
       // Übergeordneter Ordner?
       const hasParent = state.localDir && state.localDir !== '/';
@@ -624,9 +623,10 @@
   function libListItems(tracks, ctx) {
     const list = $('#local-list');
     state.localItems = tracks;   // Player next/prev nutzt dieselben Items
-    const bc = $('#local-breadcrumb');
-    bc.textContent = ctx || 'Bibliothek';
-    bc.title = ctx || 'Bibliothek';
+    if (ctx) {
+      const tEl = document.querySelector('#local-view-title');
+      if (tEl) tEl.textContent = ctx;
+    }
     list.innerHTML = (tracks || []).length
       ? tracks.map((t) => `
           <button class="list-item" data-track="${esc(t.path)}" title="${esc(t.path)}">
