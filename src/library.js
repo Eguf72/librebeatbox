@@ -55,6 +55,9 @@ class MusicLibrary extends EventEmitter {
 
   /** Startet den Scan (Hintergrund). Läuft schon einer → Abbruch + automatischer Neustart. */
   startScan(dirs) {
+    // Doppelte Pfade raus (schluckt auch Duplikat-Übergaben aus Hooks)
+    dirs = [...new Set(dirs || [])];
+    if (this.scanning) {
     if (this.scanning) {
       // laufenden Scan abbrechen — der neue startet automatisch nach dessen Ende
       this._abort = true;
