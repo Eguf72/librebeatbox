@@ -365,7 +365,18 @@
               <div class="settings-row-inline">
                 <input id="storage-music-dir" class="set-input" type="text"
                        placeholder="/media/pi/musik" autocomplete="off" enterkeyhint="go">
+                <button id="btn-storage-browse" class="chip">Auswählen</button>
                 <button id="btn-storage-musicdir" class="chip chip-primary">Übernehmen</button>
+              </div>
+              <div id="storage-browse" class="browse-box hidden">
+                <div class="browse-head">
+                  <span id="storage-browse-path" class="browse-path">/</span>
+                  <button id="btn-storage-browse-up" class="chip">↑ Nach oben</button>
+                </div>
+                <div id="storage-browse-list" class="browse-list"></div>
+                <div class="settings-row-inline">
+                  <button id="btn-storage-browse-pick" class="chip chip-primary">Diesen Ordner wählen</button>
+                </div>
               </div>
               <p class="rot-hint">Ordnerpfad, in dem die Musik liegt (USB-Stick, SD-Karte oder gemounteter Netzwerk-Ordner). Er wird inkl. Unterordner durchsucht und umgehend neu geladen.</p>
               <div id="storage-scanpaths" class="kv-list"></div>

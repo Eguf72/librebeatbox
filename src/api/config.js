@@ -400,6 +400,31 @@ router.get('/storage/shares', (req, res) => {
   } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
 });
 
+// GET /api/config/storage/browse?path=/… — Ordner-Browser für die Musikauswahl
+const BROWSE_SKIP = ['/proc', '/sys', '/dev', '/boot', '/run'];
+router.get('/storage/browse', (req, res) => {
+  let p = String(req.query.path || '/').trim();
+  try {
+    if (!p.startsWith('/')) p = '/' + p;
+    p = p.replace(/\/+$/, '') || '/';
+    if (BROWSE_SKIP.some((s) => p === s || p.startsWith(s + '/'))) {
+      throw new Error('Systemordner werden nicht durchsucht');
+    }
+    if (!fs.existsSync(p)) throw new Error('Ordner nicht gefunden: ' + p);
+    const st = fs.statSync(p);
+    if (!st.isDirectory()) throw new Error('Kein Ordner: ' + p);
+    const dirs = fs.readdirSync(p, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b, 'de'));
+    const parent = p === '/' ? null : (p.split('/').slice(0, -1).join('/') || '/');
+    res.json({ status: 'success', path: p, parent, dirs });
+  } catch (error) {
+    const msg = (error && error.code === 'ENOENT') ? ('Ordner nicht gefunden: ' + p) : (error.message || 'Browsing fehlgeschlagen');
+    res.status(400).json({ status: 'error', message: msg });
+  }
+});
+
 // GET /api/config/active-source - Active source info
 router.get('/active-source', (req, res) => {
   try {

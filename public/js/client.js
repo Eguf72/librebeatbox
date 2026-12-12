@@ -1298,6 +1298,33 @@
   }
 
   // ── Speicher: Musik-Ordner + Netzwerk-Mounts ──
+  let storageBrowsePath = '/media/pi';
+
+  async function storageBrowseGo(p) {
+    try {
+      const d = await api('/api/config/storage/browse?path=' + encodeURIComponent(p), {}, 8000);
+      storageBrowsePath = d.path;
+      const head = $('#storage-browse-path');
+      if (head) head.textContent = d.path;
+      const list = $('#storage-browse-list');
+      if (list) {
+        list.innerHTML = (d.dirs.length
+          ? d.dirs.map((n) => `
+              <button class="chip browse-row" data-dir="${esc((d.path === '/' ? '' : d.path) + '/' + n)}">📁 ${esc(n)}</button>`).join('')
+          : '<div class="list-hint">Keine Unterordner.</div>');
+      }
+      const box = $('#storage-browse');
+      if (box) box.classList.remove('hidden');
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (/nicht gefunden|no such file|ENOENT/i.test(msg) && p !== '/') {
+        storageBrowseGo('/').catch(() => {});   // Startpfad existiert nicht → Root
+      } else {
+        toast(msg || 'Browsing fehlgeschlagen', 'err');
+      }
+    }
+  }
+
   async function loadStorage() {
     try {
       const d = await api('/api/config/storage');
@@ -1654,6 +1681,42 @@
         await saveGpioConfig(d.defaults || []);
       } catch (e) {
         toast(e.message || 'Voreinstellung fehlgeschlagen', 'err');
+      }
+    });
+
+    // Musik-Ordner: Ordner-Browser
+    const sBrowse = $('#btn-storage-browse');
+    if (sBrowse) sBrowse.addEventListener('click', () => {
+      const cur = ($('#storage-music-dir') || {}).value || storageBrowsePath || '/media/pi';
+      storageBrowseGo(cur);
+    });
+    const sBrowseUp = $('#btn-storage-browse-up');
+    if (sBrowseUp) sBrowseUp.addEventListener('click', () => {
+      const cur = storageBrowsePath;
+      storageBrowseGo(cur === '/' ? '/' : (cur.split('/').slice(0, -1).join('/') || '/'));
+    });
+    const sBrowseList = $('#storage-browse-list');
+    if (sBrowseList) sBrowseList.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-dir]');
+      if (b) storageBrowseGo(b.dataset.dir);
+    });
+    const sPick = $('#btn-storage-browse-pick');
+    if (sPick) sPick.addEventListener('click', async () => {
+      const p = storageBrowsePath;
+      try {
+        const r = await api('/api/config/storage/music-dir', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: p }),
+        });
+        const ip = $('#storage-music-dir');
+        if (ip) ip.value = p;
+        if (r.scanPaths) kv('storage-scanpaths', [['Durchsuchte Ordner', r.scanPaths.join(' · ')]]);
+        toast('Musik-Ordner: ' + p, 'ok');
+        const box = $('#storage-browse');
+        if (box) box.classList.add('hidden');
+      } catch (e) {
+        toast(e.message || 'Fehlgeschlagen', 'err');
       }
     });
 
