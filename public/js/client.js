@@ -529,8 +529,14 @@
     electro:   { title: 'Electro' },
   };
 
+  /** Radio: Ansicht PRO KATEGORIE (eigener Speicher je Kachel, wie im Dateimanager) */
+  function radioViewOf(cat) {
+    const map = state.radioViews || (state.radioViews = {});
+    return map[cat] || 'liste';
+  }
+
   function paintRadioMode() {
-    $$('#radio-mode .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.mode === state.radioView));
+    $$('#radio-mode .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.mode === radioViewOf(state.radioCat)));
   }
 
   /** Deutsch-adjazente Ländernamen für die Kachel (Fallback: englischer Name) */
@@ -623,8 +629,9 @@
   }
 
   function setRadioView(mode) {
-    state.radioView = mode;
-    try { localStorage.setItem('lb.radio.view', mode); } catch (e) { /* egal */ }
+    const map = state.radioViews || (state.radioViews = {});
+    map[state.radioCat] = mode;
+    try { localStorage.setItem('lb.radio.views', JSON.stringify(map)); } catch (e) { /* egal */ }
     paintRadioMode();
     if (state.radioCat === 'fav') renderFavs();
     else if (state.radioItems) renderRadio(state.radioItems);
@@ -717,7 +724,7 @@
 
   function renderRadio(arr, forceMode) {
     state.radioItems = arr;
-    const mode = forceMode || state.radioView || 'liste';
+    const mode = forceMode || radioViewOf(state.radioCat);
     const count = $('#radio-count');
     if (count) count.textContent = `${arr.length} Stationen`;
     const list = $('#radio-list');
@@ -731,7 +738,7 @@
     // Favoriten sind eine eigene Radio-Kachel — nur dort rendern
     if (state.radioCat !== 'fav') return;
     const list = $('#radio-list');
-    const mode = state.radioView || 'liste';
+    const mode = radioViewOf('fav');
     list.classList.toggle('sp-grid3', mode === 'gross');
     list.innerHTML = state.favs.length
       ? state.favs.map((s) => stationRow(s, 'fav', mode)).join('')
@@ -841,17 +848,27 @@
   }
 
   /* ── Listenansicht: liste | duo (2-zeilig + Cover) | gross (3-spaltige Cover) ── */
+  /* ── Listenansicht PRO KATEGORIE (wie im Dateimanager): Kategorie = eigener Ansichtsspeicher ── */
+
+  /** Spotify: Ansicht der aktuellen Kategorie */
+  function spViewOf(cat) {
+    const map = state.sp.views || (state.sp.views = {});
+    return map[cat] || 'liste';
+  }
+
   function paintSpMode() {
     $$('#sp-mode .ctl').forEach((b) => {
-      b.classList.toggle('ctl-on', b.dataset.mode === state.sp.view);
+      b.classList.toggle('ctl-on', b.dataset.mode === spViewOf(state.sp.tab));
     });
   }
 
   function setSpView(mode) {
-    state.sp.view = mode;
-    try { localStorage.setItem('lb.sp.view', mode); } catch (e) { /* egal */ }
+    const cat = state.sp.tab;
+    const map = state.sp.views || (state.sp.views = {});
+    map[cat] = mode;
+    try { localStorage.setItem('lb.sp.views', JSON.stringify(map)); } catch (e) { /* egal */ }
     paintSpMode();
-    spLoadTab(state.sp.tab);
+    spLoadTab(cat);
   }
 
   function coverHTML(cover, big) {
@@ -862,7 +879,7 @@
   async function spLoadTab(tab) {
     if (tab === 'menu') return;
     const list = $('#spotify-list');
-    const mode = state.sp.view || 'liste';
+    const mode = spViewOf(tab);
     list.classList.toggle('sp-grid3', mode === 'gross');
     paintSpMode();
     list.innerHTML = '<div class="list-hint">Lade…</div>';
@@ -982,7 +999,7 @@
   function renderSpTracks(tracks, contextName) {
     state.sp.tracks = tracks;
     const list = $('#spotify-list');
-    const mode = state.sp.view || 'liste';
+    const mode = spViewOf(state.sp.tab);
     list.classList.toggle('sp-grid3', mode === 'gross');
     const header = contextName ? `<div class="list-hint">${esc(contextName)} · ${tracks.length} Titel</div>` : '';
     list.innerHTML = header + (tracks.length
@@ -1560,10 +1577,9 @@
     try { localStorage.removeItem('lb.rotate'); } catch (e) {}
     document.documentElement.className = document.documentElement.className
       .replace(/[ ]?rot-[0-9]+/g, '').trim();
-    // Gespeicherte Spotify-Listenansicht wiederherstellen
-    try { state.sp.view = localStorage.getItem('lb.sp.view') || 'liste'; } catch (e) {}
-    // Gespeicherte Radio-Listenansicht wiederherstellen
-    try { state.radioView = localStorage.getItem('lb.radio.view') || 'liste'; } catch (e) {}
+    // Gespeicherte Ansichten PRO KATEGORIE wiederherstellen (Spotify + Radio)
+    try { state.sp.views = JSON.parse(localStorage.getItem('lb.sp.views') || '{}'); } catch (e) { state.sp.views = {}; }
+    try { state.radioViews = JSON.parse(localStorage.getItem('lb.radio.views') || '{}'); } catch (e) { state.radioViews = {}; }
     showScreen('home');
     connect();
 
