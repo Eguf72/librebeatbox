@@ -1499,7 +1499,7 @@
         const r = await api('/api/config/storage/unmount', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mountPoint: mp }),
+          body: JSON.stringify({ mountPoint: mp, removePersistent: true }),   // Trennen = ganz raus (auch fstab)
         }, 30000);
         toast(r.message || 'Getrennt', 'ok');
         loadStorage();

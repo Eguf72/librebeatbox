@@ -43,9 +43,19 @@ case "$ACTION" in
     mount -t nfs "$SRC" "$DST" -o "ro,soft,timeo=30,retrans=2,nofail"
     ;;
   umount)
-    # Stacked Mounts auflösen (bis zu 4 Schichten)
-    for i in 1 2 3 4; do mount | grep -qF " $2 " || true; umount "$2" 2>/dev/null || umount -l "$2" 2>/dev/null || true; done
-    mount | grep -qF " $2 " || echo "getrennt: $2"
+    # Komplett trennen: systemd-Einheiten stoppen (fstab-generiert + evtl. automount),
+    # alle Schichten aushaengen UND die fstab-Zeile entfernen (Trennen = ganz raus;
+    # wieder fest einhaengen macht anschliessend „Verbinden“).
+    MP="$2"
+    ESCAPED="$(systemd-escape -p --suffix=mount "$MP" 2>/dev/null || true)"
+    [ -n "$ESCAPED" ] && systemctl stop "$ESCAPED" 2>/dev/null || true
+    [ -n "$ESCAPED" ] && systemctl stop "${ESCAPED%.mount}.automount" 2>/dev/null || true
+    for i in 1 2 3 4; do umount "$MP" 2>/dev/null || umount -l "$MP" 2>/dev/null || true; done
+    touch /etc/fstab
+    grep -vF "$MP" /etc/fstab > /etc/fstab.lb 2>/dev/null || true
+    mv /etc/fstab.lb /etc/fstab
+    systemctl daemon-reload 2>/dev/null || true
+    echo "getrennt + fstab-Zeile entfernt: $MP"
     ;;
   fstab)
     SRC="$2"; DST="$3"; TYPE="$4"; CRED="${5:-}"
