@@ -31,7 +31,7 @@
       <div class="menu-grid">
         <button class="menu-card card-local" data-nav="local">
           <span class="menu-icon" data-icon="folder"></span>
-          <span class="menu-label">Lokale Dateien</span>
+          <span class="menu-label">Lokale Musik</span>
           <span class="menu-desc">USB · NAS · Musik-Ordner</span>
         </button>
         <button class="menu-card card-radio" data-nav="radio">
@@ -52,21 +52,46 @@
       </div>
     </section>
 
-    <!-- ── LOKALE DATEIEN ── -->
+    <!-- ── LOKALE MUSIK ── -->
     <section id="screen-local" class="screen hidden">
-      <div class="screen-toolbar">
-        <button id="local-refresh" class="chip"><span data-icon="refresh"></span>Neu laden</button>
-        <div id="local-breadcrumb" class="breadcrumb">/</div>
+      <!-- Kachelmenü (Spotify-Design) -->
+      <div id="local-menu" class="menu-grid sp-menu-grid">
+        <button class="menu-card card-spotify" data-local-cat="all">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Bibliothek</span>
+        </button>
+        <button class="menu-card card-r7" data-local-cat="playlists">
+          <span class="menu-icon" data-icon="queue"></span>
+          <span class="menu-label">Playlists</span>
+        </button>
+        <button class="menu-card card-r4" data-local-cat="genres">
+          <span class="menu-icon" data-icon="fire"></span>
+          <span class="menu-label">Genres</span>
+        </button>
+        <button class="menu-card card-local" data-local-cat="folders">
+          <span class="menu-icon" data-icon="folder"></span>
+          <span class="menu-label">Ordner</span>
+        </button>
+        <button class="menu-card card-sp-search" data-local-cat="search">
+          <span class="menu-icon" data-icon="search"></span>
+          <span class="menu-label">Suche</span>
+        </button>
       </div>
-      <!-- Bibliothek: Playlisten · Genres · Suche über alle Attribute -->
-      <div class="tag-row hidden" id="local-lib-chips"></div>
-      <div class="search-row hidden" id="local-search-row">
-        <input id="local-search" class="search-input" type="text"
-               placeholder="Suche: Titel · Interpret · Album · Genre · Jahr…" autocomplete="off">
-        <button id="local-search-clear" class="chip chip-icon hidden" title="Suche löschen">✕</button>
-      </div>
-      <div id="local-list" class="item-list scroll-y">
-        <div class="list-hint">Lade Verzeichnis…</div>
+
+      <!-- Kategorie-Ansicht -->
+      <div id="local-view" class="hidden">
+        <div class="sp-view-head">
+          <button id="local-sub-back" class="chip hidden" title="Zurück"><span data-icon="back"></span><span id="local-sub-back-label">Zurück</span></button>
+          <span id="local-view-title" class="sp-view-title">–</span>
+        </div>
+        <div class="search-row hidden" id="local-search-row">
+          <input id="local-search" class="search-input" type="text"
+                 placeholder="Suche: Titel · Interpret · Album · Genre · Jahr…" autocomplete="off">
+          <button id="local-search-clear" class="chip chip-icon hidden" title="Suche löschen">✕</button>
+        </div>
+        <div id="local-list" class="item-list scroll-y">
+          <div class="list-hint">Kategorie wählen…</div>
+        </div>
       </div>
     </section>
 
