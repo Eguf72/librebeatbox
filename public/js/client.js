@@ -100,6 +100,9 @@
     if (!el) return;   // unbekannter Screen (z. B. Kachel ohne data-nav) → nichts verstecken!
 
     // Kategorien-Zurück-Button (Topbar) im Spotify- ODER Radio-Kategorie-View
+    // Frischer Einstieg in einen Screen → immer erst das Kachelmenü
+    if (name === 'radio' && state.radioCat !== 'menu') radioBackToMenu();
+    if (name === 'spotify' && state.sp.tab !== 'menu') spBackToMenu();
     const spbb = $('#btn-sp-back');
     if (spbb) {
       const inCatView = (name === 'spotify' && state.sp.tab !== 'menu')
@@ -1269,7 +1272,11 @@
       if (t) spSetCat(t.dataset.spCat);
     });
     const spBack = $('#btn-sp-back');
-    if (spBack) spBack.addEventListener('click', spBackToMenu);
+    if (spBack) spBack.addEventListener('click', () => {
+      // Verteiler: zurück in das Kachelmenü des aktiven Screens
+      if (state.screen === 'radio') radioBackToMenu();
+      else spBackToMenu();
+    });
     const spMode = $('#sp-mode');
     if (spMode) spMode.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
