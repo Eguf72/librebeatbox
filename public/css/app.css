@@ -184,6 +184,9 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .persist-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .kv small { color: var(--text-dim); font-size: 11px; }
 #storage-mounts .chip { flex-shrink: 0; }
+.storage-discoveries { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.storage-discoveries .disc-row { text-align: left; display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.g-dim { color: var(--text-dim); }
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
 .set-pane.hidden { display: none !important; }
 .set-head .chip { flex-shrink: 0; }

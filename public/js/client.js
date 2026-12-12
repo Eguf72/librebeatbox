@@ -1254,6 +1254,49 @@
     }
   }
 
+  // ── Speicher: Netzwerk-Suche (SMB/NFS-Server finden + Freigaben holen) ──
+  async function storageDiscover() {
+    const box = $('#storage-discoveries');
+    const rowBox = $('#row-storage-results');
+    if (box) box.innerHTML = '<div class="list-hint">🔍 Suche im Netzwerk…</div>';
+    if (rowBox) rowBox.classList.remove('hidden');
+    try {
+      const d = await api('/api/config/storage/discover', {}, 18000);
+      const f = d.found || [];
+      const dl = $('#storage-server-list');
+      if (dl) dl.innerHTML = f.map((x) => `<option value="${esc(x.address)}">${esc(x.type)} · ${esc(x.name || '')}</option>`).join('');
+      if (box) {
+        box.innerHTML = f.length
+          ? f.map((x) => `
+              <button class="chip disc-row" data-disc='${esc(JSON.stringify({ host: x.address, type: x.type, name: x.name }))}'>
+                <b>${esc(x.type)}</b> ${esc(x.name || '')} · <span class="g-dim">${esc(x.address)}</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine SMB/NFS-Server gefunden — Server-IP direkt eingeben.</div>';
+      }
+      toast(f.length ? f.length + ' Gerät(e) im Netzwerk gefunden' : 'Keine SMB/NFS-Server gefunden', f.length ? 'ok' : '');
+    } catch (e) {
+      if (box) box.innerHTML = `<div class="list-hint">❌ ${esc(e.message || e)}</div>`;
+    }
+  }
+
+  function storageUseDiscovery(d) {
+    const typeSel = $('#storage-type');
+    if (typeSel && d.type === 'NFS' && typeSel.value !== 'nfs') { typeSel.value = 'nfs'; typeSel.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (typeSel && d.type === 'SMB' && typeSel.value !== 'smb') { typeSel.value = 'smb'; typeSel.dispatchEvent(new Event('change', { bubbles: true })); }
+    const sv = $('#storage-server');
+    if (sv) sv.value = d.host;
+    const sh = $('#storage-share');
+    if (sh && d.type === 'SMB' && d.name && d.name !== d.host) sh.value = d.name;
+    if (d.type === 'SMB') {
+      api('/api/config/storage/shares?host=' + encodeURIComponent(d.host) + '&type=smb').then((r) => {
+        const dl = $('#storage-share-list');
+        if (dl) dl.innerHTML = (r.shares || []).map((s) => `<option value="${esc(s)}">`).join('');
+        if (r.shares && r.shares.length) toast(r.shares.length + ' Freigabe(n) gefunden — Freigabe-Feld antippen', 'ok');
+      }).catch(() => {});
+    }
+    toast('Server übernommen: ' + (d.name || d.host), 'ok');
+  }
+
   // ── Speicher: Musik-Ordner + Netzwerk-Mounts ──
   async function loadStorage() {
     try {
@@ -1605,6 +1648,17 @@
         await saveGpioConfig(d.defaults || []);
       } catch (e) {
         toast(e.message || 'Voreinstellung fehlgeschlagen', 'err');
+      }
+    });
+
+    // Speicher: Suche + Treffer-Auswahl
+    const sDisc = $('#btn-storage-discover');
+    if (sDisc) sDisc.addEventListener('click', storageDiscover);
+    const sDiscoveries = $('#storage-discoveries');
+    if (sDiscoveries) sDiscoveries.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-disc]');
+      if (b) {
+        try { storageUseDiscovery(JSON.parse(b.dataset.disc)); } catch (e2) { /* ignorieren */ }
       }
     });
 

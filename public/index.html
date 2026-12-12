@@ -387,12 +387,22 @@
                   </select>
                 </div>
                 <div class="gpio-row">
+                  <span class="g-label">Suche</span>
+                  <button id="btn-storage-discover" class="chip chip-primary" style="flex:1">🔍 Im Netzwerk suchen</button>
+                </div>
+                <div class="gpio-row">
                   <span class="g-label">Server</span>
-                  <input id="storage-server" class="set-input" type="text" placeholder="192.168.2.10 oder nas.local" autocomplete="off">
+                  <input id="storage-server" class="set-input" type="text" placeholder="192.168.2.10 oder nas.local" autocomplete="off" list="storage-server-list">
+                  <datalist id="storage-server-list"></datalist>
                 </div>
                 <div class="gpio-row" id="row-storage-share">
                   <span class="g-label">Freigabe</span>
-                  <input id="storage-share" class="set-input" type="text" placeholder="z. B. musik oder Media" autocomplete="off">
+                  <input id="storage-share" class="set-input" type="text" list="storage-share-list" placeholder="z. B. musik oder Media" autocomplete="off">
+                  <datalist id="storage-share-list"></datalist>
+                </div>
+                <div class="gpio-row hidden" id="row-storage-results">
+                  <span class="g-label">Gefunden</span>
+                  <div id="storage-discoveries" class="storage-discoveries"></div>
                 </div>
                 <div class="gpio-row" id="row-storage-user">
                   <span class="g-label">Benutzer</span>

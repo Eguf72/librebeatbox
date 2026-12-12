@@ -262,6 +262,105 @@ router.post('/storage/unmount', (req, res) => {
 });
 function q2(v) { return String(v).replace(/'/g, "'\\''"); }
 
+// ── Netzwerk-Suche: SMB/NFS-Server im lokalen Netz finden ──
+function _netProbe(ip, port, timeout = 1200) {
+  return new Promise((resolve) => {
+    try {
+      const net = require('net');
+      const s = net.createConnection({ host: ip, port });
+      let done = false;
+      const fin = (ok) => { if (!done) { done = true; try { s.destroy(); } catch (e) {} resolve(ok); } };
+      s.setTimeout(timeout, () => fin(false));
+      s.once('connect', () => fin(true));
+      s.once('error', () => fin(false));
+    } catch (e) { resolve(false); }
+  });
+}
+
+function _runSync(cmd, args, timeout = 3500) {
+  try {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync(cmd, args, { timeout, encoding: 'utf8' });
+    return (r.stdout || '') + (r.stderr || '');
+  } catch (e) { return ''; }
+}
+
+router.get('/storage/discover', async (req, res) => {
+  try {
+    const found = [];
+    const seen = new Map(); // ip → {name, types:Set}
+    const add = (ip, name, type, via) => {
+      if (!ip || !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return;
+      if (!seen.has(ip)) seen.set(ip, { name: name || '', types: new Set(), via });
+      const e = seen.get(ip);
+      if (name && (!e.name || e.name === ip)) e.name = name;
+      e.types.add(type);
+    };
+
+    // 1) mDNS (avahi): SMB + NFS
+    const av = _runSync('avahi-browse', ['-rt', '_smb._tcp'], 4000) + _runSync('avahi-browse', ['-rt', '_nfs._tcp'], 4000);
+    av.split('\n').forEach((l) => {
+      if (!l.startsWith('=')) return;
+      const f = l.split(';');
+      if (f.length > 7 && f[0] === '=') add(f[6] && /^\d+\./.test(f[6]) ? f[6] : null, f[4] || f[3], f[4] && f[4].includes('_nfs') ? 'NFS' : 'SMB', 'mDNS');
+    });
+
+    // 2) NetBIOS (nmblookup — ältere Windows/NAS)
+    const nb = _runSync('nmblookup', ['-S', '__SAMBA__'], 4000);
+    [...nb.matchAll(/(\d+\.\d+\.\d+\.\d+)\s+(\S*)<00>/g)].forEach((m) => add(m[1], m[2], 'SMB', 'NetBIOS'));
+
+    // 3) Bekannte Hosts aus der ARP-Tabelle
+    try {
+      fs.readFileSync('/proc/net/arp', 'utf8').split('\n').slice(1).forEach((l) => {
+        const p = l.trim().split(/\s+/);
+        if (p[0] && /^\d+\./.test(p[0]) && p[3] && p[3] !== '00:00:00:00:00:00') add(p[0], null, 'Host', ' ARP');
+      });
+    } catch (e) { /* Nicht-Linux */ }
+
+    // 4) Port-Probe: wer spricht SMB (445) / NFS (2049)?
+    const ips = [...seen.keys()];
+    await Promise.all(ips.map(async (ip) => {
+      const [smb, nfs] = await Promise.all([_netProbe(ip, 445), _netProbe(ip, 2049)]);
+      const e = seen.get(ip);
+      if (smb) e.types.add('SMB');
+      if (nfs) e.types.add('NFS');
+    }));
+
+    ips.forEach((ip) => {
+      const e = seen.get(ip);
+      e.types.delete('Host');
+      const type = e.types.has('SMB') ? 'SMB' : (e.types.has('NFS') ? 'NFS' : 'Host');
+      if (e.types.size === 0 && e.via === 'ARP') return; // reine ARP-Zufallsgeräte ohne SMB/NFS weglassen
+      found.push({ address: ip, name: e.name || ip, type, via: e.via.trim() });
+    });
+
+    res.json({ status: 'success', found });
+  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
+});
+
+// GET /api/config/storage/shares?host=&type= — Freigabe-Liste des Servers
+router.get('/storage/shares', (req, res) => {
+  try {
+    const host = String(req.query.host || '').trim().replace(/[^\w.-]/g, '');
+    const type = String(req.query.type || 'smb');
+    let shares = [];
+    if (type === 'nfs') {
+      const out = _runSync('showmount', ['-e', host], 5000);
+      out.split('\n').slice(1).forEach((l) => {
+        const p = l.trim().split(/\s+/)[0];
+        if (p && p.startsWith('/')) shares.push(p);
+      });
+    } else {
+      const out = _runSync('smbclient', ['-L', '//' + host, '-N', '-g'], 6000);
+      [...out.matchAll(/Disk\|([^|]+)\|/g)].forEach((m) => {
+        const name = m[1].trim();
+        if (name && !/^(IPC\$|print\$)$/i.test(name)) shares.push(name);
+      });
+    }
+    res.json({ status: 'success', shares });
+  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
+});
+
 // GET /api/config/active-source - Active source info
 router.get('/active-source', (req, res) => {
   try {
