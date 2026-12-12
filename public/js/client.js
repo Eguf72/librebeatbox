@@ -34,8 +34,9 @@
     localDir: '',
     stations: [],
     radioTag: '',        // aktueller Genre-Filter ('' = Top)
-    radioCat: 'menu',    // Radio-Kachelmenü: 'menu' | '' | 'fav' | 'search' | <tag>
+    radioCat: 'menu',    // Radio-Kachelmenü: 'menu' | '' | 'fav' | 'search' | 'de' | <tag>
     radioView: 'liste',  // Ansicht: liste | duo | gross
+    radioCountry: { code: 'DE', name: 'Deutschland' },  // Landes-Erkennung (IP)
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
     sp: { tab: 'menu', view: 'liste', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start, Ansicht: Liste)
@@ -499,9 +500,12 @@
   async function radioOpen() {
     // Kachelmenü ist Start — Inhalte laden erst beim Kachel-Klick
     if (state.radioCat !== 'menu') {
-      if (state.radioCat === 'fav') renderFavs(); else radioSearchTag(state.radioCat);
+      if (state.radioCat === 'fav') renderFavs();
+      else if (state.radioCat === 'de') radioCountrySearch();
+      else radioSearchTag(state.radioCat);
       return;
     }
+    radioCountryInit();              // Landes-Label der ersten Kachel
     if (!state.stations.length) {
       // Stationen vorwärmen (Cache oder frisch) — Liste erscheint bei Klick
       try { const data = await api('/api/radio/fetch', { method: 'POST' }, 20000); state.stations = data.stations || []; } catch (e) { /* offline — Tiles bleiben */ }
@@ -509,10 +513,9 @@
   }
 
   const RADIO_CATS = {
-    '':        { title: 'Top-Stationen' },
+    '':        { title: 'Top-Sender' },
     fav:       { title: 'Favoriten' },
     search:    { title: 'Suche' },
-    de:        { title: 'Deutsche Sender' },
     '90s':     { title: '90er' },
     '2000s':   { title: '2000er' },
     jazz:      { title: 'Jazz' },
@@ -530,13 +533,55 @@
     $$('#radio-mode .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.mode === state.radioView));
   }
 
+  /** Deutsch-adjazente Ländernamen für die Kachel (Fallback: englischer Name) */
+  function countryTileLabel(c) {
+    const map = {
+      DE: 'Deutsche', AT: 'Österreichische', CH: 'Schweizer', FR: 'Französische',
+      NL: 'Niederländische', BE: 'Belgische', LU: 'Luxemburgische', GB: 'Britische',
+      IE: 'Irische', IT: 'Italienische', ES: 'Spanische', PT: 'Portugiesische',
+      PL: 'Polnische', CZ: 'Tschechische', DK: 'Dänische', SE: 'Schwedische',
+      NO: 'Norwegische', FI: 'Finnische', US: 'Amerikanische', CA: 'Kanadische',
+    };
+    const base = map[c.code] || `${(c.name || 'Land')}–`;
+    return `${base} Sender`.replace('– Sender', '-Sender');
+  }
+
+  /** Landes-Erkennung holen und die Landes-Kachel umbenennen */
+  async function radioCountryInit() {
+    try {
+      const data = await api('/api/radio/country', {}, 10000);
+      state.radioCountry = { code: data.code || 'DE', name: data.name || 'Deutschland' };
+    } catch (e) {
+      state.radioCountry = state.radioCountry || { code: 'DE', name: 'Deutschland' };
+    }
+    const lbl = $('#radio-cat-country-label');
+    if (lbl) lbl.textContent = countryTileLabel(state.radioCountry);
+  }
+
+  /** Landes-Sender über den erkannten Ländercode laden */
+  async function radioCountrySearch() {
+    const list = $('#radio-list');
+    const cc = state.radioCountry.code || 'DE';
+    list.innerHTML = '<div class="list-hint">📡 Lade ' + esc(countryTileLabel(state.radioCountry)) + '…</div>';
+    try {
+      const data = await api('/api/radio/search?country=' + encodeURIComponent(cc) + '&limit=80', {}, 15000);
+      const st = data.stations || [];
+      state.radioItems = st;
+      state.radioQuery = '';
+      renderRadio(st);
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
   function radioSetCat(cat) {
     state.radioCat = cat;
     const isSearch = cat === 'search';
+    const titleOverride = cat === 'de' ? countryTileLabel(state.radioCountry) : null;
     try {
       $('#radio-menu').classList.add('hidden');
       $('#radio-view').classList.remove('hidden');
-      $('#radio-view-title').textContent = (RADIO_CATS[cat] || {}).title || 'Radio';
+      $('#radio-view-title').textContent = titleOverride || (RADIO_CATS[cat] || {}).title || 'Radio';
       $('#radio-search-row').classList.toggle('hidden', !isSearch);
       $('#radio-search').value = '';
       $('#radio-clear').classList.add('hidden');
@@ -556,21 +601,6 @@
       radioCountrySearch();
     } else {
       radioSearchTag(cat);
-    }
-  }
-
-  /** Deutsche Sender (countrycode=DE, nach Hörern sortiert) */
-  async function radioCountrySearch() {
-    const list = $('#radio-list');
-    list.innerHTML = '<div class="list-hint">📡 Lade deutsche Sender…</div>';
-    try {
-      const data = await api('/api/radio/search?country=DE&limit=80', {}, 15000);
-      const st = data.stations || [];
-      state.radioItems = st;
-      state.radioQuery = '';
-      renderRadio(st);
-    } catch (e) {
-      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
   }
 

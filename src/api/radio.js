@@ -62,7 +62,17 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// POST /api/radio/samples - Load sample stations
+// GET /api/radio/country – Landes-Erkennung für die „Landes-Sender"-Kachel
+router.get('/country', async (req, res) => {
+  try {
+    const c = await getSources().sources.radio.detectCountry();
+    res.json({ status: 'success', code: c.code, name: c.name, source: c.source });
+  } catch (error) {
+    res.json({ status: 'success', code: 'DE', name: 'Deutschland', source: 'fallback' });
+  }
+});
+
+// GET /api/radio/samples - Load sample stations
 router.post('/samples', async (req, res) => {
   try {
     const radio = getSources().sources.radio;

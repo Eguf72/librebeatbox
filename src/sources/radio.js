@@ -34,6 +34,9 @@ class RadioSource extends EventEmitter {
 
     // Persistenter Cache (Stationen überleben Neustarts)
     this.cachePath = path.join(__dirname, '..', '..', 'data', 'radio-stations.json');
+    this.ccPath = path.join(__dirname, '..', '..', 'data', 'radio-country.json');
+    this._country = null;
+    this._countryAt = 0;
     try {
       if (fs.existsSync(this.cachePath)) {
         const parsed = JSON.parse(fs.readFileSync(this.cachePath, 'utf8'));
@@ -204,6 +207,52 @@ class RadioSource extends EventEmitter {
   async initialize() {
     console.log('📻 Internet Radio Source initialisiert');
     return true;
+  }
+
+  /**
+   * Landes-Erkennung (Public-IP → Land) für die „Landes-Sender"-Kachel.
+   * Zwei kostenlose HTTPS-Dienste + Datei-Cache (6 h) + Fallback DE.
+   */
+  async detectCountry() {
+    if (this._country && Date.now() - (this._countryAt || 0) < 6 * 3600e3) return this._country;
+    // Datei-Cache lesen (überlebt Restarts)
+    try {
+      if (fs.existsSync(this.ccPath)) {
+        const j = JSON.parse(fs.readFileSync(this.ccPath, 'utf8'));
+        if (j && j.code && Date.now() - (j.at || 0) < 6 * 3600e3) {
+          this._country = { code: j.code, name: j.name, source: j.source };
+          this._countryAt = Date.now();
+          return this._country;
+        }
+      }
+    } catch (e) { /* egal */ }
+
+    let out = { code: 'DE', name: 'Deutschland', source: 'fallback' };
+    const pickers = [
+      ['https://ipwho.is/', (j) => (j && j.success !== false && j.country_code)
+        ? { code: j.country_code, name: j.country || j.country_code } : null],
+      ['https://ipapi.co/json/', (j) => (j && (j.country_code || j.countryCode))
+        ? { code: j.country_code || j.countryCode, name: j.country_name || j.country || 'Land' } : null],
+    ];
+    for (const [u, pick] of pickers) {
+      try {
+        const res = await fetch(u, { headers: { 'User-Agent': 'LibreBeatbox/1.0' } });
+        const j = await res.json();
+        const r = pick(j);
+        if (r && /^[A-Z]{2}$/.test(r.code)) {
+          out = { code: r.code, name: r.name, source: 'ip' };
+          break;
+        }
+      } catch (e) { /* nächster Dienst */ }
+    }
+
+    this._country = out;
+    this._countryAt = Date.now();
+    try {
+      fs.writeFileSync(this.ccPath, JSON.stringify({ code: out.code, name: out.name, source: out.source, at: Date.now() }), 'utf8');
+    } catch (e) { /* egal */ }
+    console.log(`🌍 Radio-Landeserkennung: ${out.code} (${out.source})`);
+    return out;
   }
 
   /**
