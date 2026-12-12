@@ -212,6 +212,11 @@
       }
       updateSpNow(st.current);
     });
+
+    // GPIO-Taste gedrückt (vom Python-Dienst gemeldet)
+    state.socket.on('gpioPressed', (e) => {
+      if (e && e.detail) toast('GPIO: ' + e.detail);
+    });
   }
 
   function setConn(mode) {
@@ -1184,8 +1189,64 @@
     netzwerk:  { title: 'Netzwerk' },
     spotify:   { title: 'Spotify' },
     ha:        { title: 'Home Assistant' },
+    gpio:      { title: 'GPIO' },
     info:      { title: 'Info' },
   };
+
+  const GPIO_ACTIONS = [
+    ['standby', 'Gerät in/aus Standby'],
+    ['play', 'Play'],
+    ['previous', 'Vorheriger Titel'],
+    ['next', 'Nächster Titel'],
+    ['stop', 'Stop'],
+    ['pause', 'Pause'],
+  ];
+  const GPIO_PINS = [2, 3, 4, 5, 6, 7, 17, 18, 22, 23, 24, 25, 27];
+
+  async function loadGpioConfig() {
+    const el = $('#gpio-rows');
+    try {
+      const d = await api('/api/gpio/config');
+      renderGpioRows(d.buttons || []);
+    } catch (e) {
+      if (el) el.innerHTML = `<div class="list-hint">❌ ${esc(e.message || e)}</div>`;
+    }
+  }
+
+  function renderGpioRows(buttons) {
+    const el = $('#gpio-rows');
+    if (!el) return;
+    el.innerHTML = buttons.map((b, i) => `
+      <div class="gpio-row">
+        <span class="g-label">Taster ${i + 1}</span>
+        <select class="g-pin" data-i="${i}">
+          ${GPIO_PINS.map((p) => `<option value="${p}" ${b.pin === p ? 'selected' : ''}>GPIO${p}</option>`).join('')}
+        </select>
+        <span class="g-arrow">→</span>
+        <select class="g-action" data-i="${i}">
+          ${GPIO_ACTIONS.map(([k, v]) => `<option value="${k}" ${b.action === k ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
+      </div>`).join('');
+  }
+
+  async function saveGpioConfig(buttons) {
+    const rows = (buttons || []).length ? buttons : [...document.querySelectorAll('#gpio-rows .gpio-row')].map((row) => {
+      const pin = parseInt(row.querySelector('.g-pin').value, 10);
+      const action = row.querySelector('.g-action').value;
+      return { pin, action };
+    });
+    try {
+      const r = await api('/api/gpio/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buttons: rows }),
+      });
+      toast(r.message || 'GPIO-Belegung gespeichert', 'ok');
+      if (r.buttons) renderGpioRows(r.buttons);
+    } catch (e) {
+      toast(e.message || 'Speichern fehlgeschlagen', 'err');
+    }
+  }
 
   function setSetCat(cat) {
     state.setCat = cat;
@@ -1196,6 +1257,7 @@
     const t = $('#set-view-title');
     if (t) t.textContent = (SET_CATS[cat] || {}).title || 'Einstellungen';
     $$('#settings-panes .set-pane').forEach((g) => g.classList.toggle('hidden', g.dataset.setcat !== cat));
+    if (cat === 'gpio') loadGpioConfig();
     const bb = $('#btn-sp-back');
     if (bb) bb.classList.remove('hidden');
   }
@@ -1213,6 +1275,7 @@
   async function loadSettings() {
     refreshSystemRotation();
     refreshOskMode();
+    loadGpioConfig();   // GPIO-Belegung laden (Pane erscheint bei Bedarf)
     // Audio-Ausgabe
     api('/api/config/audio').then((data) => {
       const a = data.audio || {};
@@ -1436,6 +1499,19 @@
       if (t) setSetCat(t.dataset.setCat);
     });
     // (in-Head-Zurück-Chip entfernt — der Topbar-„‹ Kategorien"-Button ist der Rückweg)
+
+    // GPIO: Speichern / Voreinstellung
+    const gSave = $('#btn-gpio-save');
+    if (gSave) gSave.addEventListener('click', () => saveGpioConfig(null));
+    const gDef = $('#btn-gpio-defaults');
+    if (gDef) gDef.addEventListener('click', async () => {
+      try {
+        const d = await api('/api/gpio/actions');
+        await saveGpioConfig(d.defaults || []);
+      } catch (e) {
+        toast(e.message || 'Voreinstellung fehlgeschlagen', 'err');
+      }
+    });
 
     // System: Neustart / Herunterfahren (mit Bestätigung)
     const systemPower = (action) => async () => {

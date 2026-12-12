@@ -566,6 +566,39 @@ EOF
       warn "rotate-display.sh nicht gefunden — Rotation übersprungen"
     fi
   fi
+
+  # ── GPIO-Taster (physische Tasten → Player-Aktionen; vor-konfiguriert) ──
+  if [ -f "$INSTALL_DIR/scripts/gpio-buttons.py" ]; then
+    step "9b/9  GPIO-Taster einrichten"
+    if apt-get install -y -qq python3-gpiozero >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+      cat > /etc/systemd/system/librebeatbox-gpio.service <<GPIOUNIT
+[Unit]
+Description=LibreBeatbox GPIO-Taster
+After=network-online.target ${SERVICE_NAME}.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 ${INSTALL_DIR}/scripts/gpio-buttons.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+GPIOUNIT
+      systemctl daemon-reload
+      systemctl enable librebeatbox-gpio -q 2>/dev/null || true
+      systemctl restart librebeatbox-gpio
+      sleep 2
+      if systemctl is-active --quiet librebeatbox-gpio; then
+        log "GPIO-Dienst läuft — vor-konfigurierte Belegung: Einstellungen → GPIO"
+      else
+        warn "GPIO-Dienst noch nicht aktiv — Log: journalctl -u librebeatbox-gpio -n 20 --no-pager"
+      fi
+    else
+      warn "python3-gpiozero nicht installierbar — GPIO-Taster übersprungen"
+    fi
+  fi
 else
   info "9/9  systemd-Dienst übersprungen (--no-service)"
 fi

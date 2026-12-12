@@ -268,6 +268,10 @@
           <span class="menu-icon" data-icon="home"></span>
           <span class="menu-label">Home Assistant</span>
         </button>
+        <button class="menu-card card-r7" data-set-cat="gpio">
+          <span class="menu-icon" data-icon="gpio"></span>
+          <span class="menu-label">GPIO</span>
+        </button>
         <button class="menu-card card-r8" data-set-cat="info">
           <span class="menu-icon" data-icon="info"></span>
           <span class="menu-label">Info</span>
@@ -348,6 +352,20 @@
                 <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
               </div>
               <p class="rot-hint">Für die Wiedergabe über den Player wird ein <b>Spotify-Premium-Account benötigt</b> (Spotify verlangt Premium für Connect und Playback-Steuerung). Verbinden/Anmelden geschieht im Spotify-Menü — abgemeldet wird hier.</p>
+            </div>
+          </div>
+
+          <div class="set-pane hidden" data-setcat="gpio">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="gpio"></span>GPIO-Taster belegen</h3>
+              <div id="gpio-rows" class="gpio-rows">Lade…</div>
+              <div class="settings-row-inline">
+                <button id="btn-gpio-save" class="chip chip-primary">Speichern</button>
+                <button id="btn-gpio-defaults" class="chip">Voreinstellung</button>
+              </div>
+              <p class="rot-hint">Vor-konfigurierte Belegung (BCM-Pin · Aktion). Taster verdrahten:
+                <b>GPIO-Pin ↔ GND</b> — interne Pull-ups sind aktiv, ein kurzer Tastendruck löst aus.
+                Änderungen übernimmt der GPIO-Dienst automatisch (≤ 2 s).</p>
             </div>
           </div>
 
