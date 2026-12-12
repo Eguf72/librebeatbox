@@ -846,11 +846,19 @@ input[type="range"]::-webkit-slider-thumb {
 .sp-menu-grid .menu-icon svg { width: 34px; height: 34px; }
 .sp-menu-grid .menu-label { font-size: 14px; }
 
-/* Ansichtskopf-Chips kompakt (Zurück = nur Pfeil; PLAY klein) */
+/* Ansichtskopf-Chips kompakt (Zurück mit Kategorie-Wort; PLAY zentriert; Titel in Unteransichten aus) */
+.sp-view-head { position: relative; }
+.sp-view-head.sub #sp-view-title { display: none; }
+#sp-play-all {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#sp-play-all:active { transform: translate(-50%, -50%) scale(0.96); }
 .sp-view-head .chip { padding: 6px 12px; font-size: 12px; border-radius: 10px; }
 .sp-view-head .chip svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .sp-view-head .chip-primary { padding: 7px 14px; font-weight: 700; letter-spacing: 0.5px; }
-#sp-sub-back .chip-label { display: none; }
 
 /* Spotify-Ansicht (Titelliste einer Kategorie) */
 .sp-view-head { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }

@@ -827,6 +827,8 @@
 
   /** Unteransichts-Steuerung: Zurück-Ziel + „Alles abspielen" (Optionen für /play) */
   function spShowSubControls(parentCat, playOpts) {
+    const head = document.querySelector('#sp-view .sp-view-head');
+    if (head) head.classList.add('sub');
     const back = $('#sp-sub-back');
     if (back) {
       back.classList.remove('hidden');
@@ -846,6 +848,8 @@
   }
 
   function spHideSubControls() {
+    const head = document.querySelector('#sp-view .sp-view-head');
+    if (head) head.classList.remove('sub');
     const back = $('#sp-sub-back');
     if (back) back.classList.add('hidden');
     const pa = $('#sp-play-all');
