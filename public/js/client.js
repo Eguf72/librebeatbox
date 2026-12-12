@@ -36,7 +36,7 @@
     radioTag: '',        // aktueller Genre-Filter ('' = Top)
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
-    sp: { tab: 'menu', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start)
+    sp: { tab: 'menu', view: 'liste', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start, Ansicht: Liste)
   };
 
   // ════════ KURZ-HELFER ════════
@@ -96,6 +96,10 @@
 
     const el = $('#screen-' + name);
     if (!el) return;   // unbekannter Screen (z. B. Kachel ohne data-nav) → nichts verstecken!
+
+    // Kategorien-Zurück-Button (Topbar) nur im Spotify-Kategorie-View
+    const spbb = $('#btn-sp-back');
+    if (spbb) spbb.classList.toggle('hidden', !(name === 'spotify' && state.sp.tab !== 'menu'));
 
     $$('.screen').forEach((s) => s.classList.add('hidden'));
     el.classList.remove('hidden');
@@ -628,6 +632,8 @@
       if (!st.clientIdSet) {
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
+        $('#sp-user').textContent = '–';
+        $('#sp-premium').textContent = '–';
         const btn = $('#sp-login-btn');
         btn.disabled = true;
         btn.textContent = 'SPOTIFY_CLIENT_ID fehlt (.env)';
@@ -648,6 +654,8 @@
       } else {
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
+        $('#sp-user').textContent = (st.user && st.user.name) || '–';
+        $('#sp-premium').textContent = 'nicht verbunden';
         const btn = $('#sp-login-btn');
         btn.disabled = false;
         btn.textContent = 'Mit Spotify verbinden →';
@@ -676,6 +684,8 @@
       $('#sp-view-title').textContent = (SP_CATS[cat] || {}).title || 'Spotify';
       $('#sp-search-row').classList.toggle('hidden', cat !== 'search');
       $('#sp-search').value = '';
+      const bb = $('#btn-sp-back');
+      if (bb) bb.classList.remove('hidden');
     } catch (e) {
       toast('Kategorie-Switch fehlgeschlagen: ' + (e.message || e), 'err');
     }
@@ -686,26 +696,44 @@
     state.sp.tab = 'menu';
     $('#sp-view').classList.add('hidden');
     $('#sp-menu').classList.remove('hidden');
+    const bb = $('#btn-sp-back');
+    if (bb) bb.classList.add('hidden');
+  }
+
+  /* ── Listenansicht: liste | duo (2-zeilig + Cover) | gross (3-spaltige Cover) ── */
+  function paintSpMode() {
+    $$('#sp-mode .ctl').forEach((b) => {
+      b.classList.toggle('ctl-on', b.dataset.mode === state.sp.view);
+    });
+  }
+
+  function setSpView(mode) {
+    state.sp.view = mode;
+    try { localStorage.setItem('lb.sp.view', mode); } catch (e) { /* egal */ }
+    paintSpMode();
+    spLoadTab(state.sp.tab);
+  }
+
+  function coverHTML(cover, big) {
+    if (cover) return `<img class="sp-cover${big ? ' sp-cover-big' : ''}" src="${esc(cover)}" alt="" loading="lazy">`;
+    return `<span class="sp-cover sp-cover-ph${big ? ' sp-cover-big' : ''}">${LB.get('music')}</span>`;
   }
 
   async function spLoadTab(tab) {
     if (tab === 'menu') return;
     const list = $('#spotify-list');
+    const mode = state.sp.view || 'liste';
+    list.classList.toggle('sp-grid3', mode === 'gross');
+    paintSpMode();
     list.innerHTML = '<div class="list-hint">Lade…</div>';
     try {
       if (tab === 'playlists') {
         const data = await api('/api/streaming/playlists');
         const pls = data.playlists || [];
         list.innerHTML = pls.length
-          ? pls.map((p) => `
-              <button class="list-item" data-sp-playlist="${esc(p.id)}">
-                <span class="li-icon">${LB.get('music')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(p.name)}</span>
-                  <span class="li-sub">${p.tracks} Titel</span>
-                </span>
-                <span class="li-badge">Playlist</span>
-              </button>`).join('')
+          ? pls.map((p) => spCatRow('playlist', 'music', {
+              id: p.id, title: p.name, sub1: p.tracks + ' Titel', cover: p.image, badge: 'Playlist',
+            }, mode)).join('')
           : '<div class="list-hint">Keine Playlists gefunden.</div>';
       } else if (tab === 'liked') {
         const data = await api('/api/streaming/liked');
@@ -720,29 +748,17 @@
         const data = await api('/api/streaming/albums');
         const als = data.albums || [];
         list.innerHTML = als.length
-          ? als.map((a) => `
-              <button class="list-item" data-sp-album="${esc(a.id)}">
-                <span class="li-icon">${LB.get('album')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(a.name)}</span>
-                  <span class="li-sub">${esc(a.artist)}${a.year ? ' · ' + esc(a.year) : ''}</span>
-                </span>
-                <span class="li-badge">Album</span>
-              </button>`).join('')
+          ? als.map((a) => spCatRow('album', 'album', {
+              id: a.id, title: a.name, sub1: a.artist + (a.year ? ' · ' + a.year : ''), cover: a.cover, badge: 'Album',
+            }, mode)).join('')
           : '<div class="list-hint">Keine Alben gespeichert.</div>';
       } else if (tab === 'audiobooks') {
         const data = await api('/api/streaming/audiobooks');
         const abs = data.audiobooks || [];
         list.innerHTML = abs.length
-          ? abs.map((a) => `
-              <button class="list-item" data-sp-audiobook="${esc(a.id)}">
-                <span class="li-icon">${LB.get('book')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(a.name)}</span>
-                  <span class="li-sub">${esc(a.artist)}${a.album ? ' · ' + esc(a.album) : ''}</span>
-                </span>
-                <span class="li-badge">Hörbuch</span>
-              </button>`).join('')
+          ? abs.map((a) => spCatRow('audiobook', 'book', {
+              id: a.id, title: a.name, sub1: a.artist + (a.album ? ' · ' + a.album : ''), cover: a.cover, badge: 'Hörbuch',
+            }, mode)).join('')
           : '<div class="list-hint">Keine Hörbücher gespeichert.</div>';
       } else if (tab === 'queue') {
         const data = await api('/api/streaming/queue');
@@ -750,15 +766,7 @@
         if (data.current) all.push(data.current);
         (data.queue || []).forEach((t) => all.push(t));
         list.innerHTML = all.length
-          ? all.map((t, i) => `
-              <button class="list-item" data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}">
-                <span class="li-icon">${LB.get(i === 0 ? 'play' : 'queue')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(t.name)}</span>
-                  <span class="li-sub">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}</span>
-                </span>
-                <span class="li-badge">${i === 0 ? 'läuft' : 'Q ' + i}</span>
-              </button>`).join('')
+          ? all.map((t, i) => spTrackRow(t, mode, i === 0 ? 'läuft' : 'Q ' + i)).join('')
           : '<div class="list-hint">Warteschlange leer — tipp einen Titel an, er landet darin.</div>';
       } else {
         list.innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
@@ -766,6 +774,36 @@
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
+  }
+
+  /** Kategorie-Eintrag (Playlist/Album/Hörbuch) in der gewählten Ansicht */
+  function spCatRow(key, icon, item, mode) {
+    const d = esc(item.id);
+    if (mode === 'gross') {
+      return `<button class="sp-tile" data-sp-${key}="${d}">
+        ${coverHTML(item.cover, true)}
+        <span class="sp-tile-title">${esc(item.title)}</span>
+        <span class="sp-tile-sub">${esc(item.sub1 || '')}</span>
+      </button>`;
+    }
+    if (mode === 'duo') {
+      return `<button class="list-item sp-duo" data-sp-${key}="${d}">
+        ${coverHTML(item.cover)}
+        <span class="li-main">
+          <span class="li-title">${esc(item.title)}</span>
+          <span class="li-sub">${esc(item.sub1 || '')}</span>
+        </span>
+        <span class="li-badge">${esc(item.badge || '')}</span>
+      </button>`;
+    }
+    return `<button class="list-item" data-sp-${key}="${d}">
+      <span class="li-icon">${LB.get(icon)}</span>
+      <span class="li-main">
+        <span class="li-title">${esc(item.title)}</span>
+        <span class="li-sub">${esc(item.sub1 || '')}</span>
+      </span>
+      <span class="li-badge">${esc(item.badge || '')}</span>
+    </button>`;
   }
 
   async function renderSpAlbumTracks(id, name) {
@@ -804,18 +842,43 @@
   function renderSpTracks(tracks, contextName) {
     state.sp.tracks = tracks;
     const list = $('#spotify-list');
+    const mode = state.sp.view || 'liste';
+    list.classList.toggle('sp-grid3', mode === 'gross');
     const header = contextName ? `<div class="list-hint">${esc(contextName)} · ${tracks.length} Titel</div>` : '';
     list.innerHTML = header + (tracks.length
-      ? tracks.map((t) => `
-          <button class="list-item" data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}">
-            <span class="li-icon">${LB.get('music')}</span>
-            <span class="li-main">
-              <span class="li-title">${esc(t.name)}</span>
-              <span class="li-sub">${esc((t.artist || '') + (t.album ? ' · ' + t.album : ''))}</span>
-            </span>
-            <span class="li-badge">${t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '–'}</span>
-          </button>`).join('')
+      ? tracks.map((t) => spTrackRow(t, mode)).join('')
       : '<div class="list-hint">Keine Titel.</div>');
+  }
+
+  /** Track-Zeile in der gewählten Ansicht (badge überschreibt die Dauer) */
+  function spTrackRow(t, mode, badge) {
+    const attr = `data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}"`;
+    const b = badge || (t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '–');
+    if (mode === 'gross') {
+      return `<button class="sp-tile" ${attr}>
+        ${coverHTML(t.cover, true)}
+        <span class="sp-tile-title">${esc(t.name)}</span>
+        <span class="sp-tile-sub">${esc(t.artist || '')}</span>
+      </button>`;
+    }
+    if (mode === 'duo') {
+      return `<button class="list-item sp-duo" ${attr}>
+        ${coverHTML(t.cover)}
+        <span class="li-main">
+          <span class="li-title">${esc(t.name)}</span>
+          <span class="li-sub">${esc(t.artist || '')}</span>
+        </span>
+        <span class="li-badge">${b}</span>
+      </button>`;
+    }
+    return `<button class="list-item" ${attr}>
+      <span class="li-icon">${LB.get('music')}</span>
+      <span class="li-main">
+        <span class="li-title">${esc(t.name)}</span>
+        <span class="li-sub">${esc((t.artist || '') + (t.album ? ' · ' + t.album : ''))}</span>
+      </span>
+      <span class="li-badge">${b}</span>
+    </button>`;
   }
 
   let spSearchTimer = null;
@@ -1139,8 +1202,13 @@
       const t = e.target.closest('[data-sp-cat]');
       if (t) spSetCat(t.dataset.spCat);
     });
-    const spBack = $('#sp-back');
+    const spBack = $('#btn-sp-back');
     if (spBack) spBack.addEventListener('click', spBackToMenu);
+    const spMode = $('#sp-mode');
+    if (spMode) spMode.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (b) setSpView(b.dataset.mode);
+    });
     $('#sp-search').addEventListener('input', (e) => spSearch(e.target.value));
     $('#spotify-list').addEventListener('click', (e) => {
       const pl = e.target.closest('[data-sp-playlist]');
@@ -1353,6 +1421,8 @@
     try { localStorage.removeItem('lb.rotate'); } catch (e) {}
     document.documentElement.className = document.documentElement.className
       .replace(/[ ]?rot-[0-9]+/g, '').trim();
+    // Gespeicherte Spotify-Listenansicht wiederherstellen
+    try { state.sp.view = localStorage.getItem('lb.sp.view') || 'liste'; } catch (e) {}
     showScreen('home');
     connect();
 

@@ -87,6 +87,12 @@
       '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
     fire:
       '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"/>',
+    listv:
+      '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+    duov:
+      '<rect x="3" y="4" width="7" height="7" rx="1.2"/><path d="M13 6h8"/><path d="M13 9h6"/><rect x="3" y="13" width="7" height="7" rx="1.2"/><path d="M13 15h8"/><path d="M13 18h6"/>',
+    gridv:
+      '<rect x="3" y="3" width="5.4" height="5.4" rx="1.2"/><rect x="9.3" y="3" width="5.4" height="5.4" rx="1.2"/><rect x="15.6" y="3" width="5.4" height="5.4" rx="1.2"/><rect x="3" y="9.9" width="5.4" height="5.4" rx="1.2"/><rect x="9.3" y="9.9" width="5.4" height="5.4" rx="1.2"/><rect x="15.6" y="9.9" width="5.4" height="5.4" rx="1.2"/><rect x="3" y="16.8" width="5.4" height="3.2" rx="1.2"/>',
   };
 
   /** svg-String erzeugen (size in px, sonst CSS steuert) */

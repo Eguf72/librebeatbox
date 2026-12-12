@@ -38,13 +38,14 @@ const SCOPE = [
   'user-read-playback-position',
 ].join(' ');
 
-/** Track-Objekt (Spotify) → UI-Form */
+/** Track-Objekt (Spotify) → UI-Form (cover = Albbild für Duo/Grid-Ansichten) */
 const _trackMap = (t) => ({
   uri: t.uri,
   name: t.name,
   artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
   album: (t.album && t.album.name) || '',
   duration: Math.round((t.duration_ms || 0) / 1000),
+  cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
 });
 
 class StreamingSource extends EventEmitter {
@@ -328,11 +329,7 @@ class StreamingSource extends EventEmitter {
     // Spotify: /me/tracks akzeptiert nur limit 1..50 (100 → 'Invalid limit')
     const data = await this._api(`/me/tracks?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
-      uri: i.track.uri,
-      name: i.track.name,
-      artist: (i.track.artists && i.track.artists[0] && i.track.artists[0].name) || '',
-      album: (i.track.album && i.track.album.name) || '',
-      duration: Math.round((i.track.duration_ms || 0) / 1000),
+      ..._trackMap(i.track),
     }));
   }
 
@@ -373,6 +370,7 @@ class StreamingSource extends EventEmitter {
         artist: (a.artists && a.artists[0] && a.artists[0].name) || '',
         year: String(a.release_date || '').slice(0, 4),
         uri: a.uri || ('spotify:album:' + a.id),
+        cover: (a.images && a.images[0] && a.images[0].url) || null,
       };
     }).filter((a) => a.id).sort((x, y) =>
       x.artist.localeCompare(y.artist, 'de') ||
@@ -411,6 +409,7 @@ class StreamingSource extends EventEmitter {
                 ((a.narrators || []).map((x) => x.name).join(', ')) || '',
         album: (a.publisher || ''),
         uri: a.uri || ('spotify:audiobook:' + a.id),
+        cover: (a.images && a.images[0] && a.images[0].url) || null,
       };
     }).filter((a) => a.id);
   }

@@ -16,6 +16,7 @@
   <!-- ══════════ TOPBAR: Home-Button immer oben links ══════════ -->
   <header id="topbar">
     <button id="btn-home" title="Hauptmenü"><span data-icon="home"></span></button>
+    <button id="btn-sp-back" class="hidden" title="Zurück zu Spotify-Kategorien"><span data-icon="back"></span>Kategorien</button>
     <div id="screen-title">LibreBeatbox</div>
     <div id="topbar-right">
       <button id="btn-back" class="hidden" title="Zurück"><span data-icon="back"></span>Zurück</button>
@@ -29,21 +30,21 @@
 
     <!-- ── HAUPTMENÜ ── -->
     <section id="screen-home" class="screen">
-      <div class="menu-grid">
+      <div class="menu-grid menu-home">
         <button class="menu-card card-local" data-nav="local">
           <span class="menu-icon" data-icon="folder"></span>
           <span class="menu-label">Lokale Dateien</span>
           <span class="menu-desc">USB · NAS · Musik-Ordner</span>
         </button>
+        <button class="menu-card card-spotify" data-nav="spotify">
+          <span class="menu-icon" data-icon="headphones"></span>
+          <span class="menu-label">Spotify</span>
+          <span class="menu-desc">Streaming</span>
+        </button>
         <button class="menu-card card-radio" data-nav="radio">
           <span class="menu-icon" data-icon="radio"></span>
           <span class="menu-label">Internet Radio</span>
           <span class="menu-desc">TuneIn · Shoutcast · Icecast</span>
-        </button>
-        <button class="menu-card card-spotify" data-nav="spotify">
-          <span class="menu-icon" data-icon="headphones"></span>
-          <span class="menu-label">Spotify</span>
-          <span class="menu-desc">Streaming (Einrichtung folgt)</span>
         </button>
         <button class="menu-card card-settings" data-nav="settings">
           <span class="menu-icon" data-icon="gear"></span>
@@ -111,12 +112,6 @@
 
       <!-- Verbunden: Bibliothek & Steuerung -->
       <div id="sp-authed" class="hidden sp-wrap scroll-y">
-        <div class="sp-status-row">
-          <span id="sp-user" class="sp-user">–</span>
-          <span id="sp-premium" class="chip chip-passive">–</span>
-          <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
-        </div>
-
         <div id="sp-now" class="sp-now hidden">
           <div class="sp-now-text">
             <div id="sp-now-title" class="li-title">–</div>
@@ -168,8 +163,12 @@
 
         <div id="sp-view" class="hidden">
           <div class="sp-view-head">
-            <button id="sp-back" class="chip"><span data-icon="back"></span></button>
             <span id="sp-view-title" class="sp-view-title">–</span>
+            <div class="sp-mode-row" id="sp-mode" title="Ansicht">
+              <button class="ctl" data-mode="liste" title="Liste"><span data-icon="listv"></span></button>
+              <button class="ctl" data-mode="duo" title="Zeilen mit Cover"><span data-icon="duov"></span></button>
+              <button class="ctl" data-mode="gross" title="Große Cover (3-spaltig)"><span data-icon="gridv"></span></button>
+            </div>
           </div>
           <div class="search-row hidden" id="sp-search-row">
             <input id="sp-search" class="search-input" type="text"
@@ -185,6 +184,16 @@
     <!-- ── EINSTELLUNGEN ── -->
     <section id="screen-settings" class="screen hidden">
       <div class="settings-wrap scroll-y">
+        <div class="settings-group" id="sp-account">
+          <h3 class="settings-heading"><span class="h-ic" data-icon="headphones"></span>Spotify-Konto</h3>
+          <div class="sp-status-row">
+            <span id="sp-user" class="sp-user">–</span>
+            <span id="sp-premium" class="chip chip-passive">–</span>
+            <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
+          </div>
+          <p class="rot-hint">Konto-/Tarif-Anzeige für die Wand-Box. Verbinden/Anmelden geschieht im Spotify-Menü — der Tarif wird beim ersten Titel bestätigt.</p>
+        </div>
+
         <div class="settings-group">
           <h3 class="settings-heading"><span class="h-ic" data-icon="speaker"></span>Lautstärke</h3>
           <input type="range" id="volume-slider" min="0" max="100" value="75">
