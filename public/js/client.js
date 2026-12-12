@@ -1448,7 +1448,6 @@
     }
   }
 
-  let storageBusy = false;
   async function storageMount(action) {
     if (storageBusy) return;
     storageBusy = true;
