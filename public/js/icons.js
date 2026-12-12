@@ -83,6 +83,8 @@
       '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
     clock:
       '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+    wifi:
+      '<path d="M2 8.5C7.5 3.5 16.5 3.5 22 8.5"/><path d="M5 12c4-3.4 10-3.4 14 0"/><path d="M8.5 15.5c2-1.6 5-1.6 7 0"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>',
     search:
       '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
     fire:

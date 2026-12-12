@@ -246,65 +246,115 @@
 
     <!-- ── EINSTELLUNGEN ── -->
     <section id="screen-settings" class="screen hidden">
-      <div class="settings-wrap scroll-y">
-        <div class="settings-group" id="sp-account">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="headphones"></span>Spotify-Konto</h3>
-          <div class="sp-status-row">
-            <span id="sp-user" class="sp-user">–</span>
-            <span id="sp-premium" class="chip chip-passive">–</span>
-            <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
+      <!-- Kachelmenü -->
+      <div id="settings-menu" class="menu-grid sp-menu-grid">
+        <button class="menu-card card-r4" data-set-cat="allgemein">
+          <span class="menu-icon" data-icon="sliders"></span>
+          <span class="menu-label">Allgemein</span>
+        </button>
+        <button class="menu-card card-r5" data-set-cat="system">
+          <span class="menu-icon" data-icon="screen"></span>
+          <span class="menu-label">System</span>
+        </button>
+        <button class="menu-card card-r2" data-set-cat="netzwerk">
+          <span class="menu-icon" data-icon="wifi"></span>
+          <span class="menu-label">Netzwerk</span>
+        </button>
+        <button class="menu-card card-spotify" data-set-cat="spotify">
+          <span class="menu-icon" data-icon="headphones"></span>
+          <span class="menu-label">Spotify</span>
+        </button>
+        <button class="menu-card card-r3" data-set-cat="ha">
+          <span class="menu-icon" data-icon="home"></span>
+          <span class="menu-label">Home Assistant</span>
+        </button>
+        <button class="menu-card card-r8" data-set-cat="info">
+          <span class="menu-icon" data-icon="info"></span>
+          <span class="menu-label">Info</span>
+        </button>
+      </div>
+
+      <!-- Kategorie-Ansicht -->
+      <div id="settings-view" class="hidden">
+        <div class="sp-view-head">
+          <button id="set-sub-back" class="chip"><span data-icon="back"></span>Kategorien</button>
+          <span id="set-view-title" class="sp-view-title">–</span>
+        </div>
+        <div id="settings-panes" class="set-panes scroll-y">
+          <div class="set-pane hidden" data-setcat="allgemein">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="speaker"></span>Lautstärke</h3>
+              <input type="range" id="volume-slider" min="0" max="100" value="75">
+              <div class="settings-row-inline">
+                <span id="volume-readout" class="readout">75 %</span>
+                <button id="btn-mute" class="chip"><span data-icon="volMute"></span>Stumm</button>
+              </div>
+            </div>
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span>Bildschirm-Tastatur</h3>
+              <div class="settings-row-inline">
+                <button id="btn-osk-toggle" class="chip">Modus: Auto</button>
+                <span class="readout" id="osk-mode-readout">auto (Touch)</span>
+              </div>
+              <p class="rot-hint">Auto: Tastatur erscheint beim Antippen eines Suchfelds
+                nur auf Geräten mit Touch. „Immer", falls sie trotz Touch fehlt.</p>
+            </div>
           </div>
-          <p class="rot-hint">Konto-/Tarif-Anzeige für die Wand-Box. Verbinden/Anmelden geschieht im Spotify-Menü — der Tarif wird beim ersten Titel bestätigt.</p>
-        </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="speaker"></span>Lautstärke</h3>
-          <input type="range" id="volume-slider" min="0" max="100" value="75">
-          <div class="settings-row-inline">
-            <span id="volume-readout" class="readout">75 %</span>
-            <button id="btn-mute" class="chip"><span data-icon="volMute"></span>Stumm</button>
+          <div class="set-pane hidden" data-setcat="system">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="screen"></span>Bildausgabe (Systemrotation)</h3>
+              <div class="rot-seg" id="out-rot-seg">
+                <button class="chip" data-ang="0">0°</button>
+                <button class="chip" data-ang="90">90°</button>
+                <button class="chip" data-ang="180">180°</button>
+                <button class="chip" data-ang="270">270°</button>
+              </div>
+              <p class="rot-hint" id="out-rot-hint">
+                Dreht die <b>Bildausgabe des Pi</b> (Framebuffer) – gilt für ALLE Seiten,
+                auch den Spotify-Login. Bei kopfüber montiertem Panel ist
+                <b>180° die korrekte Kompensation</b> – der aktive Wert erscheint
+                hier nach jedem Neustart.</p>
+            </div>
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="sliders"></span>Audio-Ausgabe</h3>
+              <div id="audio-info" class="kv-list">Lade…</div>
+            </div>
           </div>
-        </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="screen"></span>Bildausgabe (Systemrotation)</h3>
-          <div class="rot-seg" id="out-rot-seg">
-            <button class="chip" data-ang="0">0°</button>
-            <button class="chip" data-ang="90">90°</button>
-            <button class="chip" data-ang="180">180°</button>
-            <button class="chip" data-ang="270">270°</button>
+          <div class="set-pane hidden" data-setcat="netzwerk">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="wifi"></span>Netzwerk</h3>
+              <div id="net-info" class="kv-list">Lade…</div>
+            </div>
           </div>
-          <p class="rot-hint" id="out-rot-hint">
-            Dreht die <b>Bildausgabe des Pi</b> (Framebuffer) – gilt für ALLE Seiten,
-            auch den Spotify-Login. Bei kopfüber montiertem Panel ist
-            <b>180° die korrekte Kompensation</b> – der aktive Wert erscheint
-            hier nach jedem Neustart.</p>
-        </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span>Bildschirm-Tastatur</h3>
-          <div class="settings-row-inline">
-            <button id="btn-osk-toggle" class="chip">Modus: Auto</button>
-            <span class="readout" id="osk-mode-readout">auto (Touch)</span>
+          <div class="set-pane hidden" data-setcat="spotify">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="headphones"></span>Spotify-Konto</h3>
+              <div class="sp-status-row">
+                <span id="sp-user" class="sp-user">–</span>
+                <span id="sp-premium" class="chip chip-passive">–</span>
+                <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
+              </div>
+              <p class="rot-hint">Konto-/Tarif-Anzeige für die Wand-Box. Verbinden/Anmelden geschieht im Spotify-Menü — der Tarif wird beim ersten Titel bestätigt.</p>
+            </div>
           </div>
-          <p class="rot-hint">Auto: Tastatur erscheint beim Antippen eines Suchfelds
-            nur auf Geräten mit Touch. „Immer", falls sie trotz Touch fehlt.</p>
-        </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="sliders"></span>Audio-Ausgabe</h3>
-          <div id="audio-info" class="kv-list">Lade…</div>
-        </div>
+          <div class="set-pane hidden" data-setcat="ha">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="home"></span>Home Assistant (MQTT)</h3>
+              <div id="ha-info" class="kv-list">Lade…</div>
+            </div>
+          </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="home"></span>Home Assistant (MQTT)</h3>
-          <div id="ha-info" class="kv-list">Lade…</div>
-        </div>
-
-        <div class="settings-group">
-          <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span>Über</h3>
-          <div id="app-info" class="kv-list">Lade…</div>
-          <button id="btn-reload-ui" class="chip wide">↻ Oberfläche neu laden</button>
+          <div class="set-pane hidden" data-setcat="info">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span>Über</h3>
+              <div id="app-info" class="kv-list">Lade…</div>
+              <button id="btn-reload-ui" class="chip wide">↻ Oberfläche neu laden</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

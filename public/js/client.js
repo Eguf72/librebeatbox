@@ -37,6 +37,7 @@
     radioCat: 'menu',    // Radio-Kachelmenü: 'menu' | '' | 'fav' | 'search' | 'de' | <tag>
     radioView: 'liste',  // Ansicht: liste | duo | gross
     radioCountry: { code: 'DE', name: 'Deutschland' },  // Landes-Erkennung (IP)
+    setCat: 'menu',      // Einstellungs-Kachelmenü: 'menu' | allgemein | system | netzwerk | spotify | ha | info
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
     sp: { tab: 'menu', viewKey: null, views: {}, playing: false, cur: null },  // Spotify-Mini-State (viewKey = aktueller Ansichtsspeicher)
@@ -100,14 +101,16 @@
     const el = $('#screen-' + name);
     if (!el) return;   // unbekannter Screen (z. B. Kachel ohne data-nav) → nichts verstecken!
 
-    // Kategorien-Zurück-Button (Topbar) im Spotify- ODER Radio-Kategorie-View
+    // Kategorien-Zurück-Button (Topbar): Spotify · Radio · Einstellungen
     // Frischer Einstieg in einen Screen → immer erst das Kachelmenü
     if (name === 'radio' && state.radioCat !== 'menu') radioBackToMenu();
     if (name === 'spotify' && state.sp.tab !== 'menu') spBackToMenu();
+    if (name === 'settings' && state.setCat !== 'menu') backToSettingsMenu();
     const spbb = $('#btn-sp-back');
     if (spbb) {
       const inCatView = (name === 'spotify' && state.sp.tab !== 'menu')
-        || (name === 'radio' && state.radioCat !== 'menu');
+        || (name === 'radio' && state.radioCat !== 'menu')
+        || (name === 'settings' && state.setCat !== 'menu');
       spbb.classList.toggle('hidden', !inCatView);
     }
 
@@ -1179,6 +1182,38 @@
   }
 
   // ════════ EINSTELLUNGEN ════════
+  const SET_CATS = {
+    allgemein: { title: 'Allgemein' },
+    system:    { title: 'System' },
+    netzwerk:  { title: 'Netzwerk' },
+    spotify:   { title: 'Spotify' },
+    ha:        { title: 'Home Assistant' },
+    info:      { title: 'Info' },
+  };
+
+  function setSetCat(cat) {
+    state.setCat = cat;
+    const menu = $('#settings-menu');
+    const view = $('#settings-view');
+    if (menu) menu.classList.add('hidden');
+    if (view) view.classList.remove('hidden');
+    const t = $('#set-view-title');
+    if (t) t.textContent = (SET_CATS[cat] || {}).title || 'Einstellungen';
+    $$('#settings-panes .set-pane').forEach((g) => g.classList.toggle('hidden', g.dataset.setcat !== cat));
+    const bb = $('#btn-sp-back');
+    if (bb) bb.classList.remove('hidden');
+  }
+
+  function backToSettingsMenu() {
+    state.setCat = 'menu';
+    const view = $('#settings-view');
+    const menu = $('#settings-menu');
+    if (view) view.classList.add('hidden');
+    if (menu) menu.classList.remove('hidden');
+    const bb = $('#btn-sp-back');
+    if (bb) bb.classList.add('hidden');
+  }
+
   async function loadSettings() {
     refreshSystemRotation();
     refreshOskMode();
@@ -1203,6 +1238,17 @@
         ['Entity', data.entityId || '—'],
       ]);
     }).catch(() => kv('ha-info', [['Verbindung', 'nicht verfügbar']]));
+
+    // Netzwerk
+    kv('net-info', [
+      ['Server', window.location.host || '—'],
+      ['App-Verbindung', state.connected ? 'verbunden ✓' : 'getrennt'],
+      ['Radio-Datenbank', state.stations.length ? state.stations.length + ' Stationen gecacht' : 'nicht geladen'],
+      ['Kiosk-URL', 'http://' + (window.location.hostname || 'pi') + ':3000'],
+    ]);
+
+    // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
+    loadSpotifyStatus().catch(() => {});
 
     // Über
     api('/api/config').then((data) => {
@@ -1370,6 +1416,15 @@
     // System-Tastatur (matchbox) über den ⌨-Button im Topbar — entfällt;
     // Aufruf bleibt manual möglich: curl -X POST localhost:3000/api/osk-toggle
 
+    // Einstellungen: Kachelmenü + Kategorien
+    const setMenu = $('#settings-menu');
+    if (setMenu) setMenu.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-set-cat]');
+      if (t) setSetCat(t.dataset.setCat);
+    });
+    const setBack = $('#set-sub-back');
+    if (setBack) setBack.addEventListener('click', backToSettingsMenu);
+
     // OSK-Modus Schalter
     $('#btn-osk-toggle').addEventListener('click', () => {
       let cur = 'auto';
@@ -1426,6 +1481,7 @@
     if (spBack) spBack.addEventListener('click', () => {
       // Verteiler: zurück in das Kachelmenü des aktiven Screens
       if (state.screen === 'radio') radioBackToMenu();
+      else if (state.screen === 'settings') backToSettingsMenu();
       else spBackToMenu();
     });
     const spSubBack = $('#sp-sub-back');
