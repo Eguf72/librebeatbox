@@ -262,18 +262,22 @@ class LocalSource extends EventEmitter {
   }
 
   /**
-   * Initialize the local source (start filesystem watching)
-   * Boot-Entlastung: Watching erst 45 s nach Start (Pi 3: Bootlast senken)
+   * Initialize the local source
+   * Filewatching (chokidar) ist STANDARDMÄSSIG AUS: die Musik-Bibliothek
+   * (Einstellungen → Speicher → „Bibliothek scannen") ist der Index —
+   * ein Dauer-Watch über USB/NAS-Mounts erzeugt auf Pi 3 nur CPU-Last.
+   * Für Live-Adds optional: FILEWATCH=1 in der .env.
    */
   async initialize() {
     console.log('📂 Local Media Source initialisiert');
-    try {
-      setTimeout(() => {
-        try { this.startScan(); }
-        catch (e) { console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message); }
-      }, 45000);
-    } catch (e) {
-      console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message);
+    if ((process.env.FILEWATCH || '') === '1') {
+      try {
+        this.startScan();
+      } catch (e) {
+        console.warn('⚠️ Dateisystem-Watching nicht möglich:', e.message);
+      }
+    } else {
+      console.log('📂 Filewatching aus (Bibliothek ist der Index) — FILEWATCH=1 schaltet es ein');
     }
     return true;
   }
