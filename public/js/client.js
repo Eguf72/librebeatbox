@@ -1475,6 +1475,16 @@
           body: JSON.stringify(body),
         });
         toast(r.message || 'Verbunden ✓', 'ok');
+        // Musik-Ordner-Wahl: Ordner-Browser öffnet sich SOFORT auf dem Mount —
+        // der Nutzer wählt dort den richtigen Musik-Unterordner; der Scan startet
+        // erst mit der Ordner-Wahl (storage/music-dir).
+        try {
+          $('#storage-music-dir').value = mp;
+          storageBrowseGo(mp).catch(() => {});
+          const box = $('#storage-browse');
+          if (box) box.classList.remove('hidden');
+          toast('Jetzt den Musik-Unterordner wählen → „Diesen Ordner wählen“', 'ok');
+        } catch (e2) { /* egal */ }
         try { await api('/api/local/scan', { method: 'POST' }); } catch (e) { /* Scan best effort */ }
         loadStorage();
       } else {

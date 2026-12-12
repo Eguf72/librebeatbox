@@ -258,9 +258,9 @@ router.post('/storage/mount', (req, res) => {
     }
 
     rescanLocal();
-    // ── Neue Musik-Quelle → Bibliothek automatisch scannen (Titel/Playlisten/Genres) ──
-    try { require('../library').musicLibrary.startScan((SourcesManager.getInstance().sources.local || {}).paths || []); }
-    catch (e) { console.warn('Auto-Bibliotheksscan nicht gestartet:', e.message); }
+    // ACHTUNG: KEIN automatischer Bibliothek-Scan hier — zuerst darf der Nutzer
+    // im gemounteten Ordner den richtigen Musik-Unterordner wählen (Ordner-Browser
+    // öffnet sich auf dem Mount). Der Scan startet bei der ORDNERWAHL (storage/music-dir).
 
     res.json({
       status: 'success',
