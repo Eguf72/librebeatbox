@@ -43,18 +43,20 @@ case "$ACTION" in
     mount -t nfs "$SRC" "$DST" -o "ro,soft,timeo=30,retrans=2,nofail"
     ;;
   umount)
-    umount "$2" 2>/dev/null || umount -l "$2" 2>/dev/null || true
+    # Stacked Mounts auflösen (bis zu 4 Schichten)
+    for i in 1 2 3 4; do mount | grep -qF " $2 " || true; umount "$2" 2>/dev/null || umount -l "$2" 2>/dev/null || true; done
+    mount | grep -qF " $2 " || echo "getrennt: $2"
     ;;
   fstab)
     SRC="$2"; DST="$3"; TYPE="$4"; CRED="${5:-}"
     if [[ "$TYPE" == "smb" ]]; then
       if [[ -s "$CRED" ]]; then
-        LINE="${SRC} ${DST} cifs credentials=${CRED},noserverino,iocharset=utf8,file_mode=0644,dir_mode=0755,uid=1000,gid=1000,nofail,x-systemd.automount 0 0"
+        LINE="${SRC} ${DST} cifs credentials=${CRED},noserverino,iocharset=utf8,file_mode=0644,dir_mode=0755,uid=1000,gid=1000,nofail 0 0"
       else
-        LINE="${SRC} ${DST} cifs guest,noserverino,iocharset=utf8,file_mode=0644,dir_mode=0755,uid=1000,gid=1000,nofail,x-systemd.automount 0 0"
+        LINE="${SRC} ${DST} cifs guest,noserverino,iocharset=utf8,file_mode=0644,dir_mode=0755,uid=1000,gid=1000,nofail 0 0"
       fi
     else
-      LINE="${SRC} ${DST} nfs ro,soft,timeo=30,retrans=2,nofail,x-systemd.automount 0 0"
+      LINE="${SRC} ${DST} nfs ro,soft,timeo=30,retrans=2,nofail 0 0"
     fi
     apply_fstab "$DST" "$LINE"
     ;;

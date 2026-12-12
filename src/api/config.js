@@ -141,9 +141,18 @@ router.get('/network', (req, res) => {
 // ── Speicher: Musik-Ordner + Netzwerk-Mounts (SMB/NFS via NOPASSWD-Helper) ──
 function listNetMounts() {
   try {
-    return fs.readFileSync('/proc/mounts', 'utf8').split('\n')
+    const seen = new Set();
+    const out = [];
+    fs.readFileSync('/proc/mounts', 'utf8').split('\n')
       .filter((l) => l.includes(' cifs ') || l.includes(' nfs'))
-      .map((l) => { const p = l.split(' '); return { source: p[0], mountPoint: p[1], type: p[2] }; });
+      .forEach((l) => {
+        const p = l.split(' ');
+        // Gestapelte Mounts (automount + manuell) auf denselben Punkt → 1 Zeile
+        if (seen.has(p[1])) return;
+        seen.add(p[1]);
+        out.push({ source: p[0], mountPoint: p[1], type: p[2] });
+      });
+    return out;
   } catch (e) { return []; }
 }
 
