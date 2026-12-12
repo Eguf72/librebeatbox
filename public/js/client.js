@@ -208,8 +208,7 @@
       if (st.user) {
         const u = $('#sp-user');
         if (u) u.textContent = (st.user.name || 'Spotify');
-        const pr = $('#sp-premium');
-        if (pr) pr.textContent = st.premium ? 'Premium' : 'Free';
+        // Tarif-Chip entfällt — Premium-Anforderung steht in den Einstellungen → Spotify
       }
       updateSpNow(st.current);
     });
@@ -783,7 +782,6 @@
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
         $('#sp-user').textContent = '–';
-        $('#sp-premium').textContent = '–';
         const btn = $('#sp-login-btn');
         btn.disabled = true;
         btn.textContent = 'SPOTIFY_CLIENT_ID fehlt (.env)';
@@ -794,7 +792,6 @@
         $('#sp-login').classList.add('hidden');
         $('#sp-authed').classList.remove('hidden');
         $('#sp-user').textContent = (st.user && st.user.name) || 'Spotify';
-        $('#sp-premium').textContent = st.premium ? 'Premium ✓' : 'Free';
         hydrateIcons();
         await spLoadTab(state.sp.tab);
         try {
@@ -805,7 +802,6 @@
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
         $('#sp-user').textContent = (st.user && st.user.name) || '–';
-        $('#sp-premium').textContent = 'nicht verbunden';
         const btn = $('#sp-login-btn');
         btn.disabled = false;
         btn.textContent = 'Mit Spotify verbinden →';
