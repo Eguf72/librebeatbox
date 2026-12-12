@@ -561,10 +561,13 @@ EOF
         warn "Power-Sudoers-Validierung fehlgeschlagen — Neustart-Button ohne Wirkung"
       fi
     fi
-    # Storage-Helper (Netzwerk-Ordner für Musik: SMB/NFS mounten/trennen)
+    # Storage-Helper (Netzwerk-Ordner für Musik: SMB/NFS mounten/trennen) + inotify-Limit
     if [ -f "$INSTALL_DIR/scripts/storage.sh" ]; then
       apt-get install -y -qq cifs-utils nfs-common avahi-utils smbclient samba-common-bin >/dev/null 2>&1 || \
         warn "cifs-utils/nfs-common/avahi-utils/smbclient nicht vollständig installiert — Mounts/Netzwerk-Suche evtl. eingeschränkt"
+      # File-Watcher-Limit (große Musikbibliotheken) — sonst ENOSPC im Watcher
+      echo "fs.inotify.max_user_watches=524288" > /etc/sysctl.d/90-librebeatbox.conf
+      sysctl -p /etc/sysctl.d/90-librebeatbox.conf >/dev/null 2>&1 || true
       install -m 0755 "$INSTALL_DIR/scripts/storage.sh" /usr/local/bin/librebeatbox-storage
       printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-storage\n' "$SERVICE_USER" \
         > /etc/sudoers.d/2-librebeatbox-storage

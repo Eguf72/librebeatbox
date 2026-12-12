@@ -46,6 +46,21 @@ class LocalSource extends EventEmitter {
   scanDefaultPaths() {
     // macOS (Dev) and Raspberry Pi (Production) music directories.
     // NEVER watch '/' (root) - /dev, /proc, /sys crash the FS watcher.
+
+    // DEFINIERTER Musik-Ordner gewinnt ALLEIN (MUSIC_DIR):
+    // nur dieser Ordner wird gescannt/beobachtet — keine breiten Defaults.
+    const custom = (process.env.MUSIC_DIR || '').trim();
+    if (custom) {
+      let ok = false;
+      try { ok = fs.existsSync(custom) && fs.statSync(custom).isDirectory(); } catch (e) { ok = false; }
+      if (ok) {
+        this.paths = [custom];
+        console.log(`📂 Musik-Ordner (MUSIC_DIR) gesetzt: ${custom}`);
+        return;
+      }
+      console.warn(`⚠️ MUSIC_DIR ungültig (${custom}) — falle auf Standardpfade zurück`);
+    }
+
     const defaultPaths = [
       '/media/pi',                  // Pi: USB mount
       '/media',                     // Pi: common USB mount (may not exist)
