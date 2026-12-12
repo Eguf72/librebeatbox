@@ -172,6 +172,25 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .card-spotify::after  { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:#1ed760; }
 .card-settings::after { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--accent-2); }
 
+/* Spotify-Kacheln: eigene Farbe je Kategorie */
+.card-sp-liked   .menu-icon { color: #ff5b8d; }
+.card-sp-recent  .menu-icon { color: #4ea1ff; }
+.card-sp-top     .menu-icon { color: #ff9d4e; }
+.card-sp-albums  .menu-icon { color: #7a47ef; }
+.card-sp-books   .menu-icon { color: #2fbfb4; }
+.card-sp-queue   .menu-icon { color: #ffd166; }
+.card-sp-search  .menu-icon { color: #f538e0; }
+.card-sp-liked::after,   .card-sp-recent::after, .card-sp-top::after,
+.card-sp-albums::after,  .card-sp-books::after, .card-sp-queue::after,
+.card-sp-search::after   { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+.card-sp-liked::after   { background: #ff5b8d; }
+.card-sp-recent::after  { background: #4ea1ff; }
+.card-sp-top::after     { background: #ff9d4e; }
+.card-sp-albums::after  { background: #7a47ef; }
+.card-sp-books::after   { background: #2fbfb4; }
+.card-sp-queue::after   { background: #ffd166; }
+.card-sp-search::after  { background: #f538e0; }
+
 /* ── Werkzeugleisten der Untermenüs ── */
 .screen-toolbar {
   display: flex;

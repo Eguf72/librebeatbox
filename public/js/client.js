@@ -667,11 +667,15 @@
 
   function spSetCat(cat) {
     state.sp.tab = cat;
-    $('#sp-menu').classList.add('hidden');
-    $('#sp-view').classList.remove('hidden');
-    $('#sp-view-title').textContent = (SP_CATS[cat] || {}).title || 'Spotify';
-    $('#sp-search-row').classList.toggle('hidden', cat !== 'search');
-    $('#sp-search').value = '';
+    try {
+      $('#sp-menu').classList.add('hidden');
+      $('#sp-view').classList.remove('hidden');
+      $('#sp-view-title').textContent = (SP_CATS[cat] || {}).title || 'Spotify';
+      $('#sp-search-row').classList.toggle('hidden', cat !== 'search');
+      $('#sp-search').value = '';
+    } catch (e) {
+      toast('Kategorie-Switch fehlgeschlagen: ' + (e.message || e), 'err');
+    }
     spLoadTab(cat);
   }
 
@@ -1127,11 +1131,13 @@
     });
     $('#sp-next').addEventListener('click', () =>
       api('/api/streaming/next', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
-    $('#sp-menu').addEventListener('click', (e) => {
+    const spMenu = $('#sp-menu');
+    if (spMenu) spMenu.addEventListener('click', (e) => {
       const t = e.target.closest('[data-sp-cat]');
       if (t) spSetCat(t.dataset.spCat);
     });
-    $('#sp-back').addEventListener('click', spBackToMenu);
+    const spBack = $('#sp-back');
+    if (spBack) spBack.addEventListener('click', spBackToMenu);
     $('#sp-search').addEventListener('input', (e) => spSearch(e.target.value));
     $('#spotify-list').addEventListener('click', (e) => {
       const pl = e.target.closest('[data-sp-playlist]');
@@ -1155,7 +1161,8 @@
       const tr = e.target.closest('[data-sp-uri]');
       if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist);
     });
-    $('#sp-shuffle').addEventListener('click', async () => {
+    const spShuffle = $('#sp-shuffle');
+    if (spShuffle) spShuffle.addEventListener('click', async () => {
       const on = !(state.sp.cur && state.sp.cur.shuffle);
       try {
         await api('/api/streaming/shuffle', {

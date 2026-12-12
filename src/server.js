@@ -17,7 +17,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Static files (Pi Display frontend)
-app.use(express.static(path.join(__dirname, '../public')));
+// UI-Dateien NIEMALS cachen (Kiosk-Chromium liest sonst alte client.js +
+// kombiniert mit neuem index.html → Initializer-Crash = schwarze Seite)
+app.use(express.static(path.join(__dirname, '../public'), {
+  etag: true,
+  lastModified: true,
+  setHeaders: (res, p) => {
+    if (/\.(html|js|css)$/.test(p)) res.setHeader('Cache-Control', 'no-store');
+  },
+}));
 
 // API Routes
 app.use('/api/sources', require('./api/sources'));
