@@ -1746,6 +1746,13 @@
     $('#radio-search').addEventListener('focusin', () => oskOpen($('#radio-search')));
     $('#sp-search').addEventListener('focusin', () => oskOpen($('#sp-search')));
 
+    // OSK für alle Speicher-Eingabefelder (Server/Freigabe/Benutzer/Passwort/…)
+    ['#storage-server', '#storage-share', '#storage-user', '#storage-pass',
+     '#storage-domain', '#storage-mountpoint', '#storage-music-dir'].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener('focusin', () => oskOpen(el));
+    });
+
     // ── Spotify ──
     $('#sp-login-btn').addEventListener('click', async () => {
       try {
