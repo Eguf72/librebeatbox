@@ -1202,6 +1202,8 @@
     ['pause', 'Pause'],
   ];
   const GPIO_PINS = [2, 3, 4, 5, 6, 7, 17, 18, 22, 23, 24, 25, 27];
+  // BCM ↔ physischer Header-Pin (40-Pin-Leiste)
+  const GPIO_PHYS = { 2: 3, 3: 5, 4: 7, 5: 29, 6: 31, 7: 26, 17: 11, 18: 12, 22: 15, 23: 16, 24: 18, 25: 22, 27: 13 };
 
   async function loadGpioConfig() {
     const el = $('#gpio-rows');
@@ -1216,12 +1218,16 @@
   function renderGpioRows(buttons) {
     const el = $('#gpio-rows');
     if (!el) return;
-    el.innerHTML = buttons.map((b, i) => `
+    const pins = buttons;
+    el.innerHTML = pins.map((b, i) => `
       <div class="gpio-row">
         <span class="g-label">Taster ${i + 1}</span>
-        <select class="g-pin" data-i="${i}">
-          ${GPIO_PINS.map((p) => `<option value="${p}" ${b.pin === p ? 'selected' : ''}>GPIO${p}</option>`).join('')}
-        </select>
+        <div class="g-pinline">
+          <select class="g-pin" data-i="${i}">
+            ${GPIO_PINS.map((p) => `<option value="${p}" ${b.pin === p ? 'selected' : ''}>GPIO${p}</option>`).join('')}
+          </select>
+          <span class="g-phys">GPIO${b.pin} · Phys-Pin ${GPIO_PHYS[b.pin] || '?'}</span>
+        </div>
         <span class="g-arrow">→</span>
         <select class="g-action" data-i="${i}">
           ${GPIO_ACTIONS.map(([k, v]) => `<option value="${k}" ${b.action === k ? 'selected' : ''}>${v}</option>`).join('')}
@@ -1499,6 +1505,17 @@
       if (t) setSetCat(t.dataset.setCat);
     });
     // (in-Head-Zurück-Chip entfernt — der Topbar-„‹ Kategorien"-Button ist der Rückweg)
+
+    // GPIO: Pin-Wechsel → Phys-Pin-Hinweis sofort aktualisieren
+    const gRows = $('#gpio-rows');
+    if (gRows) gRows.addEventListener('change', (e) => {
+      if (e.target.classList.contains('g-pin')) {
+        const row = e.target.closest('.gpio-row');
+        const phys = GPIO_PHYS[parseInt(e.target.value, 10)];
+        const hint = row && row.querySelector('.g-phys');
+        if (hint) hint.textContent = 'GPIO' + e.target.value + ' · Phys-Pin ' + (phys || '?');
+      }
+    });
 
     // GPIO: Speichern / Voreinstellung
     const gSave = $('#btn-gpio-save');

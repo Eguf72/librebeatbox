@@ -153,6 +153,8 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .gpio-row { display: flex; align-items: center; gap: 10px; }
 .gpio-row .g-label { width: 84px; font-size: 13px; font-weight: 700; color: var(--text-dim); flex-shrink: 0; }
 .gpio-row .g-arrow { color: var(--accent-2); font-weight: 700; }
+.gpio-row .g-pinline { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.gpio-row .g-phys { font-size: 10px; color: var(--text-dim); }
 .gpio-row select {
   flex: 1; min-width: 0;
   background: rgba(0,0,0,0.3);
@@ -164,6 +166,8 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   outline: none;
 }
 .gpio-row select:focus { border-color: rgba(122,71,239,0.6); }
+.gnd-hint { font-size: 12px; color: var(--text-dim); }
+.gnd-hint b { color: var(--accent-2); }
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
 .set-pane.hidden { display: none !important; }
 .set-head .chip { flex-shrink: 0; }
