@@ -548,6 +548,19 @@ EOF
         warn "Rotations-Tool Fehler — manuell: sudo /usr/local/bin/librebeatbox-rotate ${SYSTEM_ROTATE}"
       fi
     fi
+    # Power-Helper (Neustart/Herunterfahren aus den Einstellungen)
+    if [ -f "$INSTALL_DIR/scripts/power.sh" ]; then
+      install -m 0755 "$INSTALL_DIR/scripts/power.sh" /usr/local/bin/librebeatbox-power
+      printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-power\n' "$SERVICE_USER" \
+        > /etc/sudoers.d/1-librebeatbox-power
+      chmod 0440 /etc/sudoers.d/1-librebeatbox-power
+      if visudo -cf /etc/sudoers.d/1-librebeatbox-power > /dev/null 2>&1; then
+        log "Power-Helper bereit (Neustart/Herunterfahren in Einstellungen → System)"
+      else
+        rm -f /etc/sudoers.d/1-librebeatbox-power
+        warn "Power-Sudoers-Validierung fehlgeschlagen — Neustart-Button ohne Wirkung"
+      fi
+    fi
   else
     if [ -n "$SYSTEM_ROTATE" ]; then
       warn "rotate-display.sh nicht gefunden — Rotation übersprungen"

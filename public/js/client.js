@@ -1441,6 +1441,26 @@
     });
     // (in-Head-Zurück-Chip entfernt — der Topbar-„‹ Kategorien"-Button ist der Rückweg)
 
+    // System: Neustart / Herunterfahren (mit Bestätigung)
+    const systemPower = (action) => async () => {
+      const q = action === 'reboot' ? 'Das System neu starten?' : 'Die Wand-Box herunterfahren?';
+      if (!window.confirm(q)) return;
+      try {
+        const r = await api('/api/config/system-power', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action }),
+        });
+        toast(r.message || 'Befehl gesendet', 'ok');
+      } catch (e) {
+        toast(e.message || 'Fehlgeschlagen', 'err');
+      }
+    };
+    const srb = $('#btn-system-reboot');
+    if (srb) srb.addEventListener('click', systemPower('reboot'));
+    const sd = $('#btn-system-shutdown');
+    if (sd) sd.addEventListener('click', systemPower('shutdown'));
+
     // OSK-Modus Schalter
     $('#btn-osk-toggle').addEventListener('click', () => {
       let cur = 'auto';

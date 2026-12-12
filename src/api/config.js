@@ -227,6 +227,26 @@ router.post('/rotate', (req, res) => {
   });
 });
 
+// POST /api/config/system-power — Neu starten / Herunterfahren (via NOPASSWD-Helper)
+router.post('/system-power', (req, res) => {
+  const action = (req.body && req.body.action === 'shutdown') ? 'shutdown' : 'reboot';
+  const { exec } = require('child_process');
+  exec(`sudo -n /usr/local/bin/librebeatbox-power ${action}`, { timeout: 6000 }, (err) => {
+    if (err) {
+      return res.status(501).json({
+        status: 'error',
+        message: 'Power-Helper fehlt. Auf dem Pi einmal: sudo install -m 0755 /opt/librebeatbox/scripts/power.sh /usr/local/bin/librebeatbox-power && echo "oliver ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-power" | sudo tee /etc/sudoers.d/1-librebeatbox-power && sudo chmod 0440 /etc/sudoers.d/1-librebeatbox-power'
+      });
+    }
+    res.json({
+      status: 'success',
+      message: action === 'reboot'
+        ? 'System startet neu — die Kiosk-Oberfläche kommt von selbst zurück'
+        : 'System fährt herunter — die Box ist danach aus'
+    });
+  });
+});
+
 // POST /api/osk-toggle – System-Tastatur (matchbox) ein/aus (X-Ebene):
 // liegt üBER allen Fenstern — auch auf externen Seiten wie dem Spotify-Login.
 router.post('/osk-toggle', (req, res) => {
