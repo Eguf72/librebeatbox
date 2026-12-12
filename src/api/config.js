@@ -236,13 +236,22 @@ router.post('/storage/mount', (req, res) => {
 
     if (type === 'smb') {
       if (!share) throw new Error('Freigabe-Name fehlt');
-      if (!b.persistent) storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q('//${server}/${share}')}' '${q(mp)}' ${credArg}`);
-      else storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage fstab '${q('//${server}/${share}')}' '${q(mp)}' smb ${credArg}`)
-           && storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q('//${server}/${share}')}' '${q(mp)}' ${credArg}`);
+      const src = `//${server}/${share}`;                     // Erst berechnen — keine verschachtelte Template-Interpolation!
+      const mountCmd = `sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q(src)}' '${q(mp)}' ${credArg}`;
+      if (!b.persistent) storageHelper(mountCmd);
+      else {
+        const fstabCmd = `sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(src)}' '${q(mp)}' smb ${credArg}`;
+        storageHelper(fstabCmd);
+        storageHelper(mountCmd);
+      }
     } else {
-      if (!b.persistent) storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`);
-      else storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(server)}' '${q(mp)}' nfs`)
-           && storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`);
+      const mountCmd = `sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`;
+      if (!b.persistent) storageHelper(mountCmd);
+      else {
+        const fstabCmd = `sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(server)}' '${q(mp)}' nfs`;
+        storageHelper(fstabCmd);
+        storageHelper(mountCmd);
+      }
     }
 
     rescanLocal();
