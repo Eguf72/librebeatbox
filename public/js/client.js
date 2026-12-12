@@ -1239,6 +1239,23 @@
       ]);
     }).catch(() => kv('ha-info', [['Verbindung', 'nicht verfügbar']]));
 
+    // Rechner (Hardware)
+    api('/api/config/system').then((data) => {
+      const s = data.system || {};
+      const rows = [
+        ['Modell', s.model || '—'],
+        ['Betriebssystem', s.osName || '—'],
+        ['Kernel', s.kernel || '—'],
+        ['CPU', (s.cpu || '—') + (s.cpuCores ? ' · ' + s.cpuCores + ' Kerne' : '')],
+        ['Ram', (s.memTotalGB ? s.memTotalGB + ' GB gesamt' : ' —') + (s.memFreeGB ? ' · ' + s.memFreeGB + ' GB frei' : '')],
+        ['Auslastung', s.loadAvg != null ? 'Load ' + s.loadAvg : '—'],
+      ];
+      if (s.cpuTemp != null) rows.push(['CPU-Temperatur', s.cpuTemp + ' °C']);
+      if (s.diskTotalGB != null) rows.push(['Speicher', (s.diskTotalGB - s.diskFreeGB) + ' / ' + s.diskTotalGB + ' GB belegt']);
+      rows.push(['Laufzeit', s.uptime || '—']);
+      kv('system-info', rows);
+    }).catch(() => kv('system-info', [['Status', 'nicht verfügbar']]));
+
     // Netzwerk
     kv('net-info', [
       ['Server', window.location.host || '—'],

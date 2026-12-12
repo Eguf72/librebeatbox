@@ -5,6 +5,8 @@
 
 const express = require('express');
 const router = express.Router();
+const os = require('os');
+const fs = require('fs');
 
 // Audio output info (lazy loaded, fails gracefully)
 function getAudioInfo() {
@@ -41,6 +43,47 @@ router.get('/', (req, res) => {
       discovery: 'automatic'
     }
   });
+});
+
+// GET /api/config/system – Rechner-/Hardware-Infos (Pi: /proc + thermal; überall graceful)
+function readFirstLine(file, stripNul) {
+  try {
+    let s = fs.readFileSync(file, 'utf8');
+    if (stripNul) s = s.replace(/\0+$/g, '');
+    return (s.split('\n')[0] || '').trim() || null;
+  } catch (e) { return null; }
+}
+
+router.get('/system', (req, res) => {
+  try {
+    const info = { hostname: os.hostname(), platform: process.platform };
+    info.model = readFirstLine('/proc/device-tree/model', true) || os.arch() + ' (Test-Gerät)';
+    const osr = (() => { try { const s = fs.readFileSync('/etc/os-release', 'utf8'); const m = s.match(/^PRETTY_NAME="?([^"\n]+)/m); return m && m[1]; } catch (e) { return null; } })();
+    info.osName = osr || os.type();
+    info.kernel = os.release() + ' / ' + os.arch();
+    const cpus = os.cpus();
+    info.cpu = (cpus && cpus[0]) ? cpus[0].model.replace(/\s+/g, ' ').trim() : '—';
+    info.cpuCores = cpus ? cpus.length : 0;
+    info.loadAvg = os.loadavg()[0].toFixed(2);
+    info.memTotalGB = +(os.totalmem() / 1024 ** 3).toFixed(1);
+    info.memFreeGB = +(os.freemem() / 1024 ** 3).toFixed(1);
+    const up = Math.round(os.uptime());
+    info.uptime = ((up >= 86400) ? Math.floor(up / 86400) + 'd ' : '') +
+      ((up % 86400 >= 3600) ? Math.floor((up % 86400) / 3600) + 'h ' : '') +
+      Math.floor((up % 3600) / 60) + 'min';
+    const t = readFirstLine('/sys/class/thermal/thermal_zone0/temp');
+    info.cpuTemp = t ? +(parseFloat(t) / 1000).toFixed(1) : null;
+    try {
+      if (fs.statfsSync) {
+        const st = fs.statfsSync('/');
+        info.diskTotalGB = +(st.blocks * st.bsize / 1024 ** 3).toFixed(0);
+        info.diskFreeGB = +(st.bfree * st.bsize / 1024 ** 3).toFixed(0);
+      }
+    } catch (e) { /* n/a */ }
+    res.json({ status: 'success', system: info });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
 });
 
 // GET /api/config/active-source - Active source info
