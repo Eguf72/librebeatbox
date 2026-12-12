@@ -132,7 +132,7 @@ use_mpris = false
 
 **Spotify-Konto verbinden:** Web-UI → Spotify → *„Mit Spotify verbinden"* (Redirect-URI
 `http://127.0.0.1:3000/api/streaming/spotify/callback` bei developer.spotify.com registrieren,
-`SPOTIFY_CLIENT_ID` in `.env`). Steuerung (Track-Tap, Pause/Next/Volume) **steuert die Wand-Box** —
+`SPOTIFY_CLIENT_ID` in `.env`). Steuerung (Track-Tap, Pause/Next/Volume) **steuert den Player** —
 die Web-API findet das Gerät automatisch (Auto-Target) + Retry-Kaskade gegen „Restriction violated".
 
 | Account | Fähigkeit |

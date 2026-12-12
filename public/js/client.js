@@ -1439,7 +1439,7 @@
 
     // System: Neustart / Herunterfahren (mit Bestätigung)
     const systemPower = (action) => async () => {
-      const q = action === 'reboot' ? 'Das System neu starten?' : 'Die Wand-Box herunterfahren?';
+      const q = action === 'reboot' ? 'Das System neu starten?' : 'Den Player herunterfahren?';
       if (!window.confirm(q)) return;
       try {
         const r = await api('/api/config/system-power', {

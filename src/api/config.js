@@ -242,7 +242,7 @@ router.post('/system-power', (req, res) => {
       status: 'success',
       message: action === 'reboot'
         ? 'System startet neu — die Kiosk-Oberfläche kommt von selbst zurück'
-        : 'System fährt herunter — die Box ist danach aus'
+        : 'Player fährt herunter — der Player ist danach aus'
     });
   });
 });

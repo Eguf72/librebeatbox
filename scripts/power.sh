@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
 #  LibreBeatbox Power-Helper
-#  Neu starten / Herunterfahren der Wand-Box — per NOPASSWD-sudoers aus der
+#  Neu starten / Herunterfahren des Players — per NOPASSWD-sudoers aus der
 #  App aufrufbar:  sudo /usr/local/bin/librebeatbox-power reboot|shutdown
 # ============================================================================
 set -euo pipefail
