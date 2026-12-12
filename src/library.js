@@ -118,7 +118,8 @@ class MusicLibrary extends EventEmitter {
       dirsWalked++;
       const subDirs = [];
       for (const d of entries) {
-        if (d.name.startsWith('.')) continue;
+        if (d.name.startsWith('.')) continue;                 // versteckte Dateien/Ordner
+        if (d.name.startsWith('._')) continue;                // AppleDouble-Müll (macOS, CIFS)
         const full = path.join(dir, d.name);
         if (d.isDirectory()) {
           if (SKIP.some((s) => full === s || full.startsWith(s + '/'))) continue;

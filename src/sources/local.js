@@ -121,6 +121,8 @@ class LocalSource extends EventEmitter {
         await new Promise((r) => setImmediate(r));
 
         for (const file of entries) {
+          if (file.name.startsWith('.')) continue;              // versteckte Dateien
+          if (file.name.startsWith('._')) continue;             // AppleDouble-Müll
           const filePath = pathModule.join(dir, file.name);
 
           if (file.isDirectory()) {
