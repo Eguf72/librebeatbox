@@ -860,6 +860,13 @@ input[type="range"]::-webkit-slider-thumb {
 .sp-view-head .chip svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .sp-view-head .chip-primary { padding: 7px 14px; font-weight: 700; letter-spacing: 0.5px; }
 
+/* Sub-Info links neben PLAY: Cover + Name + Titelanzahl */
+#sp-sub-info { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: 4px; }
+.sp-sub-cover { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: rgba(255,255,255,0.08); }
+.sp-sub-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sp-sub-name { font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-sub-count { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
 /* Spotify-Ansicht (Titelliste einer Kategorie) */
 .sp-view-head { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }
 .sp-view-title { font-size: 19px; font-weight: 800; letter-spacing: 0.3px; }
