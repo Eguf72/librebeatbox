@@ -94,8 +94,11 @@
     state.screen = name;
     oskClose();
 
+    const el = $('#screen-' + name);
+    if (!el) return;   // unbekannter Screen (z. B. Kachel ohne data-nav) → nichts verstecken!
+
     $$('.screen').forEach((s) => s.classList.add('hidden'));
-    $('#screen-' + name).classList.remove('hidden');
+    el.classList.remove('hidden');
 
     $('#screen-title').textContent = SCREEN_TITLES[name] || 'LibreBeatbox';
 
@@ -965,8 +968,8 @@
 
   // ════════ EVENT-VERKABELUNG ════════
   function bind() {
-    // Navigation: Menükarten
-    $$('.menu-card').forEach((card) => {
+    // Navigation: Menükarten — NUR Karten mit data-nav (Spotify-Kacheln haben eigene Handler!)
+    $$('.menu-card[data-nav]').forEach((card) => {
       const nav = () => showScreen(card.dataset.nav);
       card.addEventListener('click', nav);
       card.addEventListener('touchstart', (e) => { e.preventDefault(); nav(); }, { passive: false });
