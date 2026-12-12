@@ -67,29 +67,33 @@ class MusicLibrary extends EventEmitter {
     const emit = (st) => this.emit('progress', st);
     emit({ phase: 'start', dirs: dirs || this.db.dirs });
 
-    // 1) Dateien + Playlisten einsammeln
+    // 1) Dateien + Playlisten einsammeln (ASYNCHRON: yieldet zwischen Ebenen,
+    //    damit der Server auch bei riesigen Bäumen bedienbar bleibt)
     const SKIP = ['/proc', '/sys', '/dev', '/boot', '/run', '/snap', '/opt/librebeatbox'];
     const files = [];
     const plists = [];
-    const walk = (dir, depth) => {
+    const walk = async (dir, depth) => {
       let entries;
       try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      await new Promise((r) => setImmediate(r));        // Event-Loop atmen lassen
+      const subDirs = [];
       for (const d of entries) {
         if (d.name.startsWith('.')) continue;
         const full = path.join(dir, d.name);
         if (d.isDirectory()) {
           if (SKIP.some((s) => full === s || full.startsWith(s + '/'))) continue;
           if (depth > 8) continue;
-          walk(full, depth + 1);
+          subDirs.push(full);
         } else if (d.isFile()) {
           const ext = path.extname(d.name).toLowerCase();
           if (AUDIO_EXT.has(ext)) files.push(full);
           else if (PLIST_EXT.has(ext)) plists.push(full);
         }
       }
+      for (const s of subDirs) await walk(s, depth + 1);
     };
     for (const d of (dirs || [])) {
-      try { if (fs.existsSync(d) && fs.statSync(d).isDirectory()) walk(d, 0); } catch (e) { /* skip */ }
+      try { if (fs.existsSync(d) && fs.statSync(d).isDirectory()) await walk(d, 0); } catch (e) { /* skip */ }
     }
 
     // 2) Metadaten lesen (inkrementell)

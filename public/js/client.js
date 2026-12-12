@@ -213,6 +213,17 @@
       updateSpNow(st.current);
     });
 
+    // Bibliothek: Scan-Fortschritt (Socket)
+    state.socket.on('libraryScan', (st) => {
+      if (!st) return;
+      if (st.phase === 'error') { toast('Scan-Fehler: ' + st.message, 'err'); return; }
+      if (st.phase === 'done') {
+        toast('Bibliothek: ' + st.tracks + ' Titel · ' + st.playlists + ' Playlisten · ' + st.genres + ' Genres ✓', 'ok');
+        refreshLibChips().catch(() => {});
+      }
+      refreshLibStatusKV();
+    });
+
     // GPIO-Taste gedrückt (vom Python-Dienst gemeldet)
     state.socket.on('gpioPressed', (e) => {
       if (e && e.detail) toast('GPIO: ' + e.detail);
@@ -1682,16 +1693,9 @@
       loadLocalDir(state.localDir || '');
     });
 
-    // Bibliothek: Scan-Fortschritt (Socket)
-    state.socket && state.socket.on && state.socket.on('libraryScan', (st) => {
-      if (!st) return;
-      if (st.phase === 'error') { toast('Scan-Fehler: ' + st.message, 'err'); return; }
-      if (st.phase === 'done') {
-        toast('Bibliothek: ' + st.tracks + ' Titel · ' + st.playlists + ' Playlisten · ' + st.genres + ' Genres ✓', 'ok');
-        refreshLibChips().catch(() => {});
-      }
-      refreshLibStatusKV();
-    });
+    // Bibliothek: Scan-Fortschritt via Socket — in bind() GELÖSCHT (state.socket existiert
+    // dort noch nicht). Der Listener sitzt jetzt in connect() (wie gpioPressed) und
+    // ergänzt wird durch einen Poll-Timer nach jedem Scan-Klick (siehe btn-library-scan).
 
     $('#local-list').addEventListener('click', (e) => {
       const up = e.target.closest('[data-dir-up]');
@@ -1870,6 +1874,21 @@
         const r = await api('/api/library/scan', { method: 'POST' }, 10000);
         toast(r.message || 'Scan gestartet', 'ok');
         refreshLibStatusKV();
+        // Sicherheitsnetz: Status pollen (auch wenn Socket-Ereignisse verloren gehen)
+        if (window.__libPoll) clearInterval(window.__libPoll);
+        window.__libPoll = setInterval(async () => {
+          try {
+            const st = await api('/api/library/status', {}, 5000);
+            refreshLibStatusKV();
+            if (!st.scanning) {
+              clearInterval(window.__libPoll);
+              window.__libPoll = null;
+              refreshLibChips().catch(() => {});
+              if (st.tracks > 0) toast('Bibliothek fertig: ' + st.tracks + ' Titel · ' + st.playlists + ' Playlisten · ' + st.genres + ' Genres ✓', 'ok');
+            }
+          } catch (e) { /* blockiert noch — wiederholen */ }
+        }, 4000);
+        refreshLibChips().catch(() => {});
       } catch (e) {
         toast(e.message || 'Scan nicht gestartet', 'err');
       }
