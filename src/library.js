@@ -199,7 +199,7 @@ class MusicLibrary extends EventEmitter {
       if (now - lastEmit > 400) { lastEmit = now; emit({ phase: 'parse', done, total }); }
       if (done - lastJournal >= 250) { lastJournal = done; console.log(`📚 Bibliothek: ${done}/${total} Tags gelesen …`); }
     };
-    const PARALLEL = 3;
+    const PARALLEL = Math.max(1, parseInt(process.env.LIB_SCAN_PARALLEL || '2', 10));
     let idx = 0;
     const worker = async () => {
       while (idx < files.length) {
@@ -210,6 +210,7 @@ class MusicLibrary extends EventEmitter {
     };
     await Promise.all(Array.from({ length: PARALLEL }, worker));
     tracks.sort((a, b) => a.path.localeCompare(b.path));
+    console.log(`📚 Bibliothek-Scan: speichere ${tracks.length} Tracks …`);
 
     // 3) Playlisten lesen
     emit({ phase: 'playlists', count: plists.length });
