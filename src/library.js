@@ -53,21 +53,47 @@ class MusicLibrary extends EventEmitter {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
   }
 
-  /** Startet den Scan (Hintergrund). false, wenn bereits läuft. */
+  /** Startet den Scan (Hintergrund). Läuft schon einer → Abbruch + automatischer Neustart. */
   startScan(dirs) {
-    if (this.scanning) return false;
+    if (this.scanning) {
+      // laufenden Scan abbrechen — der neue startet automatisch nach dessen Ende
+      this._abort = true;
+      this._pendingDirs = dirs || [];
+      console.log('📚 Laufender Scan wird abgebrochen — neuer Scan startet danach automatisch');
+      return false;
+    }
+    this._abort = false;
+    this._pendingDirs = null;
     this.scanning = true;
     const t0 = Date.now();
     console.log(`📚 Bibliothek-Scan gestartet: ${(dirs || []).join(', ')}`);
     this._scan(dirs)
-      .then((st) => { if (st && st.tracks != null) console.log(`📚 Bibliothek-Scan fertig: ${st.tracks} Titel · ${st.playlists} Playlisten · ${st.genres} Genres in ${Math.round((Date.now() - t0) / 1000)} s`); })
-      .catch((e) => { console.error('📚 Bibliothek-Scan Fehler:', e.message); this.emit('progress', { phase: 'error', message: e.message }); })
-      .finally(() => { this.scanning = false; });
+      .then((st) => {
+        if (st && st.tracks != null) {
+          console.log(`📚 Bibliothek-Scan fertig: ${st.tracks} Titel · ${st.playlists} Playlisten · ${st.genres} Genres in ${Math.round((Date.now() - t0) / 1000)} s`);
+        }
+      })
+      .catch((e) => {
+        if (e && e.__abort) console.log('📚 Scan abgebrochen (neue Konfiguration übernommen)');
+        else {
+          console.error('📚 Bibliothek-Scan Fehler:', e.message);
+          this.emit('progress', { phase: 'error', message: e.message });
+        }
+      })
+      .finally(() => {
+        this.scanning = false;
+        if (this._pendingDirs && this._pendingDirs.length) {
+          const d = this._pendingDirs;
+          this._pendingDirs = null;
+          setTimeout(() => this.startScan(d), 200);
+        }
+      });
     return true;
   }
 
   async _scan(dirs) {
     const emit = (st) => this.emit('progress', st);
+    const ABORT = () => { const e = new Error('__abort__'); e.__abort = true; return e; };
     emit({ phase: 'start', dirs: dirs || this.db.dirs });
     this.progress = { phase: 'start', done: 0, total: 0 };
     let lastProgressEmit = 0;
@@ -75,6 +101,7 @@ class MusicLibrary extends EventEmitter {
       const now = Date.now();
       if (now - lastProgressEmit > 500) { lastProgressEmit = now; emit(st); }
     };
+    if (this._abort) throw ABORT();
 
     // 1) Dateien + Playlisten einsammeln (ASYNCHRON: yieldet zwischen Ebenen,
     //    damit der Server auch bei riesigen Bäumen bedienbar bleibt)
@@ -83,9 +110,11 @@ class MusicLibrary extends EventEmitter {
     const plists = [];
     let dirsWalked = 0, lastWalkEmit = 0;
     const walk = async (dir, depth) => {
+      if (this._abort) throw ABORT();
       let entries;
       try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
       await new Promise((r) => setImmediate(r));        // Event-Loop atmen lassen
+      if (this._abort) throw ABORT();
       dirsWalked++;
       const subDirs = [];
       for (const d of entries) {
@@ -109,7 +138,13 @@ class MusicLibrary extends EventEmitter {
       for (const s of subDirs) await walk(s, depth + 1);
     };
     for (const d of (dirs || [])) {
-      try { if (fs.existsSync(d) && fs.statSync(d).isDirectory()) await walk(d, 0); } catch (e) { /* skip */ }
+      if (this._abort) throw ABORT();
+      try {
+        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) await walk(d, 0);
+      } catch (e) {
+        if (e && e.__abort) throw e;   // Abbruch darf nicht geschluckt werden
+      }
+      if (this._abort) throw ABORT();
     }
 
     // 2) Metadaten lesen (inkrementell, 3 Reader parallel, 20 s Timeout je Datei)
@@ -167,6 +202,7 @@ class MusicLibrary extends EventEmitter {
     let idx = 0;
     const worker = async () => {
       while (idx < files.length) {
+        if (this._abort) throw ABORT();
         const f = files[idx++];
         await parseOne(f);
       }
