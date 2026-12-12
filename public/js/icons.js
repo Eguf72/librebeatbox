@@ -73,6 +73,16 @@
       '<path d="M12 3.6l2.6 5.4 5.9.85-4.25 4.15 1 5.9L12 17.1l-5.25 2.75 1-5.9L2.9 9.85l5.9-.85z"/>',
     starFill:
       '<path d="M12 3.6l2.6 5.4 5.9.85-4.25 4.15 1 5.9L12 17.1l-5.25 2.75 1-5.9L2.9 9.85l5.9-.85z" fill="currentColor" stroke="none"/>',
+    shuffle:
+      '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m14 14 7 7"/><path d="M4 4l6 6"/>',
+    queue:
+      '<path d="M4 6h12"/><path d="M4 11h12"/><path d="M4 16h7"/><circle cx="17" cy="18" r="2.6"/><path d="M19.6 18V7.5l2-.9"/>',
+    book:
+      '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    album:
+      '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+    clock:
+      '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
   };
 
   /** svg-String erzeugen (size in px, sonst CSS steuert) */

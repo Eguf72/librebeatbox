@@ -683,9 +683,81 @@
       } else if (tab === 'liked') {
         const data = await api('/api/streaming/liked');
         renderSpTracks(data.tracks || []);
+      } else if (tab === 'recent') {
+        const data = await api('/api/streaming/recently-played');
+        renderSpTracks(data.tracks || [], 'Zuletzt gespielt');
+      } else if (tab === 'top') {
+        const data = await api('/api/streaming/top-tracks');
+        renderSpTracks(data.tracks || [], 'Top-Titel');
+      } else if (tab === 'albums') {
+        const data = await api('/api/streaming/albums');
+        const als = data.albums || [];
+        list.innerHTML = als.length
+          ? als.map((a) => `
+              <button class="list-item" data-sp-album="${esc(a.id)}">
+                <span class="li-icon">${LB.get('album')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(a.name)}</span>
+                  <span class="li-sub">${esc(a.artist)}${a.year ? ' · ' + esc(a.year) : ''}</span>
+                </span>
+                <span class="li-badge">Album</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Alben gespeichert.</div>';
+      } else if (tab === 'audiobooks') {
+        const data = await api('/api/streaming/audiobooks');
+        const abs = data.audiobooks || [];
+        list.innerHTML = abs.length
+          ? abs.map((a) => `
+              <button class="list-item" data-sp-audiobook="${esc(a.id)}">
+                <span class="li-icon">${LB.get('book')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(a.name)}</span>
+                  <span class="li-sub">${esc(a.artist)}${a.album ? ' · ' + esc(a.album) : ''}</span>
+                </span>
+                <span class="li-badge">Hörbuch</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Hörbücher gespeichert.</div>';
+      } else if (tab === 'queue') {
+        const data = await api('/api/streaming/queue');
+        const all = [];
+        if (data.current) all.push(data.current);
+        (data.queue || []).forEach((t) => all.push(t));
+        list.innerHTML = all.length
+          ? all.map((t, i) => `
+              <button class="list-item" data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}">
+                <span class="li-icon">${LB.get(i === 0 ? 'play' : 'queue')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(t.name)}</span>
+                  <span class="li-sub">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}</span>
+                </span>
+                <span class="li-badge">${i === 0 ? 'läuft' : 'Q ' + i}</span>
+              </button>`).join('')
+          : '<div class="list-hint">Warteschlange leer — tipp einen Titel an, er landet darin.</div>';
       } else {
         list.innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
       }
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function renderSpAlbumTracks(id, name) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Album…</div>';
+    try {
+      const data = await api('/api/streaming/albums/' + encodeURIComponent(id) + '/tracks');
+      renderSpTracks(data.tracks || [], name);
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function renderSpAudiobookChapters(id, name) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Kapitel…</div>';
+    try {
+      const data = await api('/api/streaming/audiobooks/' + encodeURIComponent(id) + '/chapters');
+      renderSpTracks(data.tracks || [], name);
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
@@ -755,6 +827,12 @@
     }
   }
 
+  function paintSpShuffle() {
+    const btn = $('#sp-shuffle');
+    if (!btn) return;
+    btn.classList.toggle('ctl-on', !!(state.sp.cur && state.sp.cur.shuffle));
+  }
+
   function updateSpNow(cur) {
     if (!cur || !cur.track) {
       $('#sp-now').classList.add('hidden');
@@ -763,6 +841,7 @@
     }
     state.sp.playing = cur.isPlaying;
     state.sp.cur = cur;
+    paintSpShuffle();
     $('#sp-now').classList.remove('hidden');
     $('#sp-now-title').textContent = cur.track.name || '–';
     $('#sp-now-artist').textContent = cur.track.artist || '';
@@ -1040,8 +1119,35 @@
         renderSpPlaylistTracks(pl.dataset.spPlaylist, name);
         return;
       }
+      const al = e.target.closest('[data-sp-album]');
+      if (al) {
+        const name = al.querySelector('.li-title') ? al.querySelector('.li-title').textContent : '';
+        renderSpAlbumTracks(al.dataset.spAlbum, name);
+        return;
+      }
+      const ab = e.target.closest('[data-sp-audiobook]');
+      if (ab) {
+        const name = ab.querySelector('.li-title') ? ab.querySelector('.li-title').textContent : '';
+        renderSpAudiobookChapters(ab.dataset.spAudiobook, name);
+        return;
+      }
       const tr = e.target.closest('[data-sp-uri]');
       if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist);
+    });
+    $('#sp-shuffle').addEventListener('click', async () => {
+      const on = !(state.sp.cur && state.sp.cur.shuffle);
+      try {
+        await api('/api/streaming/shuffle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ on }),
+        });
+        if (state.sp.cur) state.sp.cur.shuffle = on;
+        paintSpShuffle();
+        toast('Zufallswiedergabe: ' + (on ? 'AN' : 'AUS'), 'ok');
+      } catch (e) {
+        toast(e.message || 'Shuffle fehlgeschlagen', 'err');
+      }
     });
   }
 

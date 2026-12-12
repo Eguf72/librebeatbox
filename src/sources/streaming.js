@@ -33,7 +33,19 @@ const SCOPE = [
   'playlist-read-collaborative',
   'user-library-read',
   'streaming',
+  'user-top-read',
+  'user-read-recently-played',
+  'user-read-playback-position',
 ].join(' ');
+
+/** Track-Objekt (Spotify) → UI-Form */
+const _trackMap = (t) => ({
+  uri: t.uri,
+  name: t.name,
+  artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
+  album: (t.album && t.album.name) || '',
+  duration: Math.round((t.duration_ms || 0) / 1000),
+});
 
 class StreamingSource extends EventEmitter {
   constructor(options) {
@@ -324,6 +336,126 @@ class StreamingSource extends EventEmitter {
     }));
   }
 
+  /* ───── Erweiterte Kategorien (Feb-2026-API) ───── */
+
+  /** Zuletzt gespielt (needs user-read-recently-played) — dedupliziert, neueste zuerst */
+  async recentlyPlayed(limit = 30) {
+    this.requireConn();
+    const data = await this._api('/me/player/recently-played?limit=50');
+    const seen = new Set();
+    const out = [];
+    for (const it of data.items || []) {
+      const t = it.track;
+      if (!t || !t.uri || seen.has(t.uri)) continue;
+      seen.add(t.uri);
+      out.push(_trackMap(t));
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /** Meistgespielte (needs user-top-read) */
+  async myTopTracks(limit = 30) {
+    this.requireConn();
+    const data = await this._api(`/me/top/tracks?limit=${Math.min(50, Math.max(1, limit))}`);
+    return (data.items || []).map(_trackMap);
+  }
+
+  /** Gespeicherte Alben — nach Künstlern (A–Z) sortiert, dann Jahr */
+  async mySavedAlbums(limit = 50) {
+    this.requireConn();
+    const data = await this._api(`/me/albums?limit=${Math.min(50, Math.max(1, limit))}`);
+    return (data.items || []).map((v) => {
+      const a = v.album || v.item || {};
+      return {
+        id: a.id,
+        name: a.name || '',
+        artist: (a.artists && a.artists[0] && a.artists[0].name) || '',
+        year: String(a.release_date || '').slice(0, 4),
+        uri: a.uri || ('spotify:album:' + a.id),
+      };
+    }).filter((a) => a.id).sort((x, y) =>
+      x.artist.localeCompare(y.artist, 'de') ||
+      x.year.localeCompare(y.year) ||
+      x.name.localeCompare(y.name, 'de'));
+  }
+
+  /** Tracks eines Albums (Feb-2026: Shape items[].item möglich → beide gedeckt) */
+  async albumTracks(id) {
+    this.requireConn();
+    let data;
+    try {
+      data = await this._api(`/albums/${encodeURIComponent(id)}/tracks?limit=50`);
+    } catch (e) {
+      const m = String(e.message);
+      if (m.includes('404') || m.includes('Invalid')) {
+        data = await this._api(`/albums/${encodeURIComponent(id)}/items?limit=50`);
+      } else throw e;
+    }
+    return (data.items || []).map((v) => {
+      const t = v.track || v.item;
+      return (t && t.uri) ? _trackMap(t) : null;
+    }).filter(Boolean);
+  }
+
+  /** Gespeicherte Hörbücher (Feb 2026: /me/audiobooks bleibt) */
+  async myAudiobooks(limit = 50) {
+    this.requireConn();
+    const data = await this._api(`/me/audiobooks?limit=${Math.min(50, Math.max(1, limit))}`);
+    return (data.items || []).map((v) => {
+      const a = v.audiobook || v.item || {};
+      return {
+        id: a.id,
+        name: a.name || '',
+        artist: ((a.authors || []).map((x) => x.name).join(', ')) ||
+                ((a.narrators || []).map((x) => x.name).join(', ')) || '',
+        album: (a.publisher || ''),
+        uri: a.uri || ('spotify:audiobook:' + a.id),
+      };
+    }).filter((a) => a.id);
+  }
+
+  /** Kapitel eines Hörbuchs (spotify:chapter URIs → spielbar) */
+  async audiobookChapters(id) {
+    this.requireConn();
+    let data;
+    try {
+      data = await this._api(`/audiobooks/${encodeURIComponent(id)}/chapters?limit=50`);
+    } catch (e) {
+      const m = String(e.message);
+      if (m.includes('404')) return [];
+      throw e;
+    }
+    return (data.items || data.chapters || []).map((v) => {
+      const t = v.chapter || v.item || v;
+      return (t && t.uri) ? {
+        uri: t.uri,
+        name: t.name,
+        artist: '',
+        album: '',
+        duration: Math.round((t.duration_ms || 0) / 1000),
+      } : null;
+    }).filter(Boolean);
+  }
+
+  /** Aktuelle Warteschlange (currently_playing + queue) */
+  async myQueue() {
+    this.requireConn();
+    const data = await this._api('/me/player/queue');
+    return {
+      current: (data.currently_playing && data.currently_playing.uri)
+        ? _trackMap(data.currently_playing) : null,
+      queue: (data.queue || []).map((t) => (t && t.uri) ? _trackMap(t) : null).filter(Boolean),
+    };
+  }
+
+  /** Zufallswiedergabe (needs user-modify-playback-state) */
+  async shuffle(on) {
+    this.requireConn();
+    await this._ctrl(`/me/player/shuffle?state=${on ? 'true' : 'false'}`);
+    return true;
+  }
+
   /* ───── Playback-Steuerung (Premium + aktives Gerät) ───── */
   requirePremium() {
     if (!(this.user && this.user.premium)) {
@@ -377,6 +509,7 @@ class StreamingSource extends EventEmitter {
     return {
       isPlaying: data.is_playing,
       progressMs: data.progress_ms || 0,
+      shuffle: !!data.shuffle_state,
       track: {
         name: data.item.name,
         artist: (data.item.artists && data.item.artists[0] && data.item.artists[0].name) || '',

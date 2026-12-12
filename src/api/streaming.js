@@ -105,6 +105,47 @@ router.get('/liked', async (req, res) => {
   catch (error) { sendErr(res, error); }
 });
 
+/* ── Erweiterte Kategorien ── */
+router.get('/recently-played', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().recentlyPlayed() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/top-tracks', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().myTopTracks() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/albums', async (req, res) => {
+  try { res.json({ status: 'success', albums: await getSpotify().mySavedAlbums() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/albums/:id/tracks', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().albumTracks(req.params.id) }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/audiobooks', async (req, res) => {
+  try { res.json({ status: 'success', audiobooks: await getSpotify().myAudiobooks() }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/audiobooks/:id/chapters', async (req, res) => {
+  try { res.json({ status: 'success', tracks: await getSpotify().audiobookChapters(req.params.id) }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.get('/queue', async (req, res) => {
+  try { res.json({ status: 'success', ...(await getSpotify().myQueue()) }); }
+  catch (error) { sendErr(res, error); }
+});
+
+router.post('/shuffle', async (req, res) => {
+  try { await getSpotify().shuffle(req.body && !!req.body.on); res.json({ status: 'success' }); }
+  catch (error) { sendErr(res, error); }
+});
+
 router.get('/search', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();

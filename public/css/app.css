@@ -566,6 +566,7 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 8px 24px rgba(122,71,239,0.5);
 }
 .ctl-stop { color: #ff8fa6; background: rgba(255,77,109,0.18); border-color: rgba(255,77,109,0.4); }
+.ctl-on { color: var(--accent-2); border-color: var(--accent-2); background: rgba(245,56,224,0.14); }
 .ctl:disabled { opacity: 0.35; cursor: default; }
 
 /* ── Player-Lautstärke ── */
