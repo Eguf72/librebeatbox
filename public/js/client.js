@@ -651,7 +651,7 @@
         ['Letzter Scan', st.scannedAt ? new Date(st.scannedAt).toLocaleString('de-DE') : 'noch nie'],
         ['Status', st.scanning ? ('läuft…' + prog) : 'bereit'],
       ]);
-    } catch (e) { kv('library-info', [['Status', 'nicht verfügbar']]); }
+    } catch (e) { kv('library-info', [['Status', 'nicht verfügbar: ' + String(e.message || e).slice(0, 50)]]); }
   }
 
   // ════════ INTERNET RADIO ════════
