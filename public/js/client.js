@@ -1398,6 +1398,7 @@
   }
 
   // ── Speicher: Musik-Ordner + Netzwerk-Mounts ──
+  let storageBusy = false;
   let storageBrowsePath = '/media/pi';
 
   async function storageBrowseGo(p) {
@@ -1447,12 +1448,20 @@
     }
   }
 
+  let storageBusy = false;
   async function storageMount(action) {
+    if (storageBusy) return;
+    storageBusy = true;
+    const bm = $('#btn-storage-mount');
+    const bu = $('#btn-storage-unmount');
+    if (bm) bm.disabled = true;
+    if (bu) bu.disabled = true;
     const type = $('#storage-type').value;
     const server = $('#storage-server').value.trim();
     const mp = $('#storage-mountpoint').value.trim() || '/media/pi/musik';
     try {
       if (action === 'mount') {
+        toast('Verbinde mit NAS … (kann bis zu 1 Minute dauern)');
         // Eingaben prüfen, BEVOR der Mount läuft (klare Fehler statt Kernel-Meldungen)
         if (!server) { toast('Bitte die Server-IP des NAS eingeben (oder „Im Netzwerk suchen" antippen)', 'err'); return; }
         if (type === 'smb' && !($('#storage-share') || {}).value.trim()) {
@@ -1473,7 +1482,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        });
+        }, 65000);   // mount.cifs kann bis zu 60 s dauern
         toast(r.message || 'Verbunden ✓', 'ok');
         // Musik-Ordner-Wahl: Ordner-Browser öffnet sich SOFORT auf dem Mount —
         // der Nutzer wählt dort den richtigen Musik-Unterordner; der Scan startet
@@ -1492,12 +1501,16 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mountPoint: mp }),
-        });
+        }, 30000);
         toast(r.message || 'Getrennt', 'ok');
         loadStorage();
       }
     } catch (e) {
       toast(e.message || 'Fehlgeschlagen', 'err');
+    } finally {
+      storageBusy = false;
+      if (bm) bm.disabled = false;
+      if (bu) bu.disabled = false;
     }
   }
 

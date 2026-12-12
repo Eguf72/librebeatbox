@@ -157,10 +157,10 @@ function updateEnvMusicDir(p) {
   } catch (e) { console.warn('.env MUSIC_DIR nicht geschrieben:', e.message); }
 }
 
-function storageHelper(cmd) {
+function storageHelper(cmd, timeout = 40000) {
   const { execSync } = require('child_process');
   try {
-    execSync(cmd, { timeout: 30000, stdio: 'pipe' });
+    execSync(cmd, { timeout, stdio: 'pipe' });
     return true;
   } catch (e) {
     const out = String((e.stdout || '') + (e.stderr || '') + ' ' + (e.message || ''));
@@ -242,19 +242,19 @@ router.post('/storage/mount', (req, res) => {
       if (!share) throw new Error('Freigabe-Name fehlt');
       const src = `//${server}/${share}`;                     // Erst berechnen — keine verschachtelte Template-Interpolation!
       const mountCmd = `sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q(src)}' '${q(mp)}' ${credArg}`;
-      if (!b.persistent) storageHelper(mountCmd);
+      if (!b.persistent) storageHelper(mountCmd, 60000);
       else {
         const fstabCmd = `sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(src)}' '${q(mp)}' smb ${credArg}`;
-        storageHelper(fstabCmd);
-        storageHelper(mountCmd);
+        storageHelper(fstabCmd, 20000);
+        storageHelper(mountCmd, 60000);
       }
     } else {
       const mountCmd = `sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`;
-      if (!b.persistent) storageHelper(mountCmd);
+      if (!b.persistent) storageHelper(mountCmd, 60000);
       else {
         const fstabCmd = `sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(server)}' '${q(mp)}' nfs`;
-        storageHelper(fstabCmd);
-        storageHelper(mountCmd);
+        storageHelper(fstabCmd, 20000);
+        storageHelper(mountCmd, 60000);
       }
     }
 
