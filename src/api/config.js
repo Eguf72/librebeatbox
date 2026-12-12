@@ -7,6 +7,8 @@ const express = require('express');
 const router = express.Router();
 const os = require('os');
 const fs = require('fs');
+const path = require('path');
+const SourcesManager = require('../sources/sources');
 
 // Audio output info (lazy loaded, fails gracefully)
 function getAudioInfo() {
@@ -135,6 +137,130 @@ router.get('/network', (req, res) => {
     res.status(500).json({ status: 'error', message: error.message });
   }
 });
+
+// ── Speicher: Musik-Ordner + Netzwerk-Mounts (SMB/NFS via NOPASSWD-Helper) ──
+function listNetMounts() {
+  try {
+    return fs.readFileSync('/proc/mounts', 'utf8').split('\n')
+      .filter((l) => l.includes(' cifs ') || l.includes(' nfs'))
+      .map((l) => { const p = l.split(' '); return { source: p[0], mountPoint: p[1], type: p[2] }; });
+  } catch (e) { return []; }
+}
+
+function updateEnvMusicDir(p) {
+  try {
+    const envPath = path.join(__dirname, '..', '..', '.env');
+    let txt = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
+    const re = /(^|\n)MUSIC_DIR=.*?(\n|$)/;
+    txt = re.test(txt) ? txt.replace(re, `$1MUSIC_DIR=${p}\n`) : (txt + (txt.endsWith('\n') ? '' : '\n') + `MUSIC_DIR=${p}\n`);
+    fs.writeFileSync(envPath, txt, 'utf8');
+  } catch (e) { console.warn('.env MUSIC_DIR nicht geschrieben:', e.message); }
+}
+
+function storageHelper(cmd) {
+  const { execSync } = require('child_process');
+  try {
+    execSync(cmd, { timeout: 30000, stdio: 'pipe' });
+    return true;
+  } catch (e) {
+    const out = String((e.stdout || '') + (e.stderr || '') + ' ' + (e.message || ''));
+    const HELPER = 'sudo install -m 0755 /opt/librebeatbox/scripts/storage.sh /usr/local/bin/librebeatbox-storage && echo "oliver ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-storage" | sudo tee /etc/sudoers.d/2-librebeatbox-storage && sudo chmod 0440 /etc/sudoers.d/2-librebeatbox-storage';
+    if (e.status === 127 || e.status === 126 || /command not found/i.test(out)) {
+      throw new Error('Storage-Helper fehlt — auf dem Pi einmal: ' + HELPER);
+    }
+    if (/password|required|not allowed/i.test(out) || e.status === 1) {
+      throw new Error('Sudo-Freigabe für den Storage-Helper fehlt — auf dem Pi einmal: ' + HELPER);
+    }
+    throw new Error(out.split('\n').filter(Boolean).pop() || 'Mount fehlgeschlagen');
+  }
+}
+
+function localSource() {
+  try { return SourcesManager.getInstance().sources.local || null; } catch (e) { return null; }
+}
+
+function rescanLocal() {
+  const l = localSource();
+  if (l && l.scanDefaultPaths) l.scanDefaultPaths();
+}
+
+router.get('/storage', (req, res) => {
+  const l = localSource();
+  res.json({
+    status: 'success',
+    musicDir: process.env.MUSIC_DIR || '',
+    scanPaths: (l && l.paths) || [],
+    mounts: listNetMounts(),
+  });
+});
+
+router.post('/storage/music-dir', (req, res) => {
+  try {
+    const p = String((req.body && req.body.path) || '').trim();
+    if (!p || !p.startsWith('/')) throw new Error('Pfad muss mit / beginnen');
+    if (!fs.existsSync(p)) throw new Error('Ordner nicht gefunden: ' + p);
+    process.env.MUSIC_DIR = p;
+    updateEnvMusicDir(p);
+    rescanLocal();
+    const l = localSource();
+    res.json({ status: 'success', musicDir: p, scanPaths: (l && l.paths) || [], message: 'Musik-Ordner übernommen und Quellen neu gescannt' });
+  } catch (error) { res.status(400).json({ status: 'error', message: error.message }); }
+});
+
+router.post('/storage/mount', (req, res) => {
+  try {
+    const b = req.body || {};
+    const type = b.type === 'nfs' ? 'nfs' : 'smb';
+    const server = String(b.server || '').trim();
+    const share = String(b.share || '').replace(/^\/+|\/+$/g, '');
+    const mp = String(b.mountPoint || '').trim() || '/media/pi/musik';
+    const q = (v) => String(v).replace(/'/g, "'\\''");
+    if (!server) throw new Error('Server fehlt');
+    if (!mp.startsWith('/')) throw new Error('Einhängepunkt muss mit / beginnen');
+
+    let credArg = "''";
+    let credPath = null;
+    if (type === 'smb' && (b.username || b.password)) {
+      credPath = path.join(__dirname, '..', '..', 'data', '.smb-pw');
+      let cred = `username=${b.username || 'guest'}\n`;
+      if (b.password) cred += `password=${b.password}\n`;
+      if (b.domain) cred += `domain=${b.domain}\n`;
+      fs.writeFileSync(credPath, cred, 'utf8');
+      fs.chmodSync(credPath, 0o600);
+      credArg = q(credPath);
+    }
+
+    if (type === 'smb') {
+      if (!share) throw new Error('Freigabe-Name fehlt');
+      if (!b.persistent) storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q('//${server}/${share}')}' '${q(mp)}' ${credArg}`);
+      else storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage fstab '${q('//${server}/${share}')}' '${q(mp)}' smb ${credArg}`)
+           && storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-smb '${q('//${server}/${share}')}' '${q(mp)}' ${credArg}`);
+    } else {
+      if (!b.persistent) storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`);
+      else storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage fstab '${q(server)}' '${q(mp)}' nfs`)
+           && storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage mount-nfs '${q(server)}' '${q(mp)}'`);
+    }
+
+    rescanLocal();
+    res.json({
+      status: 'success',
+      mounts: listNetMounts(),
+      message: `${type.toUpperCase()}-Ordner verbunden — Quellen neu gescannt`,
+    });
+  } catch (error) { res.status(400).json({ status: 'error', message: error.message }); }
+});
+
+router.post('/storage/unmount', (req, res) => {
+  try {
+    const mp = String((req.body && req.body.mountPoint) || '').trim();
+    if (!mp.startsWith('/')) throw new Error('Einhängepunkt muss mit / beginnen');
+    storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage umount '${q2(mp)}'`);
+    if (req.body && req.body.removePersistent) storageHelper(`sudo -n /usr/local/bin/librebeatbox-storage fstab-remove '${q2(mp)}'`);
+    rescanLocal();
+    res.json({ status: 'success', mounts: listNetMounts(), message: 'Netzwerk-Ordner getrennt' });
+  } catch (error) { res.status(400).json({ status: 'error', message: error.message }); }
+});
+function q2(v) { return String(v).replace(/'/g, "'\\''"); }
 
 // GET /api/config/active-source - Active source info
 router.get('/active-source', (req, res) => {

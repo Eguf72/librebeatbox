@@ -168,6 +168,22 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .gpio-row select:focus { border-color: rgba(122,71,239,0.6); }
 .gnd-hint { font-size: 12px; color: var(--text-dim); }
 .gnd-hint b { color: var(--accent-2); }
+
+/* Speicher: Eingaben + Mount-Zeilen */
+.set-input {
+  flex: 1; min-width: 0;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: 13px;
+  outline: none;
+}
+.set-input:focus { border-color: rgba(122,71,239,0.6); }
+.persist-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.kv small { color: var(--text-dim); font-size: 11px; }
+#storage-mounts .chip { flex-shrink: 0; }
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
 .set-pane.hidden { display: none !important; }
 .set-head .chip { flex-shrink: 0; }

@@ -561,6 +561,21 @@ EOF
         warn "Power-Sudoers-Validierung fehlgeschlagen — Neustart-Button ohne Wirkung"
       fi
     fi
+    # Storage-Helper (Netzwerk-Ordner für Musik: SMB/NFS mounten/trennen)
+    if [ -f "$INSTALL_DIR/scripts/storage.sh" ]; then
+      apt-get install -y -qq cifs-utils nfs-common >/dev/null 2>&1 || \
+        warn "cifs-utils/nfs-common nicht installiert — SMB/NFS-Mounts evtl. nicht möglich"
+      install -m 0755 "$INSTALL_DIR/scripts/storage.sh" /usr/local/bin/librebeatbox-storage
+      printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-storage\n' "$SERVICE_USER" \
+        > /etc/sudoers.d/2-librebeatbox-storage
+      chmod 0440 /etc/sudoers.d/2-librebeatbox-storage
+      if visudo -cf /etc/sudoers.d/2-librebeatbox-storage > /dev/null 2>&1; then
+        log "Storage-Helper bereit (Netzwerk-Ordner in Einstellungen → Speicher)"
+      else
+        rm -f /etc/sudoers.d/2-librebeatbox-storage
+        warn "Storage-Sudoers-Validierung fehlgeschlagen — Mount-Button ohne Wirkung"
+      fi
+    fi
   else
     if [ -n "$SYSTEM_ROTATE" ]; then
       warn "rotate-display.sh nicht gefunden — Rotation übersprungen"

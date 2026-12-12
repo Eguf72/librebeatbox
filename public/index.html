@@ -272,6 +272,10 @@
           <span class="menu-icon" data-icon="gpio"></span>
           <span class="menu-label">GPIO</span>
         </button>
+        <button class="menu-card card-r6" data-set-cat="speicher">
+          <span class="menu-icon" data-icon="folder"></span>
+          <span class="menu-label">Speicher</span>
+        </button>
         <button class="menu-card card-r8" data-set-cat="info">
           <span class="menu-icon" data-icon="info"></span>
           <span class="menu-label">Info</span>
@@ -352,6 +356,71 @@
                 <button id="sp-logout" class="chip" title="Abmelden">Abmelden</button>
               </div>
               <p class="rot-hint">Für die Wiedergabe über den Player wird ein <b>Spotify-Premium-Account benötigt</b> (Spotify verlangt Premium für Connect und Playback-Steuerung). Verbinden/Anmelden geschieht im Spotify-Menü — abgemeldet wird hier.</p>
+            </div>
+          </div>
+
+          <div class="set-pane hidden" data-setcat="speicher">
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="folder"></span>Musik-Ordner (lokal / gemountet)</h3>
+              <div class="settings-row-inline">
+                <input id="storage-music-dir" class="set-input" type="text"
+                       placeholder="/media/pi/musik" autocomplete="off" enterkeyhint="go">
+                <button id="btn-storage-musicdir" class="chip chip-primary">Übernehmen</button>
+              </div>
+              <p class="rot-hint">Ordnerpfad, in dem die Musik liegt (USB-Stick, SD-Karte oder gemounteter Netzwerk-Ordner). Er wird inkl. Unterordner durchsucht und umgehend neu geladen.</p>
+              <div id="storage-scanpaths" class="kv-list"></div>
+            </div>
+
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="refresh"></span>Aktive Netzwerk-Mounts</h3>
+              <div id="storage-mounts" class="kv-list">Lade…</div>
+            </div>
+
+            <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="wifi"></span>Netzwerk-Ordner verbinden</h3>
+              <div class="gpio-rows">
+                <div class="gpio-row">
+                  <span class="g-label">Typ</span>
+                  <select id="storage-type">
+                    <option value="smb">SMB/CIFS (Windows-Freigabe, NAS)</option>
+                    <option value="nfs">NFS (Linux/Unix-Freigabe)</option>
+                  </select>
+                </div>
+                <div class="gpio-row">
+                  <span class="g-label">Server</span>
+                  <input id="storage-server" class="set-input" type="text" placeholder="192.168.2.10 oder nas.local" autocomplete="off">
+                </div>
+                <div class="gpio-row" id="row-storage-share">
+                  <span class="g-label">Freigabe</span>
+                  <input id="storage-share" class="set-input" type="text" placeholder="z. B. musik oder Media" autocomplete="off">
+                </div>
+                <div class="gpio-row" id="row-storage-user">
+                  <span class="g-label">Benutzer</span>
+                  <input id="storage-user" class="set-input" type="text" placeholder="leer = Gast-Zugang" autocomplete="off">
+                </div>
+                <div class="gpio-row" id="row-storage-pass">
+                  <span class="g-label">Passwort</span>
+                  <input id="storage-pass" class="set-input" type="password" placeholder="leer = ohne Passwort" autocomplete="off">
+                </div>
+                <div class="gpio-row" id="row-storage-domain">
+                  <span class="g-label">Arbeitsgr.</span>
+                  <input id="storage-domain" class="set-input" type="text" placeholder="optional (z. B. WORKGROUP)" autocomplete="off">
+                </div>
+                <div class="gpio-row">
+                  <span class="g-label">Einhängen</span>
+                  <input id="storage-mountpoint" class="set-input" type="text" value="/media/pi/musik" autocomplete="off">
+                </div>
+                <div class="gpio-row">
+                  <span class="g-label">Beim Boot</span>
+                  <label class="persist-row"><input type="checkbox" id="storage-persistent" checked> automatisch verbinden (rebootfest)</label>
+                </div>
+              </div>
+              <div class="settings-row-inline">
+                <button id="btn-storage-mount" class="chip chip-primary">Verbinden</button>
+                <button id="btn-storage-unmount" class="chip">Trennen</button>
+              </div>
+              <p class="rot-hint">SMB/CIFS und NFS werden vom Installer vorbereitet (cifs-utils/nfs-common).
+                Gemountete Ordner unter <b>/media/pi/…</b> werden automatisch als Musikquellen gescannt.</p>
             </div>
           </div>
 

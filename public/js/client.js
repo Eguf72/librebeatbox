@@ -1254,6 +1254,66 @@
     }
   }
 
+  // ── Speicher: Musik-Ordner + Netzwerk-Mounts ──
+  async function loadStorage() {
+    try {
+      const d = await api('/api/config/storage');
+      const dirInput = $('#storage-music-dir');
+      if (dirInput) dirInput.value = d.musicDir || (d.scanPaths && d.scanPaths[0]) || '';
+      const paths = $('#storage-scanpaths');
+      if (paths) kv('storage-scanpaths', [['Durchsuchte Ordner', (d.scanPaths || []).join(' · ') || 'keine']]);
+      const mounts = $('#storage-mounts');
+      if (mounts) {
+        mounts.innerHTML = (d.mounts && d.mounts.length)
+          ? d.mounts.map((m) => `
+              <div class="kv"><span class="k">${esc(m.source)}<br><small>${esc(m.type)} · ${esc(m.mountPoint)}</small></span>
+                <button class="chip" data-storage-unmount="${esc(m.mountPoint)}">Trennen</button></div>`).join('')
+          : '<div class="list-hint">Noch keine Netzwerk-Ordner verbunden.</div>';
+      }
+    } catch (e) {
+      const mounts = $('#storage-mounts');
+      if (mounts) mounts.innerHTML = `<div class="list-hint">❌ ${esc(e.message || e)}</div>`;
+    }
+  }
+
+  async function storageMount(action) {
+    const type = $('#storage-type').value;
+    const server = $('#storage-server').value.trim();
+    const mp = $('#storage-mountpoint').value.trim() || '/media/pi/musik';
+    try {
+      if (action === 'mount') {
+        const body = {
+          type,
+          server,
+          persistent: !!($('#storage-persistent') || {}).checked,
+          mountPoint: mp,
+          username: ($('#storage-user') || {}).value || '',
+          password: ($('#storage-pass') || {}).value || '',
+          domain: ($('#storage-domain') || {}).value || '',
+        };
+        if (type === 'smb') body.share = ($('#storage-share') || {}).value.trim();
+        const r = await api('/api/config/storage/mount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        toast(r.message || 'Verbunden ✓', 'ok');
+        try { await api('/api/local/scan', { method: 'POST' }); } catch (e) { /* Scan best effort */ }
+        loadStorage();
+      } else {
+        const r = await api('/api/config/storage/unmount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mountPoint: mp }),
+        });
+        toast(r.message || 'Getrennt', 'ok');
+        loadStorage();
+      }
+    } catch (e) {
+      toast(e.message || 'Fehlgeschlagen', 'err');
+    }
+  }
+
   function setSetCat(cat) {
     state.setCat = cat;
     const menu = $('#settings-menu');
@@ -1264,6 +1324,7 @@
     if (t) t.textContent = (SET_CATS[cat] || {}).title || 'Einstellungen';
     $$('#settings-panes .set-pane').forEach((g) => g.classList.toggle('hidden', g.dataset.setcat !== cat));
     if (cat === 'gpio') loadGpioConfig();
+    if (cat === 'speicher') loadStorage();
     const bb = $('#btn-sp-back');
     if (bb) bb.classList.remove('hidden');
   }
@@ -1282,6 +1343,7 @@
     refreshSystemRotation();
     refreshOskMode();
     loadGpioConfig();   // GPIO-Belegung laden (Pane erscheint bei Bedarf)
+    loadStorage();      // Speicher-Zustand (Musik-Ordner + Mounts)
     // Audio-Ausgabe
     api('/api/config/audio').then((data) => {
       const a = data.audio || {};
@@ -1543,6 +1605,47 @@
         await saveGpioConfig(d.defaults || []);
       } catch (e) {
         toast(e.message || 'Voreinstellung fehlgeschlagen', 'err');
+      }
+    });
+
+    // Speicher: Musik-Ordner + Mount/Trennen + Typ-Sichtbarkeit
+    const mDir = $('#btn-storage-musicdir');
+    if (mDir) mDir.addEventListener('click', async () => {
+      const p = ($('#storage-music-dir') || {}).value || '';
+      try {
+        const r = await api('/api/config/storage/music-dir', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: p }),
+        });
+        if (r.scanPaths) kv('storage-scanpaths', [['Durchsuchte Ordner', r.scanPaths.join(' · ')]]);
+        toast(r.message || 'Musik-Ordner übernommen', 'ok');
+      } catch (e) {
+        toast(e.message || 'Fehlgeschlagen', 'err');
+      }
+    });
+    const smount = $('#btn-storage-mount');
+    if (smount) smount.addEventListener('click', () => storageMount('mount'));
+    const sumount = $('#btn-storage-unmount');
+    if (sumount) sumount.addEventListener('click', () => storageMount('unmount'));
+    const stype = $('#storage-type');
+    if (stype) stype.addEventListener('change', () => {
+      const nfs = stype.value === 'nfs';
+      ['row-storage-share', 'row-storage-user', 'row-storage-pass', 'row-storage-domain'].forEach((id) => {
+        const row = $('#' + id);
+        if (row) row.classList.toggle('hidden', nfs);
+      });
+      const sv = $('#storage-server');
+      if (sv && !sv.value) sv.placeholder = nfs ? '192.168.2.10:/pfad/zum/ordner' : '192.168.2.10 oder nas.local';
+    });
+    // Unmount-Knöpfe in den aktiven Mount-Zeilen (Delegation)
+    const sMounts = $('#storage-mounts');
+    if (sMounts) sMounts.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-storage-unmount]');
+      if (b) {
+        const mpEl = $('#storage-mountpoint');
+        if (mpEl) mpEl.value = b.dataset.storageUnmount;
+        storageMount('unmount');
       }
     });
 
