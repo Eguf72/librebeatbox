@@ -210,6 +210,26 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .card-sp-queue::after   { background: #ffd166; }
 .card-sp-search::after  { background: #f538e0; }
 
+/* Radio-Kacheln (Farbzyklus für die 12 Kategorien) */
+.card-r1 .menu-icon { color: #ff6b6b; }  .card-r1::after  { background: #ff6b6b; }
+.card-r2 .menu-icon { color: #2fbfb4; }  .card-r2::after  { background: #2fbfb4; }
+.card-r3 .menu-icon { color: #7a47ef; }  .card-r3::after  { background: #7a47ef; }
+.card-r4 .menu-icon { color: #ffd166; }  .card-r4::after  { background: #ffd166; }
+.card-r5 .menu-icon { color: #4ea1ff; }  .card-r5::after  { background: #4ea1ff; }
+.card-r6 .menu-icon { color: #1ed760; }  .card-r6::after  { background: #1ed760; }
+.card-r7 .menu-icon { color: #f538e0; }  .card-r7::after  { background: #f538e0; }
+.card-r8 .menu-icon { color: #ff9d4e; }  .card-r8::after  { background: #ff9d4e; }
+.card-r1::after, .card-r2::after, .card-r3::after, .card-r4::after,
+.card-r5::after, .card-r6::after, .card-r7::after, .card-r8::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+}
+
+/* Station-Kachel (Gross-Ansicht): Favoriten-Stern oben rechts */
+.sp-tile { position: relative; }
+.sp-tile .star-btn { position: absolute; top: 10px; right: 10px; z-index: 2; opacity: 0.9; }
+.sp-tile .star-btn svg { width: 22px; height: 22px; }
+.sp-tile .sp-cover-ph svg { width: 40px; height: 40px; }
+
 /* ── ③ Spotify-Listenansichten ── */
 
 /* ── ③ Spotify-Listenansichten ── */
@@ -217,7 +237,7 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .sp-mode-row .ctl { width: 36px; height: 36px; }
 .sp-mode-row .ctl svg { width: 18px; height: 18px; }
 
-#spotify-list.sp-grid3 {
+.item-list.sp-grid3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;

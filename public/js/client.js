@@ -34,6 +34,8 @@
     localDir: '',
     stations: [],
     radioTag: '',        // aktueller Genre-Filter ('' = Top)
+    radioCat: 'menu',    // Radio-Kachelmenü: 'menu' | '' | 'fav' | 'search' | <tag>
+    radioView: 'liste',  // Ansicht: liste | duo | gross
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
     sp: { tab: 'menu', view: 'liste', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start, Ansicht: Liste)
@@ -97,9 +99,13 @@
     const el = $('#screen-' + name);
     if (!el) return;   // unbekannter Screen (z. B. Kachel ohne data-nav) → nichts verstecken!
 
-    // Kategorien-Zurück-Button (Topbar) nur im Spotify-Kategorie-View
+    // Kategorien-Zurück-Button (Topbar) im Spotify- ODER Radio-Kategorie-View
     const spbb = $('#btn-sp-back');
-    if (spbb) spbb.classList.toggle('hidden', !(name === 'spotify' && state.sp.tab !== 'menu'));
+    if (spbb) {
+      const inCatView = (name === 'spotify' && state.sp.tab !== 'menu')
+        || (name === 'radio' && state.radioCat !== 'menu');
+      spbb.classList.toggle('hidden', !inCatView);
+    }
 
     $$('.screen').forEach((s) => s.classList.add('hidden'));
     el.classList.remove('hidden');
@@ -488,24 +494,74 @@
   }
 
   async function radioOpen() {
-    // Erst Cache (schnell), sonst Top-Liste frisch holen
-    if (state.stations.length) {
-      renderRadio(state.stations);
-      renderFavs();
+    // Kachelmenü ist Start — Inhalte laden erst beim Kachel-Klick
+    if (state.radioCat !== 'menu') {
+      if (state.radioCat === 'fav') renderFavs(); else radioSearchTag(state.radioCat);
       return;
     }
-    $('#radio-count').textContent = 'lade…';
-    $('#radio-list').innerHTML = '<div class="list-hint">📡 Verbinde mit Radio-Browser …</div>';
-    try {
-      const data = await api('/api/radio/fetch', { method: 'POST' }, 20000);
-      state.stations = data.stations || [];
-      renderRadio(state.stations);
-      renderFavs();
-    } catch (e) {
-      $('#radio-list').innerHTML = `<div class="list-hint">Stations-DB nicht erreichbar.<br>${esc(e.message)}</div>`;
-      $('#radio-count').textContent = 'offline';
-      renderFavs();
+    if (!state.stations.length) {
+      // Stationen vorwärmen (Cache oder frisch) — Liste erscheint bei Klick
+      try { const data = await api('/api/radio/fetch', { method: 'POST' }, 20000); state.stations = data.stations || []; } catch (e) { /* offline — Tiles bleiben */ }
     }
+  }
+
+  const RADIO_CATS = {
+    '':        { title: 'Top-Stationen' },
+    fav:       { title: 'Favoriten' },
+    search:    { title: 'Suche' },
+    jazz:      { title: 'Jazz' },
+    classical: { title: 'Klassik' },
+    pop:       { title: 'Pop' },
+    rock:      { title: 'Rock' },
+    chillout:  { title: 'Chillout' },
+    '80s':     { title: '80er' },
+    oldies:    { title: 'Oldies' },
+    news:      { title: 'News' },
+    electro:   { title: 'Electro' },
+  };
+
+  function paintRadioMode() {
+    $$('#radio-mode .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.mode === state.radioView));
+  }
+
+  function radioSetCat(cat) {
+    state.radioCat = cat;
+    try {
+      $('#radio-menu').classList.add('hidden');
+      $('#radio-view').classList.remove('hidden');
+      $('#radio-view-title').textContent = (RADIO_CATS[cat] || {}).title || 'Radio';
+      $('#radio-search-row').classList.toggle('hidden', cat !== 'search');
+      $('#radio-search').value = '';
+      $('#radio-clear').classList.add('hidden');
+      const bb = $('#btn-sp-back');
+      if (bb) bb.classList.remove('hidden');
+    } catch (e) {
+      toast('Radio-Kategorie fehlgeschlagen: ' + (e.message || e), 'err');
+    }
+    paintRadioMode();
+    if (cat === 'search') {
+      $('#radio-list').innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
+    } else if (cat === 'fav') {
+      renderFavs();
+    } else {
+      radioSearchTag(cat);
+    }
+  }
+
+  function radioBackToMenu() {
+    state.radioCat = 'menu';
+    $('#radio-view').classList.add('hidden');
+    $('#radio-menu').classList.remove('hidden');
+    const bb = $('#btn-sp-back');
+    if (bb) bb.classList.add('hidden');
+  }
+
+  function setRadioView(mode) {
+    state.radioView = mode;
+    try { localStorage.setItem('lb.radio.view', mode); } catch (e) { /* egal */ }
+    paintRadioMode();
+    if (state.radioCat === 'fav') renderFavs();
+    else if (state.radioItems) renderRadio(state.radioItems);
   }
 
   async function radioSearchTag(tag) {
@@ -555,46 +611,65 @@
     }, 550);
   }
 
-  function stationRow(s, ctxKey) {
+  function stationRow(s, ctxKey, mode) {
     const fav = isFav(s.id);
     const sub = [s.category, s.country, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
+    const attr = `data-station="${esc(s.id)}" data-url="${esc(s.url || '')}" data-name="${esc(s.name)}" data-ctx="${ctxKey}"`;
+    const star = ctxKey === 'fav'
+      ? `<span class="star-btn filled" data-unfav="${esc(s.id)}" title="Favorit entfernen">${LB.get('starFill')}</span>`
+      : `<span class="star-btn" data-fav="${esc(s.id)}" title="Favorit">${LB.get(fav ? 'starFill' : 'star')}</span>`;
+    if (mode === 'gross') {
+      return `<button class="sp-tile" ${attr}>
+        ${coverHTML(s.favicon, true)}
+        ${star}
+        <span class="sp-tile-title">${esc(s.name)}</span>
+        <span class="sp-tile-sub">${esc(s.category || 'Livestream')}</span>
+      </button>`;
+    }
+    if (mode === 'duo') {
+      return `<button class="list-item sp-duo" ${attr}>
+        ${coverHTML(s.favicon)}
+        <span class="li-main">
+          <span class="li-title">${esc(s.name)}</span>
+          <span class="li-sub">${esc(sub || 'Livestream')}</span>
+        </span>
+        ${star}
+        <span class="li-badge">${esc((s.category || 'Live').slice(0, 9))}</span>
+      </button>`;
+    }
     return `
-      <button class="list-item" data-station="${esc(s.id)}" data-url="${esc(s.url || '')}" data-name="${esc(s.name)}" data-ctx="${ctxKey}">
+      <button class="list-item" ${attr}>
         <span class="li-icon">${LB.get('radio')}</span>
         <span class="li-main">
           <span class="li-title">${esc(s.name)}</span>
           <span class="li-sub">${esc(sub || 'Livestream')}</span>
         </span>
-        <span class="star-btn" data-fav="${esc(s.id)}" title="Favorit">${LB.get(fav ? 'starFill' : 'star')}</span>
+        ${star}
         <span class="li-badge">${esc((s.category || 'Live').slice(0, 9))}</span>
       </button>`;
   }
 
   function renderRadio(arr) {
     state.radioItems = arr;
-    $('#radio-count').textContent = `${arr.length} Stationen`;
+    const mode = state.radioView || 'liste';
+    const count = $('#radio-count');
+    if (count) count.textContent = `${arr.length} Stationen`;
     const list = $('#radio-list');
+    list.classList.toggle('sp-grid3', mode === 'gross');
     list.innerHTML = arr.length
-      ? arr.map((s) => stationRow(s, 'main')).join('')
+      ? arr.map((s) => stationRow(s, 'main', mode)).join('')
       : '<div class="list-hint">Keine Stationen in dieser Kategorie.</div>';
-    renderFavs();
   }
 
   function renderFavs() {
-    const box = $('#radio-fav-list');
-    if (!state.favs.length) { box.classList.add('hidden'); return; }
-    box.classList.remove('hidden');
-    box.innerHTML =
-      '<h3 class="fav-title">' + LB.get('starFill') + 'Favoriten</h3>' +
-      state.favs.map((s) => `
-        <button class="list-item fav-row" data-station="${esc(s.id)}" data-url="${esc(s.url)}" data-name="${esc(s.name)}" data-ctx="fav">
-          <span class="li-icon">${LB.get('radio')}</span>
-          <span class="li-main">
-            <span class="li-title">${esc(s.name)}</span>
-            <span class="li-sub">${esc(s.category || 'Livestream')}</span>
-          </span>
-          <span class="star-btn filled" data-unfav="${esc(s.id)}" title="Favorit entfernen">${LB.get('starFill')}</span>
-        </button>`).join('');
+    // Favoriten sind eine eigene Radio-Kachel — nur dort rendern
+    if (state.radioCat !== 'fav') return;
+    const list = $('#radio-list');
+    const mode = state.radioView || 'liste';
+    list.classList.toggle('sp-grid3', mode === 'gross');
+    list.innerHTML = state.favs.length
+      ? state.favs.map((s) => stationRow(s, 'fav', mode)).join('')
+      : '<div class="list-hint">Noch keine Favoriten — tippe bei einer Station auf den ★.</div>';
   }
 
   async function radioPlay(item) {
@@ -1077,16 +1152,16 @@
     $('#radio-search').addEventListener('search', (e) => radioSearch(e.target.value.trim()));
     $('#radio-clear').addEventListener('click', () => radioSearchTag(''));
 
-    $$('#radio-tags .tag-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        $$('#radio-tags .tag-chip').forEach((c) => c.classList.toggle('active', c === chip));
-        radioSearchTag(chip.dataset.tag);
-      });
-      chip.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        $$('#radio-tags .tag-chip').forEach((c) => c.classList.toggle('active', c === chip));
-        radioSearchTag(chip.dataset.tag);
-      }, { passive: false });
+    // Radio-Kachelmenü + Zurück + Ansicht-Umschalter
+    const radioMenu = $('#radio-menu');
+    if (radioMenu) radioMenu.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-radio-cat]');
+      if (t) radioSetCat(t.dataset.radioCat);
+    });
+    const radioMode = $('#radio-mode');
+    if (radioMode) radioMode.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (b) setRadioView(b.dataset.mode);
     });
 
     const radioRowClick = (e) => {
@@ -1116,7 +1191,6 @@
       }
     };
     $('#radio-list').addEventListener('click', radioRowClick);
-    $('#radio-fav-list').addEventListener('click', radioRowClick);
 
     // Player-Steuerung
     $('#btn-play-pause').addEventListener('click', togglePlayPause);
@@ -1415,6 +1489,8 @@
       .replace(/[ ]?rot-[0-9]+/g, '').trim();
     // Gespeicherte Spotify-Listenansicht wiederherstellen
     try { state.sp.view = localStorage.getItem('lb.sp.view') || 'liste'; } catch (e) {}
+    // Gespeicherte Radio-Listenansicht wiederherstellen
+    try { state.radioView = localStorage.getItem('lb.radio.view') || 'liste'; } catch (e) {}
     showScreen('home');
     connect();
 

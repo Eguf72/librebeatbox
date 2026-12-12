@@ -92,6 +92,7 @@ class RadioSource extends EventEmitter {
       codec: rb.codec || '',
       bitrate: rb.bitrate || 0,
       clicks: rb.clickcount || 0,
+      favicon: rb.favicon || '',
     };
   }
 

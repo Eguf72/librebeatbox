@@ -65,34 +65,77 @@
 
     <!-- ── INTERNET RADIO ── -->
     <section id="screen-radio" class="screen hidden">
-      <div class="screen-toolbar">
-        <div class="search-row">
+      <!-- Kachelmenü (Spotify-Design) -->
+      <div id="radio-menu" class="menu-grid sp-menu-grid">
+        <button class="menu-card card-spotify" data-radio-cat="">
+          <span class="menu-icon" data-icon="radio"></span>
+          <span class="menu-label">Top-Stationen</span>
+        </button>
+        <button class="menu-card card-r4" data-radio-cat="fav">
+          <span class="menu-icon" data-icon="star"></span>
+          <span class="menu-label">Favoriten</span>
+        </button>
+        <button class="menu-card card-sp-search" data-radio-cat="search">
+          <span class="menu-icon" data-icon="search"></span>
+          <span class="menu-label">Suche</span>
+        </button>
+        <button class="menu-card card-r5" data-radio-cat="news">
+          <span class="menu-icon" data-icon="speaker"></span>
+          <span class="menu-label">News</span>
+        </button>
+        <button class="menu-card card-r6" data-radio-cat="jazz">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Jazz</span>
+        </button>
+        <button class="menu-card card-r3" data-radio-cat="classical">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Klassik</span>
+        </button>
+        <button class="menu-card card-r8" data-radio-cat="pop">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Pop</span>
+        </button>
+        <button class="menu-card card-r1" data-radio-cat="rock">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Rock</span>
+        </button>
+        <button class="menu-card card-r2" data-radio-cat="chillout">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Chillout</span>
+        </button>
+        <button class="menu-card card-r4" data-radio-cat="80s">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">80er</span>
+        </button>
+        <button class="menu-card card-r7" data-radio-cat="oldies">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Oldies</span>
+        </button>
+        <button class="menu-card card-r6" data-radio-cat="electro">
+          <span class="menu-icon" data-icon="music"></span>
+          <span class="menu-label">Electro</span>
+        </button>
+      </div>
+
+      <!-- Kategorie-Ansicht -->
+      <div id="radio-view" class="hidden">
+        <div class="sp-view-head">
+          <span id="radio-view-title" class="sp-view-title">–</span>
+          <span id="radio-count" class="chip chip-passive">–</span>
+          <div class="sp-mode-row" id="radio-mode" title="Ansicht">
+            <button class="ctl" data-mode="liste" title="Liste"><span data-icon="listv"></span></button>
+            <button class="ctl" data-mode="duo" title="Zeilen mit Logo"><span data-icon="duov"></span></button>
+            <button class="ctl" data-mode="gross" title="Große Logos (3-spaltig)"><span data-icon="gridv"></span></button>
+          </div>
+        </div>
+        <div class="search-row hidden" id="radio-search-row">
           <input id="radio-search" class="search-input" type="text"
                  placeholder="Station suchen…" autocomplete="off" enterkeyhint="search">
           <button id="radio-clear" class="chip chip-icon hidden" title="Suche löschen">✕</button>
         </div>
-        <span id="radio-count" class="chip chip-passive">–</span>
-      </div>
-
-      <div class="tag-row" id="radio-tags">
-        <button class="tag-chip active" data-tag="">Top</button>
-        <button class="tag-chip" data-tag="jazz">Jazz</button>
-        <button class="tag-chip" data-tag="classical">Klassik</button>
-        <button class="tag-chip" data-tag="pop">Pop</button>
-        <button class="tag-chip" data-tag="rock">Rock</button>
-        <button class="tag-chip" data-tag="chillout">Chillout</button>
-        <button class="tag-chip" data-tag="80s">80er</button>
-        <button class="tag-chip" data-tag="oldies">Oldies</button>
-        <button class="tag-chip" data-tag="news">News</button>
-        <button class="tag-chip" data-tag="electro">Electro</button>
-      </div>
-
-      <div id="radio-fav-list" class="fav-group hidden">
-        <h3 class="fav-title"><span data-icon="starFill"></span>Favoriten</h3>
-      </div>
-
-      <div id="radio-list" class="item-list scroll-y">
-        <div class="list-hint">Lade Stationen…</div>
+        <div id="radio-list" class="item-list scroll-y">
+          <div class="list-hint">Kategorie wählen…</div>
+        </div>
       </div>
     </section>
 
