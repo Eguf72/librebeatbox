@@ -263,10 +263,10 @@ router.post('/storage/unmount', (req, res) => {
 function q2(v) { return String(v).replace(/'/g, "'\\''"); }
 
 // ── Netzwerk-Suche: SMB/NFS-Server im lokalen Netz finden ──
+const net = require('net');
 function _netProbe(ip, port, timeout = 1200) {
   return new Promise((resolve) => {
     try {
-      const net = require('net');
       const s = net.createConnection({ host: ip, port });
       let done = false;
       const fin = (ok) => { if (!done) { done = true; try { s.destroy(); } catch (e) {} resolve(ok); } };
@@ -296,6 +296,32 @@ router.get('/storage/discover', async (req, res) => {
       if (name && (!e.name || e.name === ip)) e.name = name;
       e.types.add(type);
     };
+
+    // 0) Eigenes Subnetz → VOLL-SCAN (SMB 445 / NFS 2049, parallel, ~2 s)
+    //    Findet auch stumme NAS ohne mDNS/NetBIOS — verlässlichste Methode.
+    let subnetBase = null;
+    for (const [iname, addrs] of Object.entries(os.networkInterfaces())) {
+      if (iname.startsWith('lo')) continue;
+      for (const a of addrs || []) {
+        if (a.family === 'IPv4' && !a.internal) { subnetBase = a.address.split('.').slice(0, 3).join('.'); break; }
+      }
+      if (subnetBase) break;
+    }
+    if (subnetBase) {
+      const targets = [];
+      for (let i = 1; i <= 254; i++) targets.push(subnetBase + '.' + i);
+      let idx = 0;
+      const CONC = 96;
+      const worker = async () => {
+        while (idx < targets.length) {
+          const ip = targets[idx++];
+          const [smb, nfs] = await Promise.all([_netProbe(ip, 445, 500), _netProbe(ip, 2049, 500)]);
+          if (smb) add(ip, null, 'SMB', 'Scan');
+          else if (nfs) add(ip, null, 'NFS', 'Scan');
+        }
+      };
+      await Promise.all(Array.from({ length: CONC }, worker));
+    }
 
     // 1) mDNS (avahi): SMB + NFS
     const av = _runSync('avahi-browse', ['-rt', '_smb._tcp'], 4000) + _runSync('avahi-browse', ['-rt', '_nfs._tcp'], 4000);
@@ -330,7 +356,7 @@ router.get('/storage/discover', async (req, res) => {
       const e = seen.get(ip);
       e.types.delete('Host');
       const type = e.types.has('SMB') ? 'SMB' : (e.types.has('NFS') ? 'NFS' : 'Host');
-      if (e.types.size === 0 && e.via === 'ARP') return; // reine ARP-Zufallsgeräte ohne SMB/NFS weglassen
+      if (type === 'Host') return; // Router/Handys ohne SMB/NFS interessieren hier nicht
       found.push({ address: ip, name: e.name || ip, type, via: e.via.trim() });
     });
 
