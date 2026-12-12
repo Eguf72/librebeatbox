@@ -565,12 +565,13 @@
   async function refreshLibStatusKV() {
     try {
       const st = await api('/api/library/status');
+      const prog = (st.progress && st.progress.total) ? ' ' + st.progress.done + '/' + st.progress.total : '';
       kv('library-info', [
         ['Titel', st.tracks],
         ['Playlisten', st.playlists],
         ['Genres', st.genres],
         ['Letzter Scan', st.scannedAt ? new Date(st.scannedAt).toLocaleString('de-DE') : 'noch nie'],
-        ['Status', st.scanning ? 'läuft…' : 'bereit'],
+        ['Status', st.scanning ? ('läuft…' + prog) : 'bereit'],
       ]);
     } catch (e) { kv('library-info', [['Status', 'nicht verfügbar']]); }
   }

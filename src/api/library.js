@@ -27,6 +27,7 @@ router.get('/status', (req, res) => {
   res.json({
     status: 'success',
     scanning: musicLibrary.scanning,
+    progress: musicLibrary.progress || null,
     scannedAt: musicLibrary.db.scannedAt || 0,
     tracks: musicLibrary.db.tracks.length,
     playlists: musicLibrary.db.playlists.length,
