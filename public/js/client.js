@@ -1325,6 +1325,12 @@
     const mp = $('#storage-mountpoint').value.trim() || '/media/pi/musik';
     try {
       if (action === 'mount') {
+        // Eingaben prüfen, BEVOR der Mount läuft (klare Fehler statt Kernel-Meldungen)
+        if (!server) { toast('Bitte die Server-IP des NAS eingeben (oder „Im Netzwerk suchen" antippen)', 'err'); return; }
+        if (type === 'smb' && !($('#storage-share') || {}).value.trim()) {
+          toast('Bitte die Freigabe angeben — „Im Netzwerk suchen" antippen und den NAS-Treffer wählen', 'err');
+          return;
+        }
         const body = {
           type,
           server,

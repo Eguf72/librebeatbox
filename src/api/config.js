@@ -164,14 +164,18 @@ function storageHelper(cmd) {
     return true;
   } catch (e) {
     const out = String((e.stdout || '') + (e.stderr || '') + ' ' + (e.message || ''));
-    const HELPER = 'sudo install -m 0755 /opt/librebeatbox/scripts/storage.sh /usr/local/bin/librebeatbox-storage && echo "oliver ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-storage" | sudo tee /etc/sudoers.d/2-librebeatbox-storage && sudo chmod 0440 /etc/sudoers.d/2-librebeatbox-storage';
-    if (e.status === 127 || e.status === 126 || /command not found/i.test(out)) {
-      throw new Error('Storage-Helper fehlt — auf dem Pi einmal: ' + HELPER);
+    const HELP_CMD = 'sudo install -m 0755 /opt/librebeatbox/scripts/storage.sh /usr/local/bin/librebeatbox-storage && echo "oliver ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-storage" | sudo tee /etc/sudoers.d/2-librebeatbox-storage && sudo chmod 0440 /etc/sudoers.d/2-librebeatbox-storage';
+    // 1) Helper-Binary fehlt
+    if (e.status === 127 || /command not found/i.test(out)) {
+      throw new Error('Storage-Helper fehlt — auf dem Pi einmal: ' + HELP_CMD);
     }
-    if (/password|required|not allowed/i.test(out) || e.status === 1) {
-      throw new Error('Sudo-Freigabe für den Storage-Helper fehlt — auf dem Pi einmal: ' + HELPER);
+    // 2) Sudo selbst weigert sich (Regel fehlt) — NUR dann!
+    if (/a password is required|no tty present|not allowed to execute|not in the sudoers file/i.test(out)) {
+      throw new Error('Sudo-Freigabe für den Storage-Helper fehlt — auf dem Pi einmal: ' + HELP_CMD);
     }
-    throw new Error(out.split('\n').filter(Boolean).pop() || 'Mount fehlgeschlagen');
+    // 3) Echter Fehler vom Mount (Share falsch, Passwort, Netzwerk …) — unverändert weiterreichen!
+    const lines = out.split('\n').filter((l) => l.trim());
+    throw new Error(lines[lines.length - 1] || 'Mount fehlgeschlagen');
   }
 }
 
