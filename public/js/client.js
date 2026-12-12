@@ -36,7 +36,7 @@
     radioTag: '',        // aktueller Genre-Filter ('' = Top)
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
-    sp: { tab: 'playlists', playing: false, cur: null },  // Spotify-Mini-State
+    sp: { tab: 'menu', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start)
   };
 
   // ════════ KURZ-HELFER ════════
@@ -654,15 +654,35 @@
     }
   }
 
-  function spSetTab(tab) {
-    state.sp.tab = tab;
-    $$('#sp-tabs .tag-chip').forEach((c) => c.classList.toggle('active', c.dataset.tab === tab));
-    $('#sp-search-row').classList.toggle('hidden', tab !== 'search');
+  const SP_CATS = {
+    playlists:  { title: 'Playlists' },
+    liked:      { title: 'Gelikte Songs' },
+    recent:     { title: 'Zuletzt gespielt' },
+    top:        { title: 'Top-Titel' },
+    albums:     { title: 'Alben' },
+    audiobooks: { title: 'Hörbücher' },
+    queue:      { title: 'Warteschlange' },
+    search:     { title: 'Suche' },
+  };
+
+  function spSetCat(cat) {
+    state.sp.tab = cat;
+    $('#sp-menu').classList.add('hidden');
+    $('#sp-view').classList.remove('hidden');
+    $('#sp-view-title').textContent = (SP_CATS[cat] || {}).title || 'Spotify';
+    $('#sp-search-row').classList.toggle('hidden', cat !== 'search');
     $('#sp-search').value = '';
-    spLoadTab(tab);
+    spLoadTab(cat);
+  }
+
+  function spBackToMenu() {
+    state.sp.tab = 'menu';
+    $('#sp-view').classList.add('hidden');
+    $('#sp-menu').classList.remove('hidden');
   }
 
   async function spLoadTab(tab) {
+    if (tab === 'menu') return;
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade…</div>';
     try {
@@ -1107,10 +1127,11 @@
     });
     $('#sp-next').addEventListener('click', () =>
       api('/api/streaming/next', { method: 'POST' }).catch((e) => toast(e.message || e, 'err')));
-    $('#sp-tabs').addEventListener('click', (e) => {
-      const c = e.target.closest('[data-tab]');
-      if (c) spSetTab(c.dataset.tab);
+    $('#sp-menu').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-sp-cat]');
+      if (t) spSetCat(t.dataset.spCat);
     });
+    $('#sp-back').addEventListener('click', spBackToMenu);
     $('#sp-search').addEventListener('input', (e) => spSearch(e.target.value));
     $('#spotify-list').addEventListener('click', (e) => {
       const pl = e.target.closest('[data-sp-playlist]');

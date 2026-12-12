@@ -711,6 +711,20 @@ input[type="range"]::-webkit-slider-thumb {
 .sp-now-ctl .ctl { width: 46px; height: 46px; font-size: 18px; }
 .sp-now-ctl .ctl-main { width: 56px; height: 56px; background: #1ed760; color: #08120c; box-shadow: 0 6px 18px rgba(30,215,96,0.35); }
 .sp-now-ctl .ctl-main svg { width: 24px; height: 24px; }
+
+/* Spotify-Kachelmenü (Hauptmenü-Optik, kompakt 4×2) */
+.sp-menu-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 12px 4px 16px;
+}
+.sp-menu-grid .menu-card { padding: 14px 8px; min-height: 104px; }
+.sp-menu-grid .menu-icon svg { width: 34px; height: 34px; }
+.sp-menu-grid .menu-label { font-size: 14px; }
+
+/* Spotify-Ansicht (Titelliste einer Kategorie) */
+.sp-view-head { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }
+.sp-view-title { font-size: 19px; font-weight: 800; letter-spacing: 0.3px; }
 .sp-progress {
   height: 5px;
   border-radius: 3px;
