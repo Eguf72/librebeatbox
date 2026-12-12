@@ -58,10 +58,9 @@ class MusicLibrary extends EventEmitter {
     // Doppelte Pfade raus (schluckt auch Duplikat-Übergaben aus Hooks)
     dirs = [...new Set(dirs || [])];
     if (this.scanning) {
-    if (this.scanning) {
       // laufenden Scan abbrechen — der neue startet automatisch nach dessen Ende
       this._abort = true;
-      this._pendingDirs = dirs || [];
+      this._pendingDirs = dirs;
       console.log('📚 Laufender Scan wird abgebrochen — neuer Scan startet danach automatisch');
       return false;
     }
@@ -69,15 +68,15 @@ class MusicLibrary extends EventEmitter {
     this._pendingDirs = null;
     this.scanning = true;
     const t0 = Date.now();
-    console.log(`📚 Bibliothek-Scan gestartet: ${(dirs || []).join(', ')}`);
+    console.log('📚 Bibliothek-Scan gestartet: ' + (dirs || []).join(', '));
     this._scan(dirs)
       .then((st) => {
         if (st && st.tracks != null) {
-          console.log(`📚 Bibliothek-Scan fertig: ${st.tracks} Titel · ${st.playlists} Playlisten · ${st.genres} Genres in ${Math.round((Date.now() - t0) / 1000)} s`);
+          console.log('📚 Bibliothek-Scan fertig: ' + st.tracks + ' Titel · ' + st.playlists + ' Playlisten · ' + st.genres + ' Genres in ' + Math.round((Date.now() - t0) / 1000) + ' s');
         }
       })
       .catch((e) => {
-        if (e && e.__abort) console.log('📚 Scan abgebrochen (neue Konfiguration übernommen)');
+        if (e && e.__abort) { console.log('📚 Scan abgebrochen (neue Konfiguration übernommen)'); }
         else {
           console.error('📚 Bibliothek-Scan Fehler:', e.message);
           this.emit('progress', { phase: 'error', message: e.message });
