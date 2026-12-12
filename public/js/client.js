@@ -39,7 +39,7 @@
     radioCountry: { code: 'DE', name: 'Deutschland' },  // Landes-Erkennung (IP)
     radioQuery: '',      // aktueller Suchtext
     favs: loadFavs(),    // Favoriten (persistiert)
-    sp: { tab: 'menu', view: 'liste', playing: false, cur: null },  // Spotify-Mini-State (Kachelmenü = Start, Ansicht: Liste)
+    sp: { tab: 'menu', viewKey: null, views: {}, playing: false, cur: null },  // Spotify-Mini-State (viewKey = aktueller Ansichtsspeicher)
   };
 
   // ════════ KURZ-HELFER ════════
@@ -823,8 +823,14 @@
     search:     { title: 'Suche' },
   };
 
+  let spReload = null;   // Lädt die AKTUELLE Ansicht (Kategorie oder Unteransicht) neu
+
   function spSetCat(cat) {
     state.sp.tab = cat;
+    state.sp.viewKey = cat;          // Kategorien-Liste = eigener Speicher
+    spReload = cat === 'search'
+      ? () => spSearch(($('#sp-search').value || '').trim())   // Suche behält die getippte Eingabe
+      : () => spLoadTab(cat);
     try {
       $('#sp-menu').classList.add('hidden');
       $('#sp-view').classList.remove('hidden');
@@ -848,27 +854,28 @@
   }
 
   /* ── Listenansicht: liste | duo (2-zeilig + Cover) | gross (3-spaltige Cover) ── */
-  /* ── Listenansicht PRO KATEGORIE (wie im Dateimanager): Kategorie = eigener Ansichtsspeicher ── */
+  /* ── Listenansicht PRO KATEGORIE + PRO UNTERANSICHT (Dateimanager-Prinzip) ──
+     viewKey = 'albums' (Kategorien-Liste) bzw. 'albums:track:<id>' (einzelnes Album) … */
 
-  /** Spotify: Ansicht der aktuellen Kategorie */
-  function spViewOf(cat) {
+  /** Spotify: Ansicht des aktuellen Kontexts */
+  function spViewOf(key) {
     const map = state.sp.views || (state.sp.views = {});
-    return map[cat] || 'liste';
+    return map[key || state.sp.viewKey || state.sp.tab] || 'liste';
   }
 
   function paintSpMode() {
     $$('#sp-mode .ctl').forEach((b) => {
-      b.classList.toggle('ctl-on', b.dataset.mode === spViewOf(state.sp.tab));
+      b.classList.toggle('ctl-on', b.dataset.mode === spViewOf(state.sp.viewKey));
     });
   }
 
   function setSpView(mode) {
-    const cat = state.sp.tab;
+    const key = state.sp.viewKey || state.sp.tab;
     const map = state.sp.views || (state.sp.views = {});
-    map[cat] = mode;
+    map[key] = mode;
     try { localStorage.setItem('lb.sp.views', JSON.stringify(map)); } catch (e) { /* egal */ }
     paintSpMode();
-    spLoadTab(cat);
+    if (spReload) spReload();   // ANSICHT DES AKTUELLEN KONTEXTS neu rendern (nicht die Kategorie!)
   }
 
   function coverHTML(cover, big) {
@@ -963,34 +970,44 @@
     </button>`;
   }
 
+  /** Unteransichten: eigener Ansichtsspeicher je Album/Hörbuch/Playlist (Dateimanager-Prinzip) */
   async function renderSpAlbumTracks(id, name) {
+    state.sp.viewKey = 'albums:track:' + id;
+    spReload = () => renderSpAlbumTracks(id, name);
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Album…</div>';
     try {
       const data = await api('/api/streaming/albums/' + encodeURIComponent(id) + '/tracks');
       renderSpTracks(data.tracks || [], name);
+      paintSpMode();
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
   }
 
   async function renderSpAudiobookChapters(id, name) {
+    state.sp.viewKey = 'audiobooks:chapters:' + id;
+    spReload = () => renderSpAudiobookChapters(id, name);
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Kapitel…</div>';
     try {
       const data = await api('/api/streaming/audiobooks/' + encodeURIComponent(id) + '/chapters');
       renderSpTracks(data.tracks || [], name);
+      paintSpMode();
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
   }
 
   async function renderSpPlaylistTracks(id, name) {
+    state.sp.viewKey = 'playlists:track:' + id;
+    spReload = () => renderSpPlaylistTracks(id, name);
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Playlist…</div>';
     try {
       const data = await api('/api/streaming/playlists/' + encodeURIComponent(id) + '/tracks');
       renderSpTracks(data.tracks || [], name);
+      paintSpMode();
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
@@ -999,7 +1016,7 @@
   function renderSpTracks(tracks, contextName) {
     state.sp.tracks = tracks;
     const list = $('#spotify-list');
-    const mode = spViewOf(state.sp.tab);
+    const mode = spViewOf(state.sp.viewKey);
     list.classList.toggle('sp-grid3', mode === 'gross');
     const header = contextName ? `<div class="list-hint">${esc(contextName)} · ${tracks.length} Titel</div>` : '';
     list.innerHTML = header + (tracks.length
