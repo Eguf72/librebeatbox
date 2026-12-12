@@ -378,22 +378,34 @@ class StreamingSource extends EventEmitter {
       x.name.localeCompare(y.name, 'de'));
   }
 
-  /** Tracks eines Albums (Feb-2026: Shape items[].item möglich → beide gedeckt) */
+  /** Tracks eines Albums — Feb-2026: Formate variieren (items[].item / items[].track / tracks[]) + Diagnose */
   async albumTracks(id) {
     this.requireConn();
-    let data;
-    try {
-      data = await this._api(`/albums/${encodeURIComponent(id)}/tracks?limit=50`);
-    } catch (e) {
-      const m = String(e.message);
-      if (m.includes('404') || m.includes('Invalid')) {
-        data = await this._api(`/albums/${encodeURIComponent(id)}/items?limit=50`);
-      } else throw e;
+    const eid = encodeURIComponent(id);
+    let data = null;
+    let lastErr = null;
+    for (const p of [`/albums/${eid}/tracks?limit=50`, `/albums/${eid}/items?limit=50`]) {
+      try { data = await this._api(p); break; }
+      catch (e) { lastErr = e; }
     }
-    return (data.items || []).map((v) => {
-      const t = v.track || v.item;
-      return (t && t.uri) ? _trackMap(t) : null;
-    }).filter(Boolean);
+    if (!data) throw (lastErr || new Error('Album nicht abrufbar'));
+    const buckets = [data.items, data.tracks, Array.isArray(data) ? data : null];
+    let rows = [];
+    for (const b of buckets) {
+      if (!Array.isArray(b)) continue;
+      rows = b.map((v) => {
+        const t = (v && (v.track || v.item)) || v;
+        return (t && t.uri) ? _trackMap(t) : null;
+      }).filter(Boolean);
+      if (rows.length) break;
+    }
+    if (!rows.length) {
+      try {
+        console.warn(`[spotify] albumTracks(${id}): leere Erkennung — Rohdaten-Kopf:`,
+          JSON.stringify(data).slice(0, 300));
+      } catch (e) { /*egal*/ }
+    }
+    return rows;
   }
 
   /** Gespeicherte Hörbücher (Feb 2026: /me/audiobooks bleibt) */
@@ -414,27 +426,43 @@ class StreamingSource extends EventEmitter {
     }).filter((a) => a.id);
   }
 
-  /** Kapitel eines Hörbuchs (spotify:chapter URIs → spielbar) */
+  /** Kapitel eines Hörbuchs (spotify:chapter URIs → spielbar) — Format wie albumTracks tolerant */
   async audiobookChapters(id) {
     this.requireConn();
-    let data;
-    try {
-      data = await this._api(`/audiobooks/${encodeURIComponent(id)}/chapters?limit=50`);
-    } catch (e) {
-      const m = String(e.message);
-      if (m.includes('404')) return [];
-      throw e;
+    const eid = encodeURIComponent(id);
+    let data = null;
+    let lastErr = null;
+    for (const p of [`/audiobooks/${eid}/chapters?limit=50`]) {
+      try { data = await this._api(p); break; }
+      catch (e) { lastErr = e; }
     }
-    return (data.items || data.chapters || []).map((v) => {
-      const t = v.chapter || v.item || v;
-      return (t && t.uri) ? {
-        uri: t.uri,
-        name: t.name,
-        artist: '',
-        album: '',
-        duration: Math.round((t.duration_ms || 0) / 1000),
-      } : null;
-    }).filter(Boolean);
+    if (!data) {
+      if (lastErr && String(lastErr.message).includes('404')) return [];
+      throw (lastErr || new Error('Hörbuch nicht abrufbar'));
+    }
+    const buckets = [data.items, data.chapters, Array.isArray(data) ? data : null];
+    let rows = [];
+    for (const b of buckets) {
+      if (!Array.isArray(b)) continue;
+      rows = b.map((v) => {
+        const t = (v && (v.chapter || v.item || v.track)) || v;
+        return (t && t.uri) ? {
+          uri: t.uri,
+          name: t.name,
+          artist: '',
+          album: '',
+          duration: Math.round((t.duration_ms || 0) / 1000),
+        } : null;
+      }).filter(Boolean);
+      if (rows.length) break;
+    }
+    if (!rows.length) {
+      try {
+        console.warn(`[spotify] audiobookChapters(${id}): leere Erkennung — Rohdaten-Kopf:`,
+          JSON.stringify(data).slice(0, 300));
+      } catch (e) { /*egal*/ }
+    }
+    return rows;
   }
 
   /** Aktuelle Warteschlange (currently_playing + queue) */
