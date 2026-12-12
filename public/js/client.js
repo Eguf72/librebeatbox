@@ -1422,8 +1422,7 @@
       const t = e.target.closest('[data-set-cat]');
       if (t) setSetCat(t.dataset.setCat);
     });
-    const setBack = $('#set-sub-back');
-    if (setBack) setBack.addEventListener('click', backToSettingsMenu);
+    // (in-Head-Zurück-Chip entfernt — der Topbar-„‹ Kategorien"-Button ist der Rückweg)
 
     // OSK-Modus Schalter
     $('#btn-osk-toggle').addEventListener('click', () => {
