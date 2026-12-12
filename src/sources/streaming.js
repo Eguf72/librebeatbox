@@ -548,12 +548,16 @@ class StreamingSource extends EventEmitter {
     };
   }
 
-  async play({ uri, playlistId, deviceId, positionMs = 0 } = {}) {
+  async play({ uri, playlistId, albumId, contextUri, deviceId, positionMs = 0 } = {}) {
     this.requireConn();
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const urisBody = playlistId
-      ? { context_uri: `spotify:playlist:${playlistId}` }
+    // Kontext-Playback (Album/Playlist direkt) hat Vorrang vor Einzel-URI
+    const context = contextUri
+      || (albumId ? `spotify:album:${albumId}` : null)
+      || (playlistId ? `spotify:playlist:${playlistId}` : null);
+    const urisBody = context
+      ? { context_uri: context }
       : (() => {
         const b = { uris: [uri] };
         if (positionMs > 0) b.position_ms = positionMs; // position_ms:0 weglassen
@@ -586,8 +590,8 @@ class StreamingSource extends EventEmitter {
           }
           await this._api('/me/player/play' + q, { method: 'PUT', body: urisBody });
         } else {
-          // Muster C: Queue (spotifyd-freundlich)
-          if (playlistId) throw lastErr || new Error('Playlist-Start fehlgeschlagen'); // Queue nur für Einzel-Tracks
+          // Muster C: Queue (spotifyd-freundlich) — nur für Einzel-Tracks
+          if (!uri) throw lastErr || new Error('Kontext-Playback fehlgeschlagen');
           await this._api(`/me/player/queue${q}&uri=${encodeURIComponent(uri)}`, { method: 'POST' });
           await sleep(300);
           await this._api('/me/player/play' + q, { method: 'PUT', body: {} });

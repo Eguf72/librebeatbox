@@ -825,12 +825,40 @@
 
   let spReload = null;   // Lädt die AKTUELLE Ansicht (Kategorie oder Unteransicht) neu
 
+  /** Unteransichts-Steuerung: Zurück-Ziel + „Alles abspielen" (Optionen für /play) */
+  function spShowSubControls(parentCat, playOpts) {
+    const back = $('#sp-sub-back');
+    if (back) {
+      back.classList.remove('hidden');
+      back.dataset.target = parentCat;
+      const lbl = $('#sp-sub-back-label');
+      if (lbl) lbl.textContent = (SP_CATS[parentCat] || {}).title || 'Zurück';
+    }
+    const pa = $('#sp-play-all');
+    if (pa) {
+      if (playOpts) {
+        pa.dataset.play = JSON.stringify(playOpts);
+        pa.classList.remove('hidden');
+      } else {
+        pa.classList.add('hidden');
+      }
+    }
+  }
+
+  function spHideSubControls() {
+    const back = $('#sp-sub-back');
+    if (back) back.classList.add('hidden');
+    const pa = $('#sp-play-all');
+    if (pa) pa.classList.add('hidden');
+  }
+
   function spSetCat(cat) {
     state.sp.tab = cat;
     state.sp.viewKey = cat;          // Kategorien-Liste = eigener Speicher
     spReload = cat === 'search'
       ? () => spSearch(($('#sp-search').value || '').trim())   // Suche behält die getippte Eingabe
       : () => spLoadTab(cat);
+    spHideSubControls();             // Kategorien-Ansicht hat kein Zurück/Alles
     try {
       $('#sp-menu').classList.add('hidden');
       $('#sp-view').classList.remove('hidden');
@@ -974,6 +1002,7 @@
   async function renderSpAlbumTracks(id, name) {
     state.sp.viewKey = 'albums:track:' + id;
     spReload = () => renderSpAlbumTracks(id, name);
+    spShowSubControls('albums', { albumId: id, name });
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Album…</div>';
     try {
@@ -988,6 +1017,7 @@
   async function renderSpAudiobookChapters(id, name) {
     state.sp.viewKey = 'audiobooks:chapters:' + id;
     spReload = () => renderSpAudiobookChapters(id, name);
+    spShowSubControls('audiobooks', null);
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Kapitel…</div>';
     try {
@@ -1002,6 +1032,7 @@
   async function renderSpPlaylistTracks(id, name) {
     state.sp.viewKey = 'playlists:track:' + id;
     spReload = () => renderSpPlaylistTracks(id, name);
+    spShowSubControls('playlists', { playlistId: id, name });
     const list = $('#spotify-list');
     list.innerHTML = '<div class="list-hint">Lade Playlist…</div>';
     try {
@@ -1377,6 +1408,32 @@
       if (state.screen === 'radio') radioBackToMenu();
       else spBackToMenu();
     });
+    const spSubBack = $('#sp-sub-back');
+    if (spSubBack) spSubBack.addEventListener('click', () => {
+      // Zurück zur übergeordneten Liste (Alben/Playlists/Hörbücher)
+      spSetCat(spSubBack.dataset.target || state.sp.tab);
+    });
+    const spPlayAll = $('#sp-play-all');
+    if (spPlayAll) spPlayAll.addEventListener('click', async () => {
+      let opts = {};
+      try { opts = JSON.parse(spPlayAll.dataset.play || '{}'); } catch (e) { opts = {}; }
+      try {
+        await api('/api/streaming/play', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(opts),
+        });
+        state.track = { title: opts.name || 'Spotify', artist: 'Kontext-Playback', source: 'spotify', cover: null, format: 'SPOTIFY' };
+        state.activeSource = 'spotify';
+        state.isPlaying = true;
+        state.playStartAt = Date.now();
+        renderTrackUI();
+        openPlayer('spotify');
+        toast((opts.name || 'Kontext') + ' – läuft auf dem Speaker', 'ok');
+      } catch (e) {
+        toast(e.message || 'Playback fehlgeschlagen', 'err');
+      }
+    });
     const spMode = $('#sp-mode');
     if (spMode) spMode.addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
@@ -1384,22 +1441,20 @@
     });
     $('#sp-search').addEventListener('input', (e) => spSearch(e.target.value));
     $('#spotify-list').addEventListener('click', (e) => {
+      const rowTitle = (el) => (el.querySelector('.li-title') || el.querySelector('.sp-tile-title') || {}).textContent || '';
       const pl = e.target.closest('[data-sp-playlist]');
       if (pl) {
-        const name = pl.querySelector('.li-title') ? pl.querySelector('.li-title').textContent : '';
-        renderSpPlaylistTracks(pl.dataset.spPlaylist, name);
+        renderSpPlaylistTracks(pl.dataset.spPlaylist, rowTitle(pl));
         return;
       }
       const al = e.target.closest('[data-sp-album]');
       if (al) {
-        const name = al.querySelector('.li-title') ? al.querySelector('.li-title').textContent : '';
-        renderSpAlbumTracks(al.dataset.spAlbum, name);
+        renderSpAlbumTracks(al.dataset.spAlbum, rowTitle(al));
         return;
       }
       const ab = e.target.closest('[data-sp-audiobook]');
       if (ab) {
-        const name = ab.querySelector('.li-title') ? ab.querySelector('.li-title').textContent : '';
-        renderSpAudiobookChapters(ab.dataset.spAudiobook, name);
+        renderSpAudiobookChapters(ab.dataset.spAudiobook, rowTitle(ab));
         return;
       }
       const tr = e.target.closest('[data-sp-uri]');

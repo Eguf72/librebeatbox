@@ -177,6 +177,8 @@ router.post('/play', async (req, res) => {
     await getSpotify().play({
       uri: req.body.uri,
       playlistId: req.body.playlistId,
+      albumId: req.body.albumId,
+      contextUri: req.body.contextUri,
       deviceId: req.body.deviceId,
       positionMs: parseInt(req.body.positionMs, 10) || 0,
     });
