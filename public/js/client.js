@@ -555,7 +555,17 @@
       state.radioCountry = state.radioCountry || { code: 'DE', name: 'Deutschland' };
     }
     const lbl = $('#radio-cat-country-label');
-    if (lbl) lbl.textContent = countryTileLabel(state.radioCountry);
+    if (lbl) {
+      lbl.textContent = countryTileLabel(state.radioCountry);
+      fitCountryLabel(lbl);
+    }
+  }
+
+  /** Lange Ländernamen → Schriftgröße der Kachel automatisch verkleinern (kein Abschneiden) */
+  function fitCountryLabel(lbl) {
+    const n = lbl.textContent.length;
+    const pct = n > 24 ? 0.6 : n > 19 ? 0.72 : n > 15 ? 0.85 : 1;
+    lbl.style.fontSize = pct < 1 ? `calc(14px * ${pct})` : '';
   }
 
   /** Landes-Sender über den erkannten Ländercode laden */
