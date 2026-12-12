@@ -57,7 +57,10 @@ class MusicLibrary extends EventEmitter {
   startScan(dirs) {
     if (this.scanning) return false;
     this.scanning = true;
+    const t0 = Date.now();
+    console.log(`📚 Bibliothek-Scan gestartet: ${(dirs || []).join(', ')}`);
     this._scan(dirs)
+      .then((st) => { if (st && st.tracks != null) console.log(`📚 Bibliothek-Scan fertig: ${st.tracks} Titel · ${st.playlists} Playlisten · ${st.genres} Genres in ${Math.round((Date.now() - t0) / 1000)} s`); })
       .catch((e) => { console.error('📚 Bibliothek-Scan Fehler:', e.message); this.emit('progress', { phase: 'error', message: e.message }); })
       .finally(() => { this.scanning = false; });
     return true;
@@ -99,8 +102,10 @@ class MusicLibrary extends EventEmitter {
     // 2) Metadaten lesen (inkrementell)
     const total = files.length;
     emit({ phase: 'files', total });
+    let mm = null;
+    try { mm = require('music-metadata'); }
+    catch (e2) { console.warn('⚠️ music-metadata fehlt — Tags werden übersprungen (Genre via Ordnerstruktur)'); }
     const old = new Map(this.db.tracks.map((t) => [t.path, t]));
-    const mm = require('music-metadata');
     const tracks = [];
     let done = 0, lastEmit = 0;
     for (const f of files) {
@@ -109,7 +114,7 @@ class MusicLibrary extends EventEmitter {
         const prev = old.get(f);
         if (prev && prev.mtime === st.mtimeMs && prev.size === st.size) {
           tracks.push(prev);
-        } else {
+        } else if (mm) {
           const meta = await mm.parseFile(f, { duration: false });
           const c = meta.common || {};
           tracks.push({
@@ -121,6 +126,14 @@ class MusicLibrary extends EventEmitter {
             durationSec: c.duration ? Math.round(c.duration) : 0,
             year: c.year || null,
             mtime: st.mtimeMs, size: st.size,
+          });
+        } else {
+          tracks.push({
+            path: f,
+            name: path.basename(f, path.extname(f)),
+            artist: '', album: '',
+            genres: this._normalizeGenres([], path.dirname(f), dirs),
+            durationSec: 0, year: null, mtime: 0, size: 0,
           });
         }
       } catch (e) {
