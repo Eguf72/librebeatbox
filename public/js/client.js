@@ -80,6 +80,11 @@
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || `HTTP ${res.status}`);
       return json;
+    } catch (err) {
+      if (ctrl.signal.aborted) {
+        throw new Error('Timeout nach ' + (timeoutMs / 1000).toFixed(0) + ' s — Server antwortet nicht: ' + path);
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
