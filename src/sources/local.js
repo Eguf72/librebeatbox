@@ -109,7 +109,7 @@ class LocalSource extends EventEmitter {
       const extensions = ['.mp3', '.flac', '.ogg', '.wav', '.m4a'];
       const skipDirs = new Set(['node_modules', '.git', 'lost+found', '$RECYCLE.BIN', 'System Volume Information']);
       
-      const scanRecursive = (dir) => {
+      const scanRecursive = async (dir) => {
         let entries;
         try {
           entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -117,13 +117,16 @@ class LocalSource extends EventEmitter {
           return; // Permission denied etc. - skip silently
         }
 
+        // Yield zwischen Ordnern — blockiert kein Event-Loop (NAS-Mount-Sicherheit)
+        await new Promise((r) => setImmediate(r));
+
         for (const file of entries) {
           const filePath = pathModule.join(dir, file.name);
-          
+
           if (file.isDirectory()) {
             // Skip hidden directories and system folders
             if (!file.name.startsWith('.') && !skipDirs.has(file.name)) {
-              scanRecursive(filePath);
+              await scanRecursive(filePath);
             }
           } else if (extensions.includes(pathModule.extname(file.name).toLowerCase())) {
             tracks.push({
@@ -138,8 +141,8 @@ class LocalSource extends EventEmitter {
         }
       };
 
-      scanRecursive(resolvedPath);
-      
+      await scanRecursive(resolvedPath);
+
       console.log(`📂 Scan abgeschlossen: ${tracks.length} Tracks in ${resolvedPath}`);
       this.emit('scan', { path: resolvedPath, count: tracks.length });
       return tracks;

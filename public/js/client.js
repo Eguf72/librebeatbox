@@ -1493,7 +1493,9 @@
           if (box) box.classList.remove('hidden');
           toast('Jetzt den Musik-Unterordner wählen → „Diesen Ordner wählen“', 'ok');
         } catch (e2) { /* egal */ }
-        try { await api('/api/local/scan', { method: 'POST' }); } catch (e) { /* Scan best effort */ }
+        // KEIN /api/local/scan hier: der alte sync-Baum-Walk blockiert ueber NAS-Mounts
+        // das gesamte Node-Event-Loop (Browse/Status -> 'Fetch is aborted'). Das Laden
+        // passiert ueber rescanLocal (schon geschehen) und die Musik-Bibliothek.
         loadStorage();
       } else {
         const r = await api('/api/config/storage/unmount', {
