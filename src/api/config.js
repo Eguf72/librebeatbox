@@ -163,7 +163,8 @@ function updateEnvMusicDir(p) {
     const re = /(^|\n)MUSIC_DIR=.*?(\n|$)/;
     txt = re.test(txt) ? txt.replace(re, `$1MUSIC_DIR=${p}\n`) : (txt + (txt.endsWith('\n') ? '' : '\n') + `MUSIC_DIR=${p}\n`);
     fs.writeFileSync(envPath, txt, 'utf8');
-  } catch (e) { console.warn('.env MUSIC_DIR nicht geschrieben:', e.message); }
+    console.log('💾 MUSIC_DIR in .env geschrieben:', p);
+  } catch (e) { console.warn('⚠️ .env MUSIC_DIR nicht geschrieben:', e.message); }
 }
 
 function storageHelper(cmd, timeout = 40000) {
