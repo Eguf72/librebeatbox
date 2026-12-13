@@ -98,7 +98,7 @@ journalctl -u librebeatbox -f        # Live-Logs
 - ✅ **Internet-Radio** – TuneIn/Shoutcast/Icecast, Kachelmenü mit Favouriten/Suche/Land/Jahrzehnte/Genres
 
 ### Zwei Oberflächen
-- 📺 **Wand-Display-UI (Kiosk, :3000)** – Touch-optimiert (800×480), Themes Standard/Dunkel/Hell, Deutsch/English, Bildschirm-Tastatur einstellbar, Standby- & Display-Dim-Timer (nur ohne laufende Musik; Weck-Tipp geht nicht in die Oberfläche)
+- 📺 **Kiosk-UI am Netzwerk-Player (:3000)** – Touch-optimiert (800×480), Themes Standard/Dunkel/Hell, Deutsch/English, Bildschirm-Tastatur einstellbar, Standby- & Display-Dim-Timer (nur ohne laufende Musik; Weck-Tipp geht nicht in die Oberfläche)
 - 🖥️ **PC-Steuerung (:3007)** – dieselben Fähigkeiten als klassische Website mit Seitenmenü, für Maus/Monitor
 
 ### Einstellungen & Betrieb

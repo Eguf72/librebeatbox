@@ -1,4 +1,4 @@
-# 🎵 Eguf MusikCenter - Installation Guide
+# 🎵 LibreBeatbox - Installation Guide
 
 **Version:** v1.0.0  
 **Datum:** 30. November 2026  
@@ -203,7 +203,7 @@ sudo systemctl status eguf-music-center
 
 **Erwarteter Output (green):**
 ```
-● eguf-music-center - Eguf MusikCenter Music Player Service
+● eguf-music-center - LibreBeatbox Music Player Service
    Active: active (running) since ...
    Main PID: 12345 (node)
    Status: Sound streaming...

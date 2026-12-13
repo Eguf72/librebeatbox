@@ -1,4 +1,4 @@
-# Eguf MusikCenter - System Architecture
+# LibreBeatbox - System Architecture
 
 ## Overview
 
