@@ -98,8 +98,10 @@ class MusicLibrary extends EventEmitter {
             if (g && g.length) quelle = 'Spotify';
           } catch (e) {
             if (e && e.__rate) {
-              this.spotifyCooldownUntil = Date.now() + 5 * 60 * 1000;
-              console.warn('🎤 Spotify: ' + String(e.message || e).slice(0, 100) + ' — Abklingzeit 5 Minuten, MusicBrainz übernimmt');
+              const ra = (e.retryAfter || 0) * 1000;
+              const cd = Math.min((ra > 0 ? ra : 5 * 60 * 1000), 6 * 3600 * 1000);   // Spotify-Limit ernst nehmen (z. B. 84 144 s), max. 6 h
+              this.spotifyCooldownUntil = Date.now() + cd;
+              console.warn('🎤 Spotify: ' + String(e.message || e).slice(0, 100) + ' — Abklingzeit ' + Math.round(cd / 60000) + ' Minuten, MusicBrainz übernimmt');
             } else { fails++; if (fails <= 3) console.warn('🎤 Spotify «' + a.name + '» FEHLER:', String(e.message || e).slice(0, 120)); }
           }
         }
