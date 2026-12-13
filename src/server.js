@@ -107,6 +107,27 @@ app.use((err, req, res, next) => {
   res.status(500).json({ status: 'error', message: err.message });
 });
 
+// ── PC-Weboberfläche: SEPARATER Port, eigenständige Standard-Website (Maus/Monitor) ──
+const PC_PORT = parseInt(process.env.PC_PORT || '3007', 10);
+const pcApp = express();
+pcApp.use(cors());
+pcApp.use(express.json());
+pcApp.use(express.urlencoded({ extended: true }));
+pcApp.use(express.static(path.join(PUBLIC, 'pc')));
+pcApp.use('/covers', express.static(path.join(__dirname, '..', 'data', 'covers'), { maxAge: '14d' }));
+// dieselben API-Router — ALLE Fähigkeiten der Box, von der PC-Seite aus
+pcApp.use('/api/sources', require('./api/sources'));
+pcApp.use('/api/local', require('./api/local'));
+pcApp.use('/api/streaming', require('./api/streaming'));
+pcApp.use('/api/ha', require('./api/homeassistant'));
+pcApp.use('/api/config', require('./api/config'));
+pcApp.use('/api/gpio', require('./api/gpio'));
+pcApp.use('/api/library', require('./api/library'));
+pcApp.get('/api/health', (req, res) => res.json({ status: 'ok', pc: true, time: Date.now() }));
+pcApp.listen(PC_PORT, '0.0.0.0', () => {
+  console.log('🖥️  PC-Weboberfläche bereit: http://<pi-ip>:' + PC_PORT + '  (eigenständige Website, Maus/Monitor)');
+});
+
 module.exports = app;
 
 // Start server when run directly

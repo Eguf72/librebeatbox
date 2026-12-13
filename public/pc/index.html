@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LibreBeatbox — Steuerung</title>
+<style>
+:root {
+  --side: #17181d; --side2: #1e2027; --side-txt: #d7dae2; --side-dim: #8b8f9c;
+  --blue: #2f6fed; --green: #1c9b57; --red: #d3374b; --warn: #c77c11;
+  --card: #ffffff; --page: #eef0f4; --txt: #1c1e24; --dim: #6a6f7c; --line: #dfe2e8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; background: var(--page); color: var(--txt); }
+a { color: var(--blue); text-decoration: none; }
+.shell { display: flex; min-height: 100vh; }
+.sidebar { width: 232px; background: var(--side); color: var(--side-txt); padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; flex-shrink: 0; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; color: #fff; padding: 6px 10px 16px; }
+.logo .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); }
+.nav-item { display: block; width: 100%; text-align: left; padding: 11px 12px; border-radius: 8px; color: var(--side-txt); border: none; background: transparent; font-size: 14.5px; cursor: pointer; margin-bottom: 3px; }
+.nav-item:hover { background: var(--side2); color: #fff; }
+.nav-item.active { background: var(--blue); color: #fff; font-weight: 700; }
+.nav-group { padding: 14px 12px 6px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--side-dim); }
+.content { flex: 1; padding: 26px 34px; max-width: 1080px; }
+h1 { font-size: 22px; margin-bottom: 4px; }
+.sub { color: var(--dim); font-size: 13.5px; margin-bottom: 20px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+.card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin-bottom: 12px; }
+.row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.row label { min-width: 170px; font-size: 13.5px; font-weight: 600; }
+select, input[type=text], input[type=password], input[type=number] {
+  padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 14px; min-width: 180px;
+}
+input[type=range] { accent-color: var(--blue); }
+button { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 14px; font-weight: 600; }
+button:hover { border-color: var(--blue); }
+button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+button.warn { background: var(--warn); border-color: var(--warn); color: #fff; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.np { display: flex; gap: 22px; align-items: center; }
+.np .cover { width: 120px; height: 120px; border-radius: 10px; background: #d8dbe3; object-fit: cover; }
+.np .t { font-weight: 800; font-size: 19px; }
+.np .a { color: var(--dim); margin-top: 3px; }
+.state { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: #e8edfa; color: var(--blue); font-weight: 700; }
+.state.playing { background: #e2f6ec; color: var(--green); }
+.kv { display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; font-size: 13.5px; }
+.kv .k { color: var(--dim); font-weight: 600; }
+.list { margin-top: 8px; }
+.list .li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.list .li:hover { border-color: var(--blue); background: #f8faff; }
+.toast { position: fixed; right: 20px; bottom: 20px; background: #23252c; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.28); opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 480px; z-index: 99; }
+.toast.show { opacity: 1; }
+.muted { color: var(--dim); font-size: 12.5px; }
+.badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #e8edfa; color: var(--blue); }
+.badge.ok { background: #e2f6ec; color: var(--green); }
+.badge.err { background: #fbe7ea; color: var(--red); }
+input[type=range] { width: 240px; }
+.vol { display: flex; align-items: center; gap: 10px; }
+.btns { display: flex; gap: 8px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="logo"><span class="dot" id="healthDot"></span> LibreBeatbox</div>
+    <div class="nav-group">Steuerung</div>
+    <button class="nav-item active" data-sec="ueber">Übersicht</button>
+    <button class="nav-item" data-sec="wiedergabe">Wiedergabe</button>
+    <div class="nav-group">Accounts</div>
+    <button class="nav-item" data-sec="spotify">Spotify</button>
+    <div class="nav-group">Konfiguration</div>
+    <button class="nav-item" data-sec="einstellungen">Einstellungen</button>
+    <button class="nav-item" data-sec="speicher">Speicher &amp; Bibliothek</button>
+    <button class="nav-item" data-sec="netzwerk">Netzwerk</button>
+    <button class="nav-item" data-sec="info">Info &amp; Update</button>
+  </aside>
+  <main class="content" id="main">
+    <!-- Sektionen werden von pc/app.js gerendert -->
+    <h1>Lädt …</h1>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

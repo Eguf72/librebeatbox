@@ -760,16 +760,33 @@ router.post('/osk', (req, res) => {
   (async () => {
     if (!on) {
       await bash('pkill -f matchbox-keyboard >/dev/null 2>&1; echo done');
-      console.log('⌨️ matchbox-Tastatur: AUS');
+      // Vollbild des Kiosk-Chromium wiederherstellen
+      const list2 = await bash('DISPLAY=:0 wmctrl -lx 2>/dev/null | head -8');
+      const winId2 = (list2.out.match(/^\s*(0x[0-9a-fA-F]+)\s+\S*chromium/i) || [])[1];
+      if (winId2) await bash('DISPLAY=:0 wmctrl -i -r ' + winId2 + ' -b add,fullscreen');
+      console.log('⌨️ matchbox-Tastatur: AUS' + (winId2 ? ' · Kiosk-Vollbild wieder her' : ''));
       return res.json({ status: 'success', on: false, running: false });
     }
     await bash('pgrep -f matchbox-keyboard >/dev/null || (DISPLAY=:0 setsid matchbox-keyboard >/dev/null 2>&1 &); sleep 0.7');
     const chk = await bash('DISPLAY=:0 pgrep -f matchbox-keyboard >/dev/null && echo LAEUFT || echo FEHLT');
     const running = /LAEUFT/.test(chk.out);
-    if (running) await bash('command -v wmctrl >/dev/null 2>&1 && DISPLAY=:0 wmctrl -r matchbox -b add,above 2>/dev/null; true');
-    const hint = running ? '' : 'matchbox-keyboard fehlt — Terminal: sudo apt-get install -y matchbox-keyboard wmctrl';
-    console.log('⌨️ matchbox-Tastatur: ' + (running ? 'AN (Fremdseite, on-top)' : 'FEHLT — ' + hint) + (chk.err ? ' [' + String(chk.err.message || '').slice(0, 60) + ']' : ''));
-    res.json(running ? { status: 'success', on: true, running: true } : { status: 'error', on: true, running: false, hint });
+    let winId = null;
+    if (running) {
+      // Fullscreen-Chromium temporaer aus dem Weg: matchbox muss SICHTBAR sein
+      const list = await bash('DISPLAY=:0 wmctrl -lx 2>/dev/null | head -8');
+      console.log('⌨️ wmctrl -lx: ' + String(list.out || '').trim().split('\n').slice(0, 4).join(' | '));
+      winId = (list.out.match(/^\s*(0x[0-9a-fA-F]+)\s+\S*chromium/i) || [])[1] || null;
+      if (winId) {
+        await bash('DISPLAY=:0 wmctrl -i -r ' + winId + ' -b remove,fullscreen');   // Fensternmodus waehrend Login
+        console.log('⌨️ Chromium ' + winId + ' aus dem Vollbild (Fensternmodus waehrend Login)');
+      }
+      await bash('command -v wmctrl >/dev/null 2>&1 && DISPLAY=:0 wmctrl -x -r matchbox -b add,above 2>/dev/null; true');
+    }
+    const hint = running
+      ? (winId ? '' : 'Kiosk-Chromium-Fenster nicht gefunden — Journal-Zeile ⌨️ wmctrl -lx schicken')
+      : 'matchbox-keyboard fehlt — Terminal: sudo apt-get install -y matchbox-keyboard wmctrl';
+    console.log('⌨️ matchbox-Tastatur: ' + (running ? ('AN (Fremdseite' + (winId ? ', Chromium im Fensternmodus' : '') + ')') : 'FEHLT — ' + hint));
+    res.json(running ? { status: 'success', on: true, running: true, winId: !!winId } : { status: 'error', on: true, running: false, hint });
   })();
 });
 

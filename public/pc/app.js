@@ -1,0 +1,371 @@
+/* LibreBeatbox — PC-Weboberfläche (eigenständige Website, Maus/Monitor) */
+'use strict';
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let cur = 'ueber';
+let poll = null;
+
+function toast(msg, kind) {
+  const t = $('#toast');
+  t.textContent = String(msg || '').slice(0, 160);
+  t.style.background = kind === 'err' ? '#7c2030' : '#23252c';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+async function api(path, opts, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort('timeout'), timeoutMs || (opts && opts.timeout) || 12000);
+  try {
+    const res = await fetch(path, Object.assign({ signal: ctrl.signal }, opts));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ── Sektionen ───────────────────────────────────────────── */
+
+const SECTIONS = {
+  ueber: { title: 'Übersicht', render: renderMain },
+  wiedergabe: { title: 'Wiedergabe', render: renderPlayback },
+  spotify: { title: 'Spotify', render: renderSpotify },
+  einstellungen: { title: 'Einstellungen', render: renderSettings },
+  speicher: { title: 'Speicher & Bibliothek', render: renderStorage },
+  netzwerk: { title: 'Netzwerk', render: renderNet },
+  info: { title: 'Info & Update', render: renderInfo },
+};
+
+function show(sec) {
+  cur = sec;
+  document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.sec === sec));
+  const s = SECTIONS[sec];
+  $('#main').innerHTML = '<h1>' + esc(s.title) + '</h1><div class="sub">' + (s.hint || '') + '</div><div id="area">lädt…</div>';
+  s.render();
+  clearInterval(poll);
+  if (sec === 'ueber' || sec === 'wiedergabe') poll = setInterval(s.render, 4000);
+}
+
+/* ── Übersicht ── */
+async function renderMain() {
+  const src = await api('/api/sources/status').catch(() => null);
+  const lib = await api('/api/library/status').catch(() => null);
+  const ver = await api('/api/config/version', {}, 15000).catch(() => null);
+  const playing = src && src.isPlaying;
+  const track = (src && src.sources) ? '' : '';
+  $('#area').innerHTML = `
+    <div class="card">
+      <h3>Gerade läuft</h3>
+      <div class="np">
+        <img class="cover" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" id="np-cover">
+        <div class="meta" style="flex:1">
+          <div class="t" id="np-title">—</div>
+          <div class="a" id="np-artist">—</div>
+          <div style="margin-top:8px" class="btns">
+            <button id="btn-prev">◀ Zurück</button>
+            <button id="btn-toggle" class="primary">${playing ? '⏸ Pause' : '▶ Wiedergabe'}</button>
+            <button id="btn-next">Weiter ▶</button>
+            <button id="btn-stop">■ Stop</button>
+            <span class="vol"><input type="range" id="volume" min="0" max="100" value="${(src && src.volume) != null ? src.volume : 75}"><span id="volread">${(src && src.volume) != null ? src.volume : 75} %</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="card"><h3>Quelle</h3><div class="kv" id="kv-src"></div></div>
+      <div class="card"><h3>Bibliothek</h3><div class="kv" id="kv-lib"></div></div>
+      <div class="card"><h3>Stand</h3><div class="kv" id="kv-ver"></div></div>
+    </div>`;
+  // Transport
+  $('#btn-toggle').onclick = () => api(playing ? '/api/sources/pause' : '/api/sources/play', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  $('#btn-next').onclick = () => api('/api/streaming/next', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  $('#btn-prev').onclick = () => api('/api/streaming/previous', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  $('#btn-stop').onclick = () => api('/api/sources/stop', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  const vol = $('#volume');
+  if (vol) vol.oninput = () => { $('#volread').textContent = vol.value + ' %'; };
+  if (vol) vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
+  // KVs
+  const kv = (id, rows) => { const el = $('#' + id); if (el) el.innerHTML = rows.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join(''); };
+  if (src) {
+    const active = (src.activeSource || '').toUpperCase();
+    kv('kv-src', [
+      ['Aktiv', active || '—'],
+      ['Zustand', playing ? 'Wiedergabe' : 'Pause/Stopp'],
+      ['Verbindung', src.connected ? 'verbunden ✓'.replace(' ✓', ' ✓') : 'getrennt'],
+    ]);
+  }
+  if (lib) kv('kv-lib', [['Titel', lib.tracks], ['Playlisten', lib.playlists], ['Genres', lib.genres], ['Stand', (lib.scanning ? 'Scan läuft' : 'bereit')]]);
+  if (ver) kv('kv-ver', [['Version', ver.version], ['Build', ver.build || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓ — Info & Update' : 'keine']]);
+}
+
+/* ── Wiedergabe (Steuerung + Quelle) ── */
+async function renderPlayback() {
+  const src = await api('/api/sources/status').catch(() => null);
+  const sp = await api('/api/streaming').catch(() => null);
+  const active = src ? (src.activeSource || '') : '';
+  $('#area').innerHTML = `
+    <div class="card"><h3>Steuerung (aktive Quelle: ${esc(active || '—')}</h3>
+      <div class="btns">
+        <button id="btn-play">▶ Wiedergabe</button>
+        <button id="btn-pause">⏸ Pause</button>
+        <button id="btn-stop">■ Stop</button>
+        <button id="btn-next">⏭ Weiter</button>
+        <button id="btn-prev">⏮ Zurück</button>
+      </div>
+      <div class="vol" style="margin-top:12px"><span style="min-width:80px">Lautstärke</span>
+        <input type="range" id="volume" min="0" max="100" value="${(src && src.volume) != null ? src.volume : 75}"><span id="volread">${(src && src.volume) != null ? src.volume : 75} %</span></div>
+    </div>
+    <div class="card"><h3>Quellen</h3><div class="kv" id="kv-q"></div></div>
+    <div class="card"><h3>Spotify-Konto</h3><div class="kv" id="kv-sp"></div></div>`;
+  const P = (p, b) => () => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b || '{}' }).then(() => renderPlayback()).catch((e) => toast(e.message, 'err'));
+  $('#btn-play').onclick = P('/api/sources/play');
+  $('#btn-pause').onclick = P('/api/sources/pause');
+  $('#btn-stop').onclick = P('/api/sources/stop');
+  $('#btn-next').onclick = P('/api/streaming/next');
+  $('#btn-prev').onclick = P('/api/streaming/previous');
+  const vol = $('#volume');
+  vol.oninput = () => { $('#volread').textContent = vol.value + ' %'; };
+  vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
+  if (src) {
+    $('#kv-q').innerHTML = (src.sources || []).map((s) => `<span class="k">${esc(s.name || s.id)}</span><span>${esc(s.status || '')}</span>`).join('');
+  }
+  if (sp) {
+    $('#kv-sp').innerHTML = `<span class="k">Konto</span><span>${esc((sp.connected && sp.user && sp.user.name) || 'nicht verbunden')}</span>
+      <span class="k">Premium</span><span>${sp.premium ? 'ja ✓' : 'unbestätigt'}</span>`;
+  }
+}
+
+/* ── Spotify: Zugangsdaten + Login am Display + manuelle Vollendung ── */
+async function renderSpotify() {
+  const cred = await api('/api/config/spotify-creds').catch(() => null);
+  const sp = await api('/api/streaming').catch(() => null);
+  $('#area').innerHTML = `
+    <div class="card"><h3>Konto</h3><div class="kv" id="kv-c"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btn-login" class="primary">Mit Spotify verbinden (am Wand-Display)</button>
+        <span class="muted">Der Rückweg (127.0.0.1:3000) gehört am Display — von hier aus bleibt er leer.</span>
+      </div>
+    </div>
+    <div class="card"><h3>Zugangsdaten</h3>
+      <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
+      <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
+      <button id="cred-save" class="primary">Speichern</button>
+      <p class="muted" style="margin-top:8px">Quelle: ${(cred && cred.source) || 'none'} · ID ${(cred && cred.masked) || '—'} · Secret ${(cred && cred.secretSet) ? 'gesetzt ✓' : 'fehlt'}</p>
+    </div>
+    <div class="card"><h3>Manuelle Vollendung (falls der Callback woanders landet)</h3>
+      <div class="row"><input type="text" id="manual-url" style="flex:1" placeholder="Vollständige callback-URL (code=…&state=…) einfügen"></div>
+      <button id="manual-go">Vollenden</button>
+      <p class="muted" style="margin-top:6px">Nach dem Spotify-„Stimme zu" erscheint eine callback-URL — diese hier einfügen.</p>
+    </div>`;
+  kvPaint('kv-c', [
+    ['Verbunden', (sp && sp.connected) ? ((sp.user && sp.user.name) || 'ja') : 'nein'],
+    ['Premium', (sp && sp.premium) ? 'ja ✓' : 'unbestätigt'],
+    ['Gerät', (cred && cred.set) ? 'Zugangsdaten vorhanden' : 'keine'],
+  ]);
+  $('#btn-login').onclick = async () => {
+    window.location.href = '/api/streaming/spotify/login';
+  };
+  $('#cred-save').onclick = async () => {
+    try {
+      await api('/api/config/spotify-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: $('#cred-id').value.trim(), clientSecret: $('#cred-secret').value.trim() }) });
+      toast('Gespeichert ✓');
+      renderSpotify();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#manual-go').onclick = async () => {
+    const url = $('#manual-url').value.trim();
+    const q = url.split('?')[1] || '';
+    if (!q) { toast('Bitte die callback-URL mit code=…&state=… einfügen', 'err'); return; }
+    try {
+      await api('/api/streaming/spotify/manual?' + q);
+      toast('Spotify verbunden ✓');
+      renderSpotify();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ── Einstellungen: Standby/Display/OSK/Audio/Power ── */
+async function renderSettings() {
+  const ui = await api('/api/config/ui').catch(() => null);
+  const sys = await api('/api/config/system').catch(() => null);
+  const u = (ui && ui.ui) || {};
+  $('#area').innerHTML = `
+    <div class="card"><h3>Anzeige &amp; Standby (Wand-Display)</h3>
+      <div class="row"><label>Display dunkel nach</label>
+        <select id="sel-display-off">${opts([[0, 'aus'], [5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '60 min']], u.displayOffMin || 0)}</select></div>
+      <div class="row"><label>Standby (Display aus + Pause) nach</label>
+        <select id="sel-standby">${opts([[0, 'aus'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '60 min']], u.standbyMin || 0)}</select></div>
+      <div class="row"><label>Bildschirm-Tastatur</label>
+        <select id="sel-osk">${opts([['auto', 'An (Berührung)'], ['immer', 'Immer'], ['off', 'Aus']], (u.osk || 'auto'))}</select></div>
+      <p class="muted">Wirkt nur, wenn keine Musik läuft — der Aufwach-Tipp geht nicht in die Oberfläche.</p>
+      <div class="row" style="margin-top:8px"><button id="btn-test-kbd">Tastatur jetzt testweise zeigen/verstecken</button></div>
+    </div>
+    <div class="card"><h3>Rechner</h3><div class="kv" id="kv-sys"></div></div>
+    <div class="card"><h3>Gerät steuern</h3>
+      <div class="btns"><button id="btn-reboot" class="warn">Neu starten</button><button id="btn-shutdown" class="danger">Herunterfahren</button></div>
+    </div>`;
+  kvPaint('kv-sys', sysRows(sys));
+  const selSend = (k) => (e) => api('/api/config/ui', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [k]: e.target.value === 'auto' ? 'auto' : (isNaN(+e.target.value) ? e.target.value : +e.target.value) }) }).then(() => toast('Gespeichert ✓')).catch((er) => toast(er.message, 'err'));
+  $('#sel-display-off').onchange = selSend('displayOffMin');
+  $('#sel-standby').onchange = selSend('standbyMin');
+  $('#sel-osk').onchange = selSend('osk');
+  $('#btn-test-kbd').onclick = () => api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) }).then((r) => { toast(r.hint || 'Tastatur gestartet — Display ansehen', r.hint ? 'err' : ''); if (r.hint === '') setTimeout(() => api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }), 6000); }).catch((e) => toast(e.message, 'err'));
+  $('#btn-reboot').onclick = () => confirm('Neu starten?') && api('/api/config/system-power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reboot' }) }).then(() => toast('Neustart läuft — die Seite kommt wieder')).catch((e) => toast(e.message, 'err'));
+  $('#btn-shutdown').onclick = () => confirm('Herunterfahren?') && api('/api/config/system-power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'shutdown' }) }).then(() => toast('Fährt herunter — Strom danach abziehen/vom Netz lassen')).catch((e) => toast(e.message, 'err'));
+}
+
+const opts = (pairs, val) => pairs.map(([v, l]) => `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function kvPaint(id, rows) { const el = $('#' + id); if (el) el.innerHTML = rows.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join(''); }
+function sysRows(s) {
+  if (!s) return [['Status', 'nicht verfügbar']];
+  return [['Modell', s.model || '—'], ['Betriebssystem', s.osName || '—'], ['CPU', (s.cpu || '—') + (s.cpuCores ? ' · ' + s.cpuCores + ' Kerne' : '')],
+    ['CPU-Auslastung', s.cpuUsage != null ? s.cpuUsage + ' %' : '—'], ['Ram', (s.memTotalGB || '—') + ' GB · frei ' + (s.memFreeGB || '—') + ' GB'],
+    ['Temperatur', s.cpuTemp != null ? s.cpuTemp + ' °C' : '—'], ['Laufzeit', s.uptime || '—'],
+    ['Speicher', s.diskTotalGB != null ? (s.diskTotalGB - s.diskFreeGB) + ' / ' + s.diskTotalGB + ' GB' : '—']];
+}
+
+/* ── Speicher: Mount + Ordner + Scan ── */
+async function renderStorage() {
+  const st = await api('/api/config/storage').catch(() => null);
+  $('#area').innerHTML = `
+    <div class="card"><h3>Status</h3><div class="kv" id="kv-st"></div></div>
+    <div class="card"><h3>Netzwerk-Ordner verbinden (SMB)</h3>
+      <div class="row"><label>Server-IP</label><input type="text" id="st-server" placeholder="192.168.2.101"></div>
+      <div class="row"><label>Freigabe</label><input type="text" id="st-share" placeholder="medien"></div>
+      <div class="row"><label>Mountpunkt</label><input type="text" id="st-mp" placeholder="/media/pi/musik"></div>
+      <div class="btns"><button id="st-mounted" class="primary">Verbinden</button><button id="st-unmounted" class="danger">Trennen</button><button id="st-scan" class="warn">WLAN? — im Netzwerk suchen</button></div>
+      <p class="muted">Freigabe-Liste: nach dem Eintragen des Servers automatisch geladen.</p>
+      <div class="list" id="st-dl"></div>
+    </div>
+    <div class="card"><h3>Bibliothek</h3>
+      <div class="btns"><button id="btn-scan" class="primary">Bibliothek scannen</button></div>
+      <p class="muted" id="scan-status">—</p>
+    </div>
+    <div class="card"><h3>Musik-Ordner wählen (aus dem Mount)</h3>
+      <div class="btns"><button id="st-browse">Ordner-Browser öffnen (Standard-Musikordner)</button></div>
+      <div class="list" id="browse"></div>
+    </div>`;
+  kvPaint('kv-st', st ? [
+    ['Musik-Ordner', st.musicDir || '—'],
+    ['Mounts', (st.mounts || []).map((m) => m.target || m.mountpoint || '?').join(', ') || 'keine'],
+  ] : [['Status', 'unavailable']]);
+
+  $('#st-mounted').onclick = async () => {
+    const body = { type: 'smb', server: $('#st-server').value.trim(), share: $('#st-share').value.trim(), mountpoint: $('#st-mp').value.trim() || '/media/pi/musik' };
+    try {
+      const d = await api('/api/config/storage/browse?path=' + encodeURIComponent(body.share ? ('/media/pi/' + body.share) : '/'), {}, 8000).catch(() => null);
+      await api('/api/config/storage/mount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      toast('Mount läuft — kann ~1 Minute dauern');
+      setTimeout(() => renderStorage(), 3000);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#st-unmounted').onclick = async () => {
+    try { await api('/api/config/storage/unmount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mountpoint: $('#st-mp').value.trim() || '/media/pi/musik' }) }); toast('Trennung angestoßen'); setTimeout(() => renderStorage(), 2000); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#st-scan').onclick = async () => {
+    try {
+      const d = await api('/api/config/storage/discover', {}, 36000);
+      const rows = (d.found || []).map((f) => `<div class="li"><div><b>${esc(f.host || f.ip)}</b><div class="muted">${esc((f.types || []).join('/'))}</div></div><button data-use='${esc(JSON.stringify({ host: f.host || f.ip, type: (f.types || [])[0] || 'SMB', name: f.name || '' }))}'>Übernehmen</button></div>`).join('');
+      $('#st-dl').innerHTML = rows || '<div class="muted">Keine Server gefunden</div>';
+      $('#st-dl').querySelectorAll('button[data-use]').forEach((b) => b.onclick = () => {
+        const d = JSON.parse(b.dataset.use);
+        $('#st-server').value = d.host; if (d.type === 'NFS') toast('NFS: Typ im Feld umstellen', 'err');
+      });
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#btn-scan').onclick = async () => {
+    try {
+      await api('/api/library/scan', { method: 'POST' });
+      toast('Scan gestartet');
+      const t = setInterval(async () => {
+        const s = await api('/api/library/status').catch(() => null);
+        if (!s) return;
+        $('#scan-status').textContent = s.scanning ? ('läuft: ' + JSON.stringify(s.progress)) : ('fertig: ' + s.tracks + ' Titel · ' + s.genres + ' Genres');
+        if (!s.scanning) clearInterval(t);
+      }, 1500);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#st-browse').onclick = async () => {
+    try {
+      const d = await api('/api/config/storage/browse?path=/media/pi/musik/musik', {}, 9000);
+      const dirs = (d.folders || []).map((f) => `<div class="li"><div>${esc(f.dir || (f.name || f))}</div><button data-b="${esc((f.dir || (f.name || f)))}">Wählen</button></div>`).join('');
+      $('#browse').innerHTML = dirs || '<div class="muted">Keine Unterordner (erst Mount verbinden)</div>';
+      $('#browse').querySelectorAll('button[data-b]').forEach((b) => b.onclick = async () => {
+        try { await api('/api/config/storage/music-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: b.dataset.b }) }); toast('Musik-Ordner gespeichert ✓ — jetzt Bibliothek scannen'); renderStorage(); }
+        catch (e) { toast(e.message, 'err'); }
+      });
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ── Netzwerk ── */
+async function renderNet() {
+  const n = await api('/api/config/network').catch(() => null);
+  $('#area').innerHTML = `
+    <div class="card"><h3>Zustand</h3><div class="kv" id="kv-net"></div></div>
+    <div class="card"><h3>WLAN-Zugang ändern</h3>
+      <div class="row"><button id="btn-wscan" class="primary">WLAN suchen</button><span class="badge" id="w-status"></span></div>
+      <div class="list" id="w-list"></div>
+      <div class="row hidden" id="w-conn"><label id="w-ssid"></label><input type="password" id="w-psk" placeholder="Passwort (offen: leer)"><button id="btn-wconn" class="primary">Verbinden</button></div>
+    </div>`;
+  if (n) {
+    const rows = [['Hostname', n.hostname || '—']];
+    (n.interfaces || []).filter((i) => i.addresses && i.addresses.length).forEach((i) => rows.push([i.type + ' (' + i.name + ')', i.addresses.join(', ')]));
+    if (n.wifi && n.wifi.ssid) rows.push(['WLAN', n.wifi.ssid + ' · ' + (n.wifi.signalDbm || '') + ' dBm']);
+    kvPaint('kv-net', rows);
+  }
+  $('#btn-wscan').onclick = async () => {
+    $('#w-status').textContent = 'scanne…';
+    try {
+      const d = await api('/api/config/wifi', {}, 30000);
+      $('#w-list').innerHTML = (d.networks || []).map((x) => `<div class="li"><div><b>${esc(x.ssid)}</b><div class="muted">${x.open ? 'offen' : 'verschlüsselt'} · ${x.signal} dBm</div></div><button data-w="${esc(x.ssid)}" data-o="${x.open ? 1 : 0}">Wählen</button></div>`).join('') || '<div class="muted">Keine Netze</div>';
+      $('#w-status').textContent = (d.networks || []).length + ' Netze';
+      $('#w-list').querySelectorAll('button[data-w]').forEach((b) => b.onclick = () => {
+        $('#w-conn').classList.remove('hidden');
+        $('#w-ssid').textContent = b.dataset.w;
+        window.__wifi = b.dataset.w;
+      });
+    } catch (e) { toast(e.message, 'err'); $('#w-status').textContent = ''; }
+  };
+  $('#btn-wconn').onclick = async () => {
+    try {
+      await api('/api/config/wifi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ssid: window.__wifi, psk: $('#w-psk').value }) });
+      toast('Übernommen — Verbindung wechselt (wenige Sekunden)');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ── Info & Update ── */
+async function renderInfo() {
+  const ver = await api('/api/config/version', {}, 15000).catch(() => null);
+  const cfg = await api('/api/config').catch(() => null);
+  $('#area').innerHTML = `
+    <div class="card"><h3>Version</h3><div class="kv" id="kv-v"></div>
+      <div class="row" style="margin-top:12px"><button id="btn-update" class="primary">Jetzt updaten</button><span class="badge" id="upstate"></span></div>
+    </div>
+    <div class="card"><h3>App</h3><div class="kv" id="kv-a"></div></div>
+    <div class="card"><h3>Nützliche Adressen</h3><div class="kv">
+      <span class="k">Wand-Display (Kiosk)</span><span>http://${location.hostname}:3000</span>
+      <span class="k">Steuerung (diese Seite)</span><span>http://${location.hostname}:${location.port}</span>
+    </div></div>`;
+  kvPaint('kv-v', ver ? [['Version', ver.version], ['Stand (Build)', ver.build || '—'], ['Neuester Stand', ver.remote || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓' : 'keine']] : [['Status', '—']]);
+  $('#upstate').textContent = ver && ver.updateAvailable ? 'Update verfügbar' : 'aktuell';
+  $('#upstate').className = 'badge ' + (ver && ver.updateAvailable ? 'ok' : 'ok');
+  const btn = $('#btn-update');
+  btn.disabled = !(ver && ver.updateAvailable);
+  btn.onclick = () => api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => toast('Update läuft — Dienst startet neu, Seite lädt danach')).catch((e) => toast(e.message, 'err'));
+  kvPaint('kv-a', [['Anwendung', (cfg && cfg.app && cfg.app.name) || 'LibreBeatbox'], ['Plattform', (cfg && cfg.app && cfg.app.platform) || '—'], ['Node', (cfg && cfg.server && cfg.server.nodeVersion) || '—']]);
+}
+
+/* ── Gesundheit in der Sidebar ── */
+setInterval(() => {
+  api('/api/health', {}, 4000).then(() => { $('#healthDot').style.background = '#1c9b57'; }).catch(() => { $('#healthDot').style.background = '#d3374b'; });
+}, 5000);
+
+document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
+show('ueber');
