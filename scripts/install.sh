@@ -42,6 +42,7 @@ SERVICE_NAME="librebeatbox"
 ENABLE_HIFIBERRY=0
 ENABLE_SPOTIFYD=0
 CREATE_SERVICE=1
+AUTO_REBOOT=1
 SYSTEM_ROTATE=""
 GUI_MODE="auto"   # auto | yes | no
 
@@ -57,6 +58,7 @@ while [ $# -gt 0 ]; do
     --repo)       REPO_URL="$2"; shift ;;
     --dir)        INSTALL_DIR="$2"; shift ;;
     --no-service) CREATE_SERVICE=0 ;;
+    --no-reboot)  AUTO_REBOOT=0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -710,7 +712,29 @@ echo ""
 echo -e "  Dienst verwalten:   ${CYAN}sudo systemctl {start|stop|restart} $SERVICE_NAME${NC}"
 echo -e "  Logs ansehen:       ${CYAN}journalctl -u $SERVICE_NAME -f${NC}"
 if [ "${REBOOT_HINT:-0}" -eq 1 ]; then
-  echo -e "\n  ${YELLOW}⚠️  System-Konfiguration geändert – bitte einmal neu starten: sudo reboot${NC}"
+  echo -e "\n  ${YELLOW}⚠️  System-Konfiguration geändert – im Laufe des Neustarts aktiviert sie sich.${NC}"
   echo -e "  ${YELLOW}   Danach zeigt der Bildschirm automatisch die LibreBeatbox-UI.${NC}"
+fi
+
+# ── Automatischer Reboot (Standard an; --no-reboot verhindert ihn) ──────────
+if [ "${AUTO_REBOOT:-0}" -eq 1 ]; then
+  echo ""
+  echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+  echo -e "${YELLOW}  🔁 Automatischer Neustart in 10 Sekunden${NC}"
+  echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+  echo ""
+  echo -e "  Nach dem Neustart zeigt das ${CYAN}Wand-Display${NC} automatisch die LibreBeatbox-UI."
+  echo -e "  PC-Steuerung:            ${CYAN}http://${PI_IP:-<PI-IP>}:3007${NC}"
+  echo -e "  (Kein Neustart gewünscht? Installateur beim nächsten Mal mit --no-reboot.)"
+  echo ""
+  for i in $(seq 10 -1 1); do
+    echo -ne "  ${i} … "
+    sleep 1
+  done
+  echo ""
+  log "Gehe neu — bis gleich!"
+  sync
+  sleep 1
+  reboot
 fi
 echo ""
