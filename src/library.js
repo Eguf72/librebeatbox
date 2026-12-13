@@ -62,20 +62,32 @@ class MusicLibrary extends EventEmitter {
 
   /** Für jeden Interpreten ohne Genres: per Provider nachschlagen (300 ms Abstand) */
   async enrichArtistGenres() {
-    if (!this.genreProvider) return;
+    if (this.enriching) { console.log('🎤 Genre-Anreicherung läuft bereits — übersprungen'); return; }
+    if (!this.genreProvider) { console.warn('🎤 Genre-Anreicherung: kein Provider gesetzt (Spotify-Wiring fehlt!)'); return; }
     const list = this.artists.filter((a) => !(this.db.artistGenres[a.name] || []).length);
-    if (!list.length) return;
-    let done = 0, ok = 0;
-    for (const a of list) {
-      try {
-        const g = await this.genreProvider(a.name);
-        if (g && g.length) { this.db.artistGenres[a.name] = g; ok++; }
-      } catch (e) { /* Spotify nicht bereit — nächster Scan läuft erneut */ }
-      done++;
-      this.emit('progress', { phase: 'genres', done, total: list.length, enriched: ok });
-      await new Promise((r) => setTimeout(r, 300));   // Frequenz-Bandbreite schonen
+    if (!list.length) { console.log('🎤 Genre-Anreicherung: alle Interpreten haben Genres'); return; }
+    this.enriching = true;
+    let done = 0, ok = 0, fails = 0;
+    console.log('🎤 Genre-Anreicherung gestartet: ' + list.length + ' Interpreten ohne Genres (je 1 Spotify-Suche …)');
+    try {
+      for (const a of list) {
+        try {
+          const g = await this.genreProvider(a.name);
+          if (g && g.length) { this.db.artistGenres[a.name] = g; ok++; if (ok <= 5) console.log('🎤 ' + a.name + ' → ' + g.slice(0, 3).join(', ')); }
+          else { fails++; if (fails <= 3) console.warn('🎤 KEIN Genre von Spotify: «' + a.name + '»'); }
+        } catch (e) {
+          fails++;
+          if (fails <= 3) console.warn('🎤 Anreicherung «' + a.name + '» FEHLER:', String(e.message || e).slice(0, 120));
+        }
+        done++;
+        this.emit('progress', { phase: 'genres', done, total: list.length, enriched: ok });
+        await new Promise((r) => setTimeout(r, 300));   // Frequenz-Bandbreite schonen
+      }
+      if (ok) this.save();
+    } finally {
+      this.enriching = false;
+      console.log('🎤 Genre-Anreicherung fertig: ' + ok + ' Interpreten erfasst · ' + fails + ' ohne Treffer (von ' + list.length + ') · Genres im Index: ' + this.genres.length);
     }
-    if (ok) { this.db.scannedAt = this.db.scannedAt; this.save(); }
     this.emit('progress', { phase: 'genresDone', artists: list.length, enriched: ok });
   }
 

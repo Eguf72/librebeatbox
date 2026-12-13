@@ -22,6 +22,31 @@ router.post('/scan', (req, res) => {
   });
 });
 
+// POST /api/library/enrich — Genre-Anreicherung MANUELL anstoßen (Diagnose/Trial)
+router.post('/enrich', (req, res) => {
+  setImmediate(() => musicLibrary.enrichArtistGenres().catch((e) => console.warn('Genre-Anreicherung:', e.message)));
+  res.json({ status: 'success', message: 'Genre-Anreicherung gestartet — Journal (journalctl -u librebeatbox) zeigt je Interpret Treffer/Grund' });
+});
+
+// GET /api/library/genre-test?artist=Yello — Spotify-Genre-PROBE mit den echten Token der Box
+router.get('/genre-test', async (req, res) => {
+  const name = String(req.query.artist || 'Yello');
+  try {
+    const sp = SourcesManager.getInstance().sources.spotify;
+    if (!sp) return res.json({ status: 'error', reason: 'keine Spotify-Quelle initialisiert' });
+    const d = await sp._api('/search?q=' + encodeURIComponent(name) + '&type=artist&limit=1');
+    const items = (d.artists && d.artists.items) || [];
+    res.json({
+      status: 'success',
+      artist: name,
+      spotifyAntwort: items.map((a) => ({ name: a.name, genres: a.genres || [] })),
+      treffer: items.length,
+    });
+  } catch (e) {
+    res.json({ status: 'error', reason: String(e.message || e).slice(0, 160) });
+  }
+});
+
 // GET /api/library/status
 router.get('/status', (req, res) => {
   res.json({
