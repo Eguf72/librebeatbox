@@ -141,7 +141,7 @@ sudo apt-get install -y \
 
 ```ini
 [Unit]
-Description=Eguf MusikCenter JACK Audio Server
+Description=LibreBeatbox JACK Audio Server
 After=network.target
 Wants=pulseaudio.socket
 Requires=pulseaudio.socket
@@ -403,11 +403,11 @@ server.listen(3000, '0.0.0.0'); // Only if behind reverse proxy/firewall
 
 ```json
 {
-  "name": "Eguf MusikCenter",
+  "name": "LibreBeatbox",
   "unique_id": "media_player_0x1234567890abcdef",
   "device": {
     "identifiers": ["media_player_eguf_musikcenter"],
-    "name": "Eguf MusikCenter",
+    "name": "LibreBeatbox",
     "manufacturer": "Eguf Team",
     "model": "Raspberry Pi Music Player"
   },
