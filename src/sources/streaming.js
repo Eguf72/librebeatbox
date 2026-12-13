@@ -58,6 +58,12 @@ class StreamingSource extends EventEmitter {
     this.redirectUri = process.env.SPOTIFY_REDIRECT_URI ||
       `http://127.0.0.1:${process.env.PORT || 3000}/api/streaming/spotify/callback`;
     this.clientSecret = process.env.SPOTIFY_CLIENT_SECRET || '';
+    // Fallback: Zugangsdaten aus data/settings.json (überlebt Neuinstallationen!)
+    try {
+      const _sc = ((JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'settings.json'), 'utf8')) || {}).spotify) || {};
+      if (!this.clientId && _sc.clientId) this.clientId = _sc.clientId;
+      if (!this.clientSecret && _sc.clientSecret) this.clientSecret = _sc.clientSecret;
+    } catch (e) {}
 
     this.tokens = null;      // {access_token, refresh_token, expires_at}
     this.user = null;        // {name, id, product, premium}
@@ -522,6 +528,14 @@ class StreamingSource extends EventEmitter {
     return (data.devices || []).map((d) => ({
       id: d.id, name: d.name, type: d.type, active: !!d.is_active, volume: d.volume_percent,
     }));
+  }
+
+  /** Zugangsdaten zur Laufzeit (Einstellungen → Spotify → Speicher) */
+  applyCreds(clientId, clientSecret) {
+    this.clientId = clientId || this.clientId;
+    this.clientSecret = clientSecret || this.clientSecret;
+    this.pkce = null;
+    console.log('🎧 Spotify-Zugangsdaten aktualisiert (Einstellungen → Spotify)');
   }
 
   /** Genres eines Interpreten (Spotify-Such-Treffer, beste Übereinstimmung) */

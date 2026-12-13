@@ -238,6 +238,15 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   gap: 14px;
 }
 
+/* Viele Kacheln (Radio 11 · Einstellungen 8 …) → MENÜ.scrollbar statt abgeschnitten */
+#radio-menu, #sp-menu, #settings-menu, #local-menu {
+  overflow-y: auto;
+  min-height: 0;
+  grid-template-rows: none;
+  grid-auto-rows: minmax(150px, 1fr);
+  padding-bottom: 10px;
+}
+
 .menu-card {
   border: none;
   border-radius: var(--radius);

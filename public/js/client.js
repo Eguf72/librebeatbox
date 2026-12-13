@@ -1087,6 +1087,41 @@
 
   // ════════ SPOTIFY ════════
 
+  async function loadSpotifyCreds() {
+    try {
+      const d = await api('/api/config/spotify-creds');
+      kv('sp-cred-info', [
+        ['Client-ID', d.masked || 'FEHLT'],
+        ['Quelle', d.source || 'none'],
+        ['Client-Secret', d.secretSet ? 'gesetzt ✓' : 'FEHLT'],
+      ]);
+    } catch (e) {
+      kv('sp-cred-info', [['Status', 'nicht verfügbar']]);
+    }
+  }
+
+  function saveSpotifyCreds() {
+    const cid = ($('#sp-cred-id') || {}).value || '';
+    const cs = ($('#sp-cred-secret') || {}).value || '';
+    if (!cid.trim() || !cs.trim()) { toast('Bitte Client-ID und Client-Secret eintragen', 'err'); return; }
+    const st = $('#sp-cred-status');
+    if (st) st.textContent = 'speichere …';
+    api('/api/config/spotify-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: cid, clientSecret: cs }) })
+      .then(() => {
+        toast('Gespeichert ✓ — Spotify-Menü: „Mit Spotify verbinden"');
+        if (st) st.textContent = 'gespeichert ✓';
+        const i = $('#sp-cred-id'), se = $('#sp-cred-secret');
+        if (i) i.value = '';
+        if (se) se.value = '';
+        loadSpotifyCreds();
+        loadSpotifyStatus().catch(() => {});
+      })
+      .catch((e) => {
+        toast(String(e.message || e).slice(0, 90), 'err');
+        if (st) st.textContent = '';
+      });
+  }
+
   async function loadSpotifyStatus() {
     try {
       const st = await api('/api/streaming');
@@ -1100,7 +1135,7 @@
         $('#sp-user').textContent = '–';
         const btn = $('#sp-login-btn');
         btn.disabled = true;
-        btn.textContent = 'SPOTIFY_CLIENT_ID fehlt (.env)';
+        btn.textContent = 'Zugangsdaten fehlen — Einstellungen → Spotify';
         return;
       }
 
@@ -1738,7 +1773,10 @@
         const dl = $('#storage-share-list');
         if (dl) dl.innerHTML = (r.shares || []).map((s) => `<option value="${esc(s)}">`).join('');
         if (r.shares && r.shares.length) toast(r.shares.length + ' Freigabe(n) gefunden — Freigabe-Feld antippen', 'ok');
-      }).catch(() => {});
+        else if (r.hint) toast(r.hint, 'err');
+      }).catch((e) => {
+        toast(String(e.message || e).slice(0, 100), 'err');
+      });
     }
     toast('Server übernommen: ' + (d.name || d.host), 'ok');
   }
@@ -1984,6 +2022,9 @@
 
     // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
     loadSpotifyStatus().catch(() => {});
+    loadSpotifyCreds();
+    const spSave = $('#sp-cred-save');
+    if (spSave) spSave.addEventListener('click', saveSpotifyCreds);
 
     // Über
     api('/api/config').then((data) => {

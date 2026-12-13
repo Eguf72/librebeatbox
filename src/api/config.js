@@ -97,6 +97,41 @@ router.post('/ui', (req, res) => {
   saveUi(u);
   res.json({ status: 'success', ui: u });
 });
+// GET /api/config/spotify-creds —maskierter Status der Zugangsdaten
+router.get('/spotify-creds', (req, res) => {
+  let sp = {};
+  try { sp = ((JSON.parse(fs.readFileSync(UIP, 'utf8')) || {}).spotify) || {}; } catch (e) {}
+  const envId = process.env.SPOTIFY_CLIENT_ID || '';
+  const id = sp.clientId || envId;
+  res.json({
+    status: 'success',
+    set: !!id,
+    source: sp.clientId ? 'einstellungen' : (envId ? 'env' : 'none'),
+    masked: id ? (id.slice(0, 4) + '…' + id.slice(-4)) : '',
+    secretSet: !!(sp.clientSecret || process.env.SPOTIFY_CLIENT_SECRET),
+  });
+});
+
+// POST /api/config/spotify-creds {clientId, clientSecret} — in data/settings.json speichern + live übernehmen
+router.post('/spotify-creds', (req, res) => {
+  const cid = String(req.body.clientId || '').trim();
+  const cs = String(req.body.clientSecret || '').trim();
+  if (!cid || !cs) return res.status(400).json({ status: 'error', message: 'Client-ID und Client-Secret sind beide nötig (developer.spotify.com → Dashboard → deine App)' });
+  try {
+    let cur = {};
+    try { cur = JSON.parse(fs.readFileSync(UIP, 'utf8')) || {}; } catch (e) {}
+    cur.spotify = { clientId: cid, clientSecret: cs };
+    fs.writeFileSync(UIP, JSON.stringify(cur, null, 2));
+  } catch (e) {
+    return res.status(500).json({ status: 'error', message: 'Nicht speicherbar: ' + e.message });
+  }
+  try {
+    const sp = require('../sources/sources').getInstance().sources.spotify;
+    if (sp && sp.applyCreds) sp.applyCreds(cid, cs);
+  } catch (e) { /* Quelle noch nicht initialisiert — Konstruktor liest beim Boot */ }
+  res.json({ status: 'success', message: 'Gespeichert ✓ — im Spotify-Menü „Verbinden" antippen' });
+});
+
 router.post('/ping', (req, res) => {
   const wasDark = darkApplied;
   lastActivity = Date.now();
@@ -501,6 +536,11 @@ router.get('/storage/shares', (req, res) => {
   try {
     const host = String(req.query.host || '').trim().replace(/[^\w.-]/g, '');
     const type = String(req.query.type || 'smb');
+    const bin = type === 'nfs' ? 'showmount' : 'smbclient';
+    const have = _runSync('which', [bin], 2000).trim();
+    if (!have) {
+      return res.status(501).json({ status: 'error', message: bin + ' fehlt auf dem Pi — Installer einmal erneut laufen lassen (sudo) — er installiert ' + bin + '.' });
+    }
     let shares = [];
     if (type === 'nfs') {
       const out = _runSync('showmount', ['-e', host], 5000);
@@ -515,7 +555,11 @@ router.get('/storage/shares', (req, res) => {
         if (name && !/^(IPC\$|print\$)$/i.test(name)) shares.push(name);
       });
     }
-    res.json({ status: 'success', shares });
+    res.json({
+      status: 'success',
+      shares,
+      hint: shares.length ? '' : 'Keine Freigaben lesbar — Freigabe einfach MANUELL eintragen (z. B. medien).',
+    });
   } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
 });
 
