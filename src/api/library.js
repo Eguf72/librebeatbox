@@ -65,6 +65,24 @@ router.get('/tracks', (req, res) => {
   res.json({ status: 'success', total: r.total, tracks: r.tracks });
 });
 
+// GET /api/library/artists — Interpreten-Index (Tags, Fallback Ordnerstruktur)
+router.get('/artists', (req, res) => {
+  res.json({ status: 'success', artists: musicLibrary.artists });
+});
+
+// GET /api/library/tracks?artist=… — Titel eines Interpreten
+// (queryTracks unterstützt bereits artist=)
+
+// GET /api/library/artists — Interpreten-Index
+router.get('/artists', (req, res) => {
+  res.json({ status: 'success', artists: musicLibrary.artists });
+});
+
+// GET /api/library/albums — Alben-Index (Interpret — Album)
+router.get('/albums', (req, res) => {
+  res.json({ status: 'success', albums: musicLibrary.albums });
+});
+
 // GET /api/library/playlists — Datei-Playlisten (.m3u/.pls/.xspf)
 router.get('/playlists', (req, res) => {
   res.json({

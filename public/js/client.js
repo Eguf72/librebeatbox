@@ -440,9 +440,10 @@
   // ════════ LOKALE DATEIEN ════════
   // ═ LOKALE MUSIK — Kachelmenü (Bibliothek · Playlists · Genres · Ordner · Suche) ═
   const LOCAL_CATS = {
-    all:       { title: 'Bibliothek' },
+    all:       { title: 'Alle Titel' },
     playlists: { title: 'Playlisten' },
-    genres:    { title: 'Genres' },
+    artists:   { title: 'Interpreten' },
+    albums:    { title: 'Alben' },
     folders:   { title: 'Ordner' },
     search:    { title: 'Suche' },
   };
@@ -517,20 +518,36 @@
           : '<div class="list-hint">Keine Playlisten gefunden (.m3u/.pls/.xspf im Musik-Ordner).</div>';
         return;
       }
-      if (cat === 'genres') {
-        const d = await api('/api/library/genres');
-        const gs = d.genres || [];
-        if (list) list.innerHTML = gs.length
-          ? gs.map((ge) => `
-              <button class="list-item" data-local-genre="${esc(ge.name)}">
-                <span class="li-icon">${LB.get('music')}</span>
+      if (cat === 'artists') {
+        const d = await api('/api/library/artists');
+        const as_ = (d.artists || []).slice(0, 200);
+        if (list) list.innerHTML = as_.length
+          ? as_.map((a) => `
+              <button class="list-item" data-local-artist="${esc(a.name)}">
+                <span class="li-icon">${LB.get('user')}</span>
                 <span class="li-main">
-                  <span class="li-title">${esc(ge.name)}</span>
-                  <span class="li-sub">${ge.count} Titel</span>
+                  <span class="li-title">${esc(a.name)}</span>
+                  <span class="li-sub">${a.count} Titel</span>
                 </span>
-                <span class="li-badge">Genre</span>
+                <span class="li-badge">Interpret</span>
               </button>`).join('')
-          : '<div class="list-hint">Keine Genres — Tags in den Titeln oder Genre-Ordner nutzen.</div>';
+          : '<div class="list-hint">Keine Interpreten — einmal „Bibliothek scannen“ (inkrementell füllt die Interpreten-Datenbank).</div>';
+        return;
+      }
+      if (cat === 'albums') {
+        const d = await api('/api/library/albums');
+        const as_ = (d.albums || []).slice(0, 200);
+        if (list) list.innerHTML = as_.length
+          ? as_.map((a) => `
+              <button class="list-item" data-local-album="${esc(a.name)}">
+                <span class="li-icon">${LB.get('album')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(a.name)}</span>
+                  <span class="li-sub">${a.count} Titel</span>
+                </span>
+                <span class="li-badge">Album</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Alben — einmal „Bibliothek scannen“ (inkrementell füllt die Album-Datenbank).</div>';
         return;
       }
     } catch (e) {
@@ -540,27 +557,36 @@
 
   function openLocalSub(kind, ref, title) {
     state.localCat = 'sub';
-    setLocalView(title);
     localSubName = title;
     const back = document.querySelector('#local-sub-back');
     if (back) {
       back.classList.remove('hidden');
       back.dataset.target = kind + '|' + (ref || '');
       const lbl = document.querySelector('#local-sub-back-label');
-      if (lbl) lbl.textContent = (kind === 'playlist') ? 'Playlisten' : 'Genres';
+      if (lbl) lbl.textContent = (kind === 'playlist') ? 'Playlisten' : (kind === 'artist' ? 'Interpreten' : (kind === 'album' ? 'Alben' : (kind === 'genre' ? 'Genres' : 'Liste')));
     }
     (async () => {
       const list = document.querySelector('#local-list');
       try {
+        setLocalView(title);
         if (kind === 'playlist') {
-          const d = await api('/api/library/playlist?file=' + encodeURIComponent(ref));
+          const d = await api('/api/library/playlist?file=' + encodeURIComponent(ref), {}, 20000);
+          libListItems(d.tracks || [], title);
+        } else if (kind === 'artist') {
+          const d = await api('/api/library/tracks?artist=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
+          libListItems(d.tracks || [], 'Interpret: ' + title);
+        } else if (kind === 'album') {
+          const parts = String(ref || '').split(' — ');
+          const d = await api('/api/library/tracks?artist=' + encodeURIComponent(parts[0] || '') + '&album=' + encodeURIComponent(parts[1] || ''), {}, 20000);
           libListItems(d.tracks || [], title);
         } else {
-          const d = await api('/api/library/tracks?genre=' + encodeURIComponent(ref) + '&limit=500');
+          const d = await api('/api/library/tracks?genre=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
           libListItems(d.tracks || [], 'Genre: ' + title);
         }
       } catch (e) {
-        if (list) list.innerHTML = `<div class="list-hint">❌ ${esc(e.message || e)}</div>`;
+        const m = String(e.message || e);
+        toast('Lokale Musik: ' + m, 'err');
+        if (list) list.innerHTML = `<div class="list-hint">❌ ${esc(m)}</div>`;
       }
     })();
   }
@@ -1833,10 +1859,16 @@
         openLocalSub('playlist', lp.dataset.localPlaylist, name);
         return;
       }
-      const lg = e.target.closest('[data-local-genre]');
-      if (lg) {
-        const name = lg.querySelector('.li-title') ? lg.querySelector('.li-title').textContent : '';
-        openLocalSub('genre', lg.dataset.localGenre, name);
+      const la = e.target.closest('[data-local-artist]');
+      if (la) {
+        const name = la.querySelector('.li-title') ? la.querySelector('.li-title').textContent : '';
+        openLocalSub('artist', la.dataset.localArtist, name);
+        return;
+      }
+      const lb2 = e.target.closest('[data-local-album]');
+      if (lb2) {
+        const name = lb2.querySelector('.li-title') ? lb2.querySelector('.li-title').textContent : '';
+        openLocalSub('album', lb2.dataset.localAlbum, name);
         return;
       }
       const track = e.target.closest('[data-track]');

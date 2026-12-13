@@ -21,7 +21,7 @@ class MusicLibrary extends EventEmitter {
   constructor() {
     super();
     this.dbPath = path.join(__dirname, '..', 'data', 'library.json');
-    this.db = { version: 1, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
+    this.db = { version: 2, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
     this.scanning = false;
     this.load();
   }
@@ -29,7 +29,9 @@ class MusicLibrary extends EventEmitter {
   load() {
     try {
       const j = JSON.parse(fs.readFileSync(this.dbPath, 'utf8'));
-      if (Array.isArray(j.tracks)) this.db = j;
+      // Version-Fremdstand (z. B. alte Datensätze ohne Interpreten) → einmalig Voll-Rescan
+      if (Array.isArray(j.tracks) && j.version === this.db.version) this.db = j;
+      else console.log('📚 Bibliotheks-DB alt (Version ' + (j.version || '?') + ' ≠ ' + this.db.version + ') — nächster Scan baut sie neu auf');
       console.log(`📚 Bibliothek geladen: ${this.db.tracks.length} Titel · ${this.db.playlists.length} Playlisten`);
     } catch (e) { /* erste Leihe */ }
   }
@@ -176,22 +178,29 @@ class MusicLibrary extends EventEmitter {
           ]);
         }
         const c = (meta && meta.common) || {};
+        const fb = this._fallbackMeta(path.dirname(f), dirs);   // Ordnerstruktur: Interpreten/Album-Fallback
+        const artistsArr = [].concat(c.artists || []).filter(Boolean);
+        const artistOut = artistsArr[0] || c.artist || fb.artist;
+        const base = path.basename(f);                          // Album-Fallback nie den Dateinamen erfinden
+        const albumOut = c.album || (fb.album && fb.album !== base && fb.album !== path.basename(f, path.extname(f)) ? fb.album : (fb.artist || ''));
         tracks.push({
           path: f,
           name: c.title || path.basename(f, path.extname(f)),
-          artist: (c.artists && c.artists[0]) || c.artist || '',
-          album: c.album || '',
+          artist: artistOut,
+          artists: artistsArr.length ? artistsArr : ([artistOut].filter(Boolean)),
+          album: albumOut,
           genres: this._normalizeGenres([].concat(c.genre || []), path.dirname(f), dirs),
           durationSec: c.duration ? Math.round(c.duration) : 0,
           year: c.year || null,
           mtime: st.mtimeMs, size: st.size,
         });
       } catch (e) {
+        const fb = this._fallbackMeta(path.dirname(f), dirs);
         tracks.push({
           path: f,
           name: path.basename(f, path.extname(f)),
-          artist: '', album: '',
-          genres: this._normalizeGenres([], path.dirname(f), dirs),
+          artist: fb.artist, artists: ([fb.artist].filter(Boolean)), album: fb.album,
+          genres: [],                     // Genre ohne Tags nicht erfinden (Interpreten-Datenbank)
           durationSec: 0, year: null, mtime: 0, size: 0,
         });
       }
@@ -254,16 +263,6 @@ class MusicLibrary extends EventEmitter {
         if (s.length > 1 && s.length < 40) out.add(s);
       });
     }
-    if (out.size === 0) {
-      const roots = scanDirs || this.db.dirs || [];
-      for (const r of roots) {
-        if (fileDir.startsWith(r + path.sep)) {
-          const rest = fileDir.slice((r + path.sep).length).split(path.sep);
-          if (rest[0] && rest[0].length > 1 && rest[0].length < 40) out.add(rest[0]);
-          break;
-        }
-      }
-    }
     return [...out];
   }
 
@@ -296,10 +295,47 @@ class MusicLibrary extends EventEmitter {
     return resolved;
   }
 
+  /** Interpreten-Index: aus Tags, Fallback aus der Ordnerstruktur (Interpret/Album-Ebenen) */
+  get artists() {
+    const m = new Map();
+    for (const t of this.db.tracks) {
+      for (const a of (t.artists || [t.artist].filter(Boolean))) {
+        m.set(a, (m.get(a) || 0) + 1);
+      }
+    }
+    return [...m.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+
+  get albums() {
+    const m = new Map();
+    for (const t of this.db.tracks) {
+      if (t.artist && t.album) m.set(t.artist + ' — ' + t.album, (m.get(t.artist + ' — ' + t.album) || 0) + 1);
+    }
+    return [...m.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+
+  /** Interpreten-Fallback aus der Ordnerstruktur: Musik/<Interpret>/<Album>/Titel */
+  _fallbackMeta(fileDir, scanDirs) {
+    const roots = scanDirs || this.db.dirs || [];
+    for (const r of roots) {
+      if (fileDir.startsWith(r + path.sep)) {
+        const rest = fileDir.slice((r + path.sep).length).split(path.sep);
+        return { artist: rest[0] || '', album: rest[1] || '' };
+      }
+    }
+    return { artist: '', album: '' };
+  }
+
   /** Abfragen */
-  queryTracks({ genre, q, limit = 200, offset = 0 } = {}) {
+  queryTracks({ genre, artist, album, q, limit = 200, offset = 0 } = {}) {
     let list = this.db.tracks;
     if (genre) list = list.filter((t) => (t.genres || []).some((g) => g.toLowerCase() === String(genre).toLowerCase()));
+    if (artist) list = list.filter((t) => (t.artists || [t.artist].filter(Boolean)).some((a) => a.toLowerCase() === String(artist).toLowerCase()));
+    if (album) list = list.filter((t) => (t.album || '').toLowerCase() === String(album).toLowerCase());
     if (q) {
       const s = String(q).toLowerCase();
       list = list.filter((t) =>
