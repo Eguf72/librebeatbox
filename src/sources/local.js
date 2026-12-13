@@ -187,7 +187,7 @@ class LocalSource extends EventEmitter {
         return result;
       }
 
-      const entries = fs.readdirSync(resolved, { withFileTypes: true });
+      const entries = await fs.promises.readdir(resolved, { withFileTypes: true });
       const audioExt = ['.mp3', '.flac', '.ogg', '.wav', '.m4a'];
 
       for (const entry of entries) {
