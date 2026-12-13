@@ -164,6 +164,8 @@ async function renderSpotify() {
       <div class="row"><label>Passwort</label><input type="password" id="spd-pass"></div>
       <button id="btn-spd-save" class="primary">Verbinden &amp; speichern</button>
       <p class="muted" style="margin-top:6px">Meldet die Box als eigenes Gerät «LibreBeatbox Speaker» an — danach laufen Titel vom Display/PC-Seite über Lautsprecher der Box.</p>
+      <div class="kv" id="kv-dev" style="margin-top:10px"></div>
+      <p class="muted" id="bind-hint">Sichtbare Geräte: Spotify-App einmal öffnen → Geräte → «LibreBeatbox Speaker» antippen → danach ist sie dauerhaft gebunden.</p>
     </div>
     <div class="card"><h3>Zugangsdaten</h3>
       <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
@@ -195,6 +197,13 @@ async function renderSpotify() {
       renderSpotify();
     } catch (e) { toast(e.message, 'err'); }
   };
+  api('/api/streaming/devices', {}, 15000).then((d) => {
+    kvPaint('kv-dev', (d.devices || []).length
+      ? d.devices.map((x) => [x.name, (x.isBox ? '🔊 Box-Gerät' : x.type) + (x.active ? ' · aktiv' : '')])
+      : [['Geräte', 'keine sichtbar']]);
+    const bh = $('#bind-hint');
+    if (bh) { bh.textContent = d.hint || '✓ Box-Gerät gebunden — Titel laufen über die Box, auch ohne andere Apps.'; bh.className = 'muted'; }
+  }).catch(() => {});
   api('/api/config/spotifyd-status').then((d) => {
     kvPaint('kv-spd', [['Installiert', d.installed ? 'ja ✓' : 'fehlt — Installer mit --spotifyd'], ['Dienst', d.active ? 'läuft ✓' : 'aus'], ['Anmeldung', d.creds ? 'hinterlegt ✓' : 'fehlt']]);
   }).catch(() => {});

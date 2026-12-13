@@ -1092,6 +1092,21 @@
 
   // ════════ SPOTIFY ════════
 
+  async function loadSpotifyDevices() {
+    try {
+      const d = await api('/api/streaming/devices', {}, 15000);
+      const el = $('#spotify-devices');
+      if (el) el.innerHTML = (d.devices || []).length
+        ? d.devices.map((x) => '<div class="kv"><span class="k">' + esc(x.name) + '</span><span>' + (x.isBox ? '🔊 Box-Gerät' : x.type) + (x.active ? ' · aktiv' : '') + '</span></div>').join('')
+        : '<div class="kv"><span class="k">Geräte</span><span>keine sichtbar</span></div>';
+      const h = $('#spotify-bind-hint');
+      if (h) h.textContent = d.hint || '✓ Box-Gerät gebunden — Titel laufen über die Box, auch ohne andere Apps.';
+    } catch (e) {
+      const h = $('#spotify-bind-hint');
+      if (h) h.textContent = '';
+    }
+  }
+
   async function loadSpdStatus() {
     try {
       const d = await api('/api/config/spotifyd-status');
@@ -2053,6 +2068,7 @@
     loadSpotifyStatus().catch(() => {});
     loadSpotifyCreds();
     loadSpdStatus();
+    loadSpotifyDevices();
     const spSave = $('#sp-cred-save');
     if (spSave) spSave.addEventListener('click', saveSpotifyCreds);
     const spdSave = $('#spd-save');

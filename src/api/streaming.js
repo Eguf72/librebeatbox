@@ -31,6 +31,21 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET /api/streaming/devices — Gerätekonto des Kontos (mit Box-Badge)
+router.get('/devices', async (req, res) => {
+  try {
+    const sp = getSpotify();
+    const devices = await sp.devices();
+    const box = devices.find((d) => (d.name || '').toLowerCase().includes('librebeatbox'));
+    res.json({
+      status: 'success',
+      devices: devices.map((d) => ({ ...d, isBox: (d.name || '').toLowerCase().includes('librebeatbox') })),
+      boxBound: !!box,
+      hint: box ? '' : 'LibreBeatbox Speaker nicht gebunden — Spotify-App öffnen (Handy/PC) → Geräte → «LibreBeatbox Speaker» antippen und kurz laufen lassen. Danach ist die Box dauerhaft als Gerät angemeldet.',
+    });
+  } catch (error) { sendErr(res, error); }
+});
+
 /* GET /api/streaming/spotify/login – OAuth-Flow starten (Redirect) */
 router.get('/spotify/login', (req, res) => {
   try {
