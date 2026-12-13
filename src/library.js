@@ -160,7 +160,7 @@ class MusicLibrary extends EventEmitter {
     const walk = async (dir, depth) => {
       if (this._abort) throw ABORT();
       let entries;
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
       await new Promise((r) => setImmediate(r));        // Event-Loop atmen lassen
       if (this._abort) throw ABORT();
       dirsWalked++;
@@ -189,7 +189,7 @@ class MusicLibrary extends EventEmitter {
     for (const d of (dirs || [])) {
       if (this._abort) throw ABORT();
       try {
-        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) await walk(d, 0);
+        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) { await this._walkRoot(d, depth); }
       } catch (e) {
         if (e && e.__abort) throw e;   // Abbruch darf nicht geschluckt werden
       }
@@ -208,7 +208,7 @@ class MusicLibrary extends EventEmitter {
     let done = 0, lastEmit = 0, lastJournal = 0;
     const parseOne = async (f) => {
       try {
-        const st = fs.statSync(f);
+        const st = await fs.promises.stat(f);
         const prev = old.get(f);
         if (prev && prev.mtime === st.mtimeMs && prev.size === st.size) {
           tracks.push(prev);
