@@ -31,6 +31,11 @@ select.sel {
 }
 select.sel option, #wifi-psk::placeholder { color: var(--text-dim); font-weight: 600; }
 
+/* Scrollbars unsichtbar — Kiosk-Touch: Scrollen funktioniert weiter (Wheel/Tap-Slide) */
+*::-webkit-scrollbar, ::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+*::-webkit-scrollbar-thumb, ::-webkit-scrollbar-track, ::-webkit-scrollbar-button { background: transparent; display: none; }
+* { scrollbar-width: none; -ms-overflow-style: none; }
+
 /* Weck-Fang: dunkles Display — erster Tipp konsumiert, weckt nur (keine Fehl-Eingaben) */
 #wake-guard { position: fixed; inset: 0; z-index: 999999; background: transparent; touch-action: none; }
 
