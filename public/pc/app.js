@@ -150,6 +150,14 @@ async function renderSpotify() {
         <span class="muted">Der Rückweg (127.0.0.1:3000) gehört am Display — von hier aus bleibt er leer.</span>
       </div>
     </div>
+    <div class="card"><h3>Login ohne Tastatur am Display — über diesen PC (4 Schritte)</h3>
+      <ol style="font-size:13.5px; line-height:1.7; padding-left:18px">
+        <li>Oben „Mit Spotify verbinden" antippen → die Spotify-Login-Seite öffnet sich <b>hier im PC-Browser</b>.</li>
+        <li>E-Mail + Passwort einloggen → „Stimme zu". Danach erscheint eine <b>callback-URL, die am PC ins Leere läuft</b> — normal.</li>
+        <li>Die <b>komplette Adresszeile kopieren</b> (http://127.0.0.1:3000/api/streaming/spotify/callback?code=…&state=…).</li>
+        <li>Unten „Manuelle Vollendung" einfügen → „Vollenden" → verbunden ✓</li>
+      </ol>
+    </div>
     <div class="card"><h3>Zugangsdaten</h3>
       <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
       <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
