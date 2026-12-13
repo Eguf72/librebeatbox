@@ -103,13 +103,14 @@ class StreamingSource extends EventEmitter {
   }
 
   /* ────────────────────────── OAuth (PKCE) ────────────────────────── */
-  /** Login-URL (startet einen neuen PKCE-Flow) – redirect_uri = URSPRUNG des Logins
-   *  (am Display: 127.0.0.1:3000 · am PC: die Pi-Adresse — Spotify braucht JEDE Variante
-   *  vorab als URI im Dashboard) */
-  getLoginUrl(loginHost) {
+  /** Login-URL (PKCE-Flow) – redirect_uri IMMER Loopback (127.0.0.1:PORT).
+   *  Grund: Spotify erlaubt als Redirect-URIs nur https — AUSSER Loopback (http://127.0.0.1).
+   *  Damit läuft der Login am Display automatisch zurück; am PC leert die callback-Seite
+   *  → PC-Seite „Manuelle Vollendung" (Adresszeile einfügen) schließt dort ab. */
+  getLoginUrl() {
     if (!this.clientId) return null;
     const verifier = crypto.randomBytes(48).toString('base64url');
-    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url'), redirectUri: loginHost ? ('http://' + loginHost + '/api/streaming/spotify/callback') : this.redirectUri };
+    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url'), redirectUri: this.redirectUri };
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     // PKCE persistieren (überlebt Service-Restarts zwischen Login-Start und Callback)
     try {
