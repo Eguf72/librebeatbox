@@ -517,6 +517,13 @@ class StreamingSource extends EventEmitter {
     }));
   }
 
+  /** Genres eines Interpreten (Spotify-Such-Treffer, beste Übereinstimmung) */
+  async artistGenres(name) {
+    const d = await this._api('/search?q=' + encodeURIComponent(name) + '&type=artist&limit=1');
+    const a = d.artists && d.artists.items && d.artists.items[0];
+    return (a && a.genres) || [];
+  }
+
   /** Transfer playback to device (null = aktives Gerät) */
   async transfer(deviceId) {
     this.requireConn();

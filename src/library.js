@@ -22,7 +22,7 @@ class MusicLibrary extends EventEmitter {
   constructor() {
     super();
     this.dbPath = path.join(__dirname, '..', 'data', 'library.json');
-    this.db = { version: 3, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
+    this.db = { version: 3, scannedAt: 0, dirs: [], tracks: [], playlists: [], artistGenres: {} };
     this.scanning = false;
     this.load();
   }
@@ -46,14 +46,46 @@ class MusicLibrary extends EventEmitter {
     } catch (e) { console.warn('⚠️ Bibliothek nicht speicherbar:', e.message); }
   }
 
+  /** Genre-Anreicherung via Spotify-Interpreten-Genres (Provider wird vom Server gesetzt) */
+  setGenreProvider(fn) { this.genreProvider = fn; }
+
+  /** Für jeden Interpreten ohne Genres: per Provider nachschlagen (300 ms Abstand) */
+  async enrichArtistGenres() {
+    if (!this.genreProvider) return;
+    const list = this.artists.filter((a) => !(this.db.artistGenres[a.name] || []).length);
+    if (!list.length) return;
+    let done = 0, ok = 0;
+    for (const a of list) {
+      try {
+        const g = await this.genreProvider(a.name);
+        if (g && g.length) { this.db.artistGenres[a.name] = g; ok++; }
+      } catch (e) { /* Spotify nicht bereit — nächster Scan läuft erneut */ }
+      done++;
+      this.emit('progress', { phase: 'genres', done, total: list.length, enriched: ok });
+      await new Promise((r) => setTimeout(r, 300));   // Frequenz-Bandbreite schonen
+    }
+    if (ok) { this.db.scannedAt = this.db.scannedAt; this.save(); }
+    this.emit('progress', { phase: 'genresDone', artists: list.length, enriched: ok });
+  }
+
+  /** WIRKSAME Genres eines Titels: eigene Tags ∪ Genre der Interpreten */
+  _effectiveGenres(t) {
+    const key = (x) => String(x || '').toLowerCase();
+    const disp = (x) => String(x || '');
+    const base = (t.genres || []).map((g) => ({ k: key(g), d: disp(g) }));
+    const ag = this.db.artistGenres[t.artist || ''];
+    if (ag) for (const g of ag) { const k = key(g), d = disp(g); base.push({ k, d }); }
+    return base;
+  }
+
   get genres() {
     const m = new Map();
     for (const t of this.db.tracks) {
-      for (const g of (t.genres || [])) m.set(g, (m.get(g) || 0) + 1);
+      for (const g of this._effectiveGenres(t)) { if (!m.has(g.k)) m.set(g.k, { k: g.k, d: g.d }); m.get(g.k).c = (m.get(g.k).c || 0) + 1; }
     }
-    return [...m.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
+    return [...m.values()]
+      .map((v) => ({ name: v.d, count: v.c }))
+      .sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, 'de'));
   }
 
   /** Startet den Scan (Hintergrund). Läuft schon einer → Abbruch + automatischer Neustart. */
@@ -366,7 +398,7 @@ class MusicLibrary extends EventEmitter {
   /** Abfragen */
   queryTracks({ genre, artist, album, year, decade, q, limit = 200, offset = 0 } = {}) {
     let list = this.db.tracks;
-    if (genre) list = list.filter((t) => (t.genres || []).some((g) => g.toLowerCase() === String(genre).toLowerCase()));
+    if (genre) list = list.filter((t) => this._effectiveGenres(t).some((g) => g.k === String(genre).toLowerCase()));
     if (artist) list = list.filter((t) => (t.artists || [t.artist].filter(Boolean)).some((a) => a.toLowerCase() === String(artist).toLowerCase()));
     if (album) list = list.filter((t) => (t.album || '').toLowerCase() === String(album).toLowerCase());
     if (year || decade) {

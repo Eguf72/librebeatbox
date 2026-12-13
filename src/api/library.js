@@ -78,7 +78,16 @@ router.get('/decades', (req, res) => {
 
 // GET /api/library/artists — Interpreten-Index (Tags, Fallback Ordnerstruktur)
 router.get('/artists', (req, res) => {
-  res.json({ status: 'success', artists: musicLibrary.artists });
+  const ag = musicLibrary.db.artistGenres || {};
+  res.json({
+    status: 'success',
+    artists: musicLibrary.artists.map((a) => ({ ...a, genres: ag[a.name] || [] })),
+  });
+});
+
+// GET /api/library/albums — Alben-Index (Interpret — Album)
+router.get('/albums', (req, res) => {
+  res.json({ status: 'success', albums: musicLibrary.albums });
 });
 
 // GET /api/library/tracks?artist=… — Titel eines Interpreten

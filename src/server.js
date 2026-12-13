@@ -83,6 +83,11 @@ if (require.main === module) {
     // GPIO-Routen mit dem Socket verbinden (Pressevents → UI-Toast)
     require('./api/gpio').setSocketIo(io);
     // Bibliothek-Scan-Fortschritt → UI (Einstellungen → Speicher)
+    // Genre-Anreicherung der Bibliothek via Spotify-Interpreten-Genres
+    const library = require('./library').musicLibrary;
+    library.on('progress', (st) => {
+      if (st && st.phase === 'done') library.enrichArtistGenres().catch(() => {});
+    });
     require('./library').musicLibrary.on('progress', (st) => io.emit('libraryScan', st));
 
     // ─── Socket.IO ↔ SourcesManager/AudioOutput Event-Bridge ───
