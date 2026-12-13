@@ -18,6 +18,41 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// UI-Version (Hash des Frontend-Builds) — Client lädt sich NACH Updates selbst neu
+const PUBLIC = path.join(__dirname, '..', 'public');
+const hashUI = () => {
+  try {
+    const parts = ['index.html', 'js/client.js', 'css/app.css'].map((f) => fs.readFileSync(path.join(PUBLIC, f)));
+    return crypto.createHash('md5').update(Buffer.concat(parts)).digest('hex').slice(0, 10);
+  } catch (e) { return 'v' + Date.now(); }
+};
+let uiVersion = hashUI();
+let indexHTML = '';
+const rebuildIndex = () => {
+  try {
+    const raw = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+    indexHTML = raw
+      .replace(/\?v=[^"'&\s]+/g, '?v=' + uiVersion)                       // ?v= auf den echten Build setzen → frische Assets garantiert
+      .replace('</head>', '<script>window.LB_BUILD="' + uiVersion + '";</script></head>');
+  } catch (e) { indexHTML = ''; }
+};
+rebuildIndex();
+setTimeout(function uiWatch() {                                      // Wache: geänderte UI-Dateien → neue Version + Broadcast (io ist später definiert)
+  const v = hashUI();
+  if (v !== uiVersion) { uiVersion = v; rebuildIndex(); if (typeof io !== 'undefined') io.emit('ui:version', uiVersion); }
+  setTimeout(uiWatch, 15000);
+}, 15000);
+
+// Index ausliefern: LIVE-Build (LB_BUILD injiziert, ?v aktualisiert, no-store)
+const serveIndex = (req, res) => {
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
+  if (indexHTML) return res.send(indexHTML);
+  return res.sendFile(path.join(PUBLIC, 'index.html'));
+};
+app.get('/', serveIndex);
+app.get('/index.html', serveIndex);
+
 // Static files (Pi Display frontend)
 // UI-Dateien NIEMALS cachen (Kiosk-Chromium liest sonst alte client.js +
 // kombiniert mit neuem index.html → Initializer-Crash = schwarze Seite)
@@ -55,9 +90,7 @@ app.get('/api/status', (req, res) => {
 });
 
 // Serve index.html for all other routes (SPA routing)
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/index.html'));
-});
+app.get('*', serveIndex);
 
 // Error handler
 app.use((err, req, res, next) => {
@@ -111,26 +144,10 @@ if (require.main === module) {
       console.warn('⚠️ Audio Output Layer nicht geladen:', e.message);
     }
 
-    // UI-Version (Hash des Frontend-Builds): Clients laden automatisch neu,
-    // wenn der Server aktualisiert wurde (git pull + service restart reicht)
-    const PUBLIC = path.join(__dirname, '..', 'public');
-    let uiVersion = 'v0';
-    const hashUI = () => {
-      try {
-        const parts = ['index.html', 'js/client.js', 'css/app.css']
-          .map((f) => fs.readFileSync(path.join(PUBLIC, f)));
-        return crypto.createHash('md5').update(Buffer.concat(parts)).digest('hex').slice(0, 10);
-      } catch (e) { return 'v' + Date.now(); }
-    };
-    uiVersion = hashUI();
-    setInterval(() => {
-      const v = hashUI();
-      if (v !== uiVersion) { uiVersion = v; io.emit('ui:version', uiVersion); }
-    }, 15000);
-
     io.on('connection', (socket) => {
       console.log(`🔗 Client verbunden: ${socket.id}`);
       socket.emit('ui:version', uiVersion);   // Clients merken sich die Version und reloaden bei Wechsel
+      socket.on('client/build', (v) => console.log('📺 Anzeige-Client: Version ' + v));
 
       // Initial status to the new client
       sourcesManager.whenReady().then(() => {

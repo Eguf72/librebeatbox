@@ -172,6 +172,18 @@
     state.socket.on('connect', () => { setConn('connected'); state.socket.emit('player/connect'); refreshCurrentTrack(); });
     state.socket.on('disconnect', () => setConn('connecting'));
     state.socket.on('connect_error', () => setConn('error'));
+    // Build-ID melden (Journal zeigt, welche Version dieses Display laeuft)
+    const buildKnown = (window.LB_BUILD) ? window.LB_BUILD : (((document.querySelector('script[src*="client.js"]') || {}).src || '').split('v=')[1] || 'unbekannt');
+    state.socket.on('connect', () => { state.socket.emit('client/build', buildKnown); });
+    // UI-Updates: neue Frontend-Version → Seite laedt sich selbst neu
+    state.socket.on('ui:version', (v) => {
+      if (!state.uiVersion) { state.uiVersion = v; return; }
+      if (state.uiVersion !== v && !state.uiReloading) {
+        state.uiReloading = true;
+        toast('Neue Box-Frontend-Version — Ansicht aktualisiert sich …');
+        setTimeout(() => location.reload(), 1200);
+      }
+    });
 
     state.socket.on('playerStatus', (msg) => {
       if (typeof msg.volume === 'number') { state.volume = msg.volume; state.muted = !!msg.muted; syncVolumeUI(); }
@@ -495,6 +507,7 @@
     setLocalView((LOCAL_CATS[cat] || {}).title || 'Lokale Musik');
     const list = document.querySelector('#local-list');
     const hint = (msg) => { if (list) list.innerHTML = '<div class="list-hint">' + msg + '</div>'; };
+    hint('Lade ' + ((LOCAL_CATS[cat] || {}).title || 'Ansicht') + '…');   // Alt-Inhalt weg — nie wieder Verwechslung mit der Vorherigen
     try {
       const st = await api('/api/library/status');
       const libOk = st.tracks > 0 || st.playlists > 0;
@@ -1792,6 +1805,7 @@
         ['Version', (data.app && data.app.version) || '—'],
         ['Plattform', (data.app && data.app.platform) || '—'],
         ['Node', (data.server && data.server.nodeVersion) || '—'],
+        ['Anzeige-Build', window.LB_BUILD || 'unbekannt (alt?)'],
       ]);
     }).catch(() => kv('app-info', [['Version', '—']]));
   }
