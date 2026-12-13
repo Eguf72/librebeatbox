@@ -85,8 +85,18 @@ if (require.main === module) {
     // Bibliothek-Scan-Fortschritt → UI (Einstellungen → Speicher)
     // Genre-Anreicherung der Bibliothek via Spotify-Interpreten-Genres
     const library = require('./library').musicLibrary;
+    // Genre-Provider: Spotify-Interpreten-Genres (Suche best match)
+    library.setGenreProvider(async (name) => {
+      const sp = require('./sources/sources').getInstance().sources.spotify;
+      if (!sp) throw new Error('Spotify-Quelle fehlt');
+      return sp.artistGenres(name);
+    });
     library.on('progress', (st) => {
-      if (st && st.phase === 'done') library.enrichArtistGenres().catch(() => {});
+    library.on('progress', (st) => {
+      if (st && st.phase === 'done') setTimeout(() => library.enrichArtistGenres().catch((e) => console.warn('Genre-Anreicherung:', e.message)), 500);
+    });
+    // Boot-Anreicherung: Interpreten ohne Genre per Spotify nachschlagen (40 s nach Start)
+    setTimeout(() => require('./library').musicLibrary.enrichArtistGenres().catch((e) => console.warn('Genre-Anreicherung (Boot):', e.message)), 40000);
     });
     require('./library').musicLibrary.on('progress', (st) => io.emit('libraryScan', st));
 
