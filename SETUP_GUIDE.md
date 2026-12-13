@@ -1,4 +1,4 @@
-# 🎵 Eguf MusikCenter - Complete Setup Guide
+# 🎵 LibreBeatbox - Complete Setup Guide
 
 **Version:** v1.0.0  
 **Last Updated:** November 29, 2026  
@@ -104,7 +104,7 @@ Create `/etc/systemd/system/eguf-music.service`:
 
 ```ini
 [Unit]
-Description=Eguf MusikCenter Music Player Daemon
+Description=LibreBeatbox Music Player Daemon
 After=network.target jack.service pulseaudio.socket
 Wants=pulseaudio.socket
 Requires=network.target
@@ -225,7 +225,7 @@ Add to your `configuration.yaml` in Home Assistant:
 ```yaml
 media_player:
   - platform: generic
-    name: Eguf MusikCenter
+    name: LibreBeatbox
     entity_id: media_player.eguf_music_center
     icon: 'mdi:music-box'
 ```
@@ -237,7 +237,7 @@ media_player:
 3. Find "Add Card" button in the top right
 4. Select "Music Player" card type
 5. Configure:
-   - Name: Eguf MusikCenter
+   - Name: LibreBeatbox
    - Entity: `media_player.eguf_music_center`
    - Show Controls: On
    - Visualizer: On

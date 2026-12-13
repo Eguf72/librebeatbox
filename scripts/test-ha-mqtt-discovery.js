@@ -65,14 +65,14 @@ function publishDiscoveryPayload(client) {
   console.log(`Topic: ${discoveryTopic}`);
 
   const payload = JSON.stringify({
-    name: 'Eguf MusikCenter',
+    name: 'LibreBeatbox',
     origin: 'custom',
     source: 'eguf-music-center',
     unique_id: `eguf_music_player_${os.hostname()}`,
     suggested_object_id: 'eguf_musikcenter',
     suggested_area: 'living room',
     device: {
-      name: 'Eguf MusikCenter Player',
+      name: 'LibreBeatbox Player',
       identifiers: [`eguf-music-${os.hostname()}`],
       manufacturer: 'Eguf Team',
       model: 'Music Center System',
