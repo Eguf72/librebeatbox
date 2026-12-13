@@ -188,6 +188,7 @@ if [ "$NEED_GUI" -eq 1 ]; then
     lightdm \
     unclutter \
     xinput \
+    wmctrl \
     matchbox-keyboard \
     fonts-dejavu-core > /dev/null
   log "Minimales X11 + openbox + lightdm + unclutter installiert"

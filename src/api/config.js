@@ -752,15 +752,25 @@ router.post('/system-power', (req, res) => {
 // POST /api/osk-toggle – System-Tastatur (matchbox) ein/aus (X-Ebene):
 // liegt üBER allen Fenstern — auch auf externen Seiten wie dem Spotify-Login.
 // POST /api/config/osk {on:true|false} — matchbox-Tastatur FÜR FREMDE SEITEN (Spotify-Login)
+// Startet, VERIFIZIERT (läuft sie wirklich?) und hebt sie über das Fullscreen-Chromium (wmctrl, on-top).
 router.post('/osk', (req, res) => {
   const on = !!req.body.on;
-  const cmd = on
-    ? 'pgrep -f matchbox-keyboard >/dev/null || (DISPLAY=:0 setsid matchbox-keyboard >/dev/null 2>&1 &)'
-    : 'pkill -f matchbox-keyboard >/dev/null 2>&1; echo AUS';
-  require('child_process').exec('bash -c "' + cmd.replace(/"/g, '\\"') + '"', { timeout: 5000 }, () => {
-    console.log('⌨️ matchbox-Tastatur: ' + (on ? 'AN (Fremdseite)' : 'AUS'));
-    res.json({ status: 'success', on });
-  });
+  const exec = require('child_process').exec;
+  const bash = (cmd, t = 6000) => new Promise((ok) => exec('bash -c ' + JSON.stringify(cmd), { timeout: t, encoding: 'utf8' }, (e, so) => ok({ err: e, out: String(so || '') })));
+  (async () => {
+    if (!on) {
+      await bash('pkill -f matchbox-keyboard >/dev/null 2>&1; echo done');
+      console.log('⌨️ matchbox-Tastatur: AUS');
+      return res.json({ status: 'success', on: false, running: false });
+    }
+    await bash('pgrep -f matchbox-keyboard >/dev/null || (DISPLAY=:0 setsid matchbox-keyboard >/dev/null 2>&1 &); sleep 0.7');
+    const chk = await bash('DISPLAY=:0 pgrep -f matchbox-keyboard >/dev/null && echo LAEUFT || echo FEHLT');
+    const running = /LAEUFT/.test(chk.out);
+    if (running) await bash('command -v wmctrl >/dev/null 2>&1 && DISPLAY=:0 wmctrl -r matchbox -b add,above 2>/dev/null; true');
+    const hint = running ? '' : 'matchbox-keyboard fehlt — Terminal: sudo apt-get install -y matchbox-keyboard wmctrl';
+    console.log('⌨️ matchbox-Tastatur: ' + (running ? 'AN (Fremdseite, on-top)' : 'FEHLT — ' + hint) + (chk.err ? ' [' + String(chk.err.message || '').slice(0, 60) + ']' : ''));
+    res.json(running ? { status: 'success', on: true, running: true } : { status: 'error', on: true, running: false, hint });
+  })();
 });
 
 router.post('/osk-toggle', (req, res) => {

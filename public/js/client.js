@@ -2345,6 +2345,9 @@
         .catch((e) => { toast(String(e.message || e).slice(0, 80), 'err'); if (st) st.textContent = ''; });
     });
 
+    // PC-Anzeige (/pc): Maus/Monitor-Layout-Fahne
+    if (window.LB_PC) document.body.classList.add('pc');
+
     // Theme/Sprache/OSK beim Boot (lokal + Server-Store beim Öffnen der Einstellungen)
     (function themeBoot() {
       let t = 'std', l = 'de', o = 'auto';
@@ -2564,7 +2567,10 @@
         const touchy = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
         if (touchy) {
           // Fremdseite (accounts.spotify.com): unsere In-App-Tastatur existiert dort nicht → matchbox ansetzen
-          try { await api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) }); } catch (e) {}
+          try {
+            const r = await api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) });
+            if (r && r.hint) toast(r.hint, 'err');
+          } catch (e) {}
         } else {
           toast('Hinweis: Der Spotify-Rückweg (Callback 127.0.0.1:3000) gehört am Wand-Display — dieser PC kann die Seite danach nicht erreichen.', 'err');
           await new Promise((r) => setTimeout(r, 2600));

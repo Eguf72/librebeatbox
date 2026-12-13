@@ -52,6 +52,15 @@ const serveIndex = (req, res) => {
 };
 app.get('/', serveIndex);
 app.get('/index.html', serveIndex);
+// PC-Anzeige: dieselbe App, Monitor-/Maus-Layout (Breite + 4 Spalten Kacheln)
+app.get('/pc', (req, res) => {
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
+  if (!indexHTML) return res.sendFile(path.join(PUBLIC, 'index.html'));
+  return res.send(indexHTML
+    .replace('</head>', '<script>window.LB_PC=1;</script></head>')
+    .replace(/<body([^>]*)>/, '<body$1 class="pc"'));
+});
 
 // Static files (Pi Display frontend)
 // UI-Dateien NIEMALS cachen (Kiosk-Chromium liest sonst alte client.js +

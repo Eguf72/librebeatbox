@@ -39,6 +39,18 @@ select.sel option, #wifi-psk::placeholder { color: var(--text-dim); font-weight:
 /* Weck-Fang: dunkles Display — erster Tipp konsumiert, weckt nur (keine Fehl-Eingaben) */
 #wake-guard { position: fixed; inset: 0; z-index: 999999; background: transparent; touch-action: none; }
 
+/* ═══ PC-ANZEIGE (/pc) — Monitor + Maus: breit, 4 Spalten, mehr Luft ═══ */
+body.pc { zoom: 1.12; }
+body.pc #app { height: 100vh; max-width: 1560px; }
+body.pc .menu-grid { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(200px, 1fr); gap: 16px; }
+body.pc .menu-card { min-height: 200px; }
+body.pc .list-item { padding: 13px 18px; }
+body.pc .set-pane, body.pc .settings-group { gap: 12px; }
+@media (hover: hover) {
+  body.pc .menu-card:hover, body.pc .list-item:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+  body.pc .chip:hover, body.pc .ctl:hover { filter: brightness(1.18); }
+}
+
 /* ═══ THEMES (Einstellungen → Allgemein → Aussehen) ═══ */
 body[data-theme="dark"] {
   --bg-0: #08080f; --bg-1: #0d0d16; --bg-2: #14141f; --bg-3: #1a1a28;
