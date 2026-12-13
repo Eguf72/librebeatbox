@@ -97,6 +97,44 @@ router.post('/ui', (req, res) => {
   saveUi(u);
   res.json({ status: 'success', ui: u });
 });
+// ── spotifyd (Spotify-Speaker der Box) ─────────────────────────────
+const SPD_CONF = () => path.join(process.env.HOME || '/home/pi', '.config', 'spotifyd', 'spotifyd.conf');
+
+router.get('/spotifyd-status', (req, res) => {
+  const installed = fs.existsSync('/usr/local/bin/spotifyd') || !!_runSync('which', ['spotifyd'], 2000).trim();
+  let active = false;
+  try { active = require('child_process').execSync('systemctl is-active spotifyd', { timeout: 3000, encoding: 'utf8' }).trim() === 'active'; } catch (e) { active = false; }
+  let creds = false;
+  try { creds = /username\s*=/.test(fs.readFileSync(SPD_CONF(), 'utf8')); } catch (e) { creds = false; }
+  res.json({ status: 'success', installed, active, creds, hint: installed ? '' : 'Install: sudo bash /tmp/lbb-install.sh --spotifyd (oder der Installer-Aufruf mit dem Flag)' });
+});
+
+// POST /api/config/spotifyd-creds {username,password} — Zugangsdaten in spotifyd.conf + Neustart (sudo-helfer)
+router.post('/spotifyd-creds', (req, res) => {
+  const user = String(req.body.username || '').trim().replace(/[\r\n"\\]/g, '');
+  const pass = String(req.body.password || '').replace(/[\r\n]/g, '');
+  if (!user || !pass) return res.status(400).json({ status: 'error', message: 'Spotify-Benutze und Passwort nötig' });
+  const confPath = SPD_CONF();
+  let conf = '';
+  try { conf = fs.readFileSync(confPath, 'utf8'); } catch (e) {
+    conf = '[global]\nbackend = "alsa"\ndevice = "default"\ndevice_name = "LibreBeatbox Speaker"\nbitrate = 160\nvolume_controller = "softvol"\nuse_mpris = false\n';
+  }
+  conf = conf.split('\n').filter((l) => !/^\s*(username|password)\s*=/.test(l)).join('\n');
+  conf = conf.replace(/^\[global\]\s*$/m, '[global]\nusername = "' + user + '"\npassword = "' + pass + '"');
+  try {
+    fs.mkdirSync(path.dirname(confPath), { recursive: true });
+    fs.writeFileSync(confPath, conf.endsWith('\n') ? conf : conf + '\n');
+  } catch (e) { return res.status(500).json({ status: 'error', message: 'spotifyd.conf nicht schreibbar: ' + e.message }); }
+  require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power spotifyd-restart', { timeout: 20000 }, (e, so) => {
+    const active = String(so || '').trim() === 'active';
+    console.log('🔊 spotifyd: Zugangsdaten übernommen — Neustart ' + (active ? 'OK (aktiv)' : 'fehlgeschlagen — journalctl -u spotifyd'));
+    res.json({
+      status: active ? 'success' : 'error',
+      message: active ? 'Spotify-Speaker «LibreBeatbox Speaker» verbunden ✓' : 'Neustart fehlgeschlagen — journalctl -u spotifyd -n 20 schicken',
+    });
+  });
+});
+
 // GET /api/config/spotify-creds —maskierter Status der Zugangsdaten
 router.get('/spotify-creds', (req, res) => {
   let sp = {};

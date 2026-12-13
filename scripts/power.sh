@@ -17,8 +17,17 @@ case "$ACTION" in
     sync
     /sbin/poweroff 2>/dev/null || systemctl poweroff || shutdown -h now
     ;;
+  spotifyd-restart)
+    systemctl enable spotifyd >/dev/null 2>&1 || true
+    systemctl restart spotifyd
+    sleep 3
+    systemctl is-active spotifyd
+    ;;
+  spotifyd-status)
+    systemctl is-active spotifyd || true
+    ;;
   '')
-    echo "USAGE: librebeatbox-power reboot|shutdown"
+    echo "USAGE: librebeatbox-power reboot|shutdown|spotifyd-restart|spotifyd-status"
     exit 1
     ;;
   *)

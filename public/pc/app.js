@@ -158,6 +158,13 @@ async function renderSpotify() {
         <li>Unten „Manuelle Vollendung" einfügen → „Vollenden" → verbunden ✓</li>
       </ol>
     </div>
+    <div class="card"><h3>Spotify-Speaker der Box (Lautsprecher-Wiedergabe über HiFiBerry)</h3>
+      <div class="kv" id="kv-spd"></div>
+      <div class="row"><label>Spotify-Benutzer</label><input type="text" id="spd-user" placeholder="E-Mail"></div>
+      <div class="row"><label>Passwort</label><input type="password" id="spd-pass"></div>
+      <button id="btn-spd-save" class="primary">Verbinden &amp; speichern</button>
+      <p class="muted" style="margin-top:6px">Meldet die Box als eigenes Gerät «LibreBeatbox Speaker» an — danach laufen Titel vom Display/PC-Seite über Lautsprecher der Box.</p>
+    </div>
     <div class="card"><h3>Zugangsdaten</h3>
       <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
       <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
@@ -185,6 +192,16 @@ async function renderSpotify() {
     try {
       await api('/api/config/spotify-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: $('#cred-id').value.trim(), clientSecret: $('#cred-secret').value.trim() }) });
       toast('Gespeichert ✓');
+      renderSpotify();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  api('/api/config/spotifyd-status').then((d) => {
+    kvPaint('kv-spd', [['Installiert', d.installed ? 'ja ✓' : 'fehlt — Installer mit --spotifyd'], ['Dienst', d.active ? 'läuft ✓' : 'aus'], ['Anmeldung', d.creds ? 'hinterlegt ✓' : 'fehlt']]);
+  }).catch(() => {});
+  $('#btn-spd-save').onclick = async () => {
+    try {
+      const r = await api('/api/config/spotifyd-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#spd-user').value.trim(), password: $('#spd-pass').value }) });
+      toast(r.message || 'verbunden ✓');
       renderSpotify();
     } catch (e) { toast(e.message, 'err'); }
   };

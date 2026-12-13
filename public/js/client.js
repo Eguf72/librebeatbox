@@ -1092,6 +1092,30 @@
 
   // ════════ SPOTIFY ════════
 
+  async function loadSpdStatus() {
+    try {
+      const d = await api('/api/config/spotifyd-status');
+      kv('spd-info', [
+        ['Installiert', d.installed ? 'ja ✓' : 'fehlt — Installer mit --spotifyd'],
+        ['Dienst', d.active ? 'läuft ✓' : 'aus'],
+        ['Anmeldung', d.creds ? 'hinterlegt ✓' : 'fehlt'],
+      ]);
+    } catch (e) {
+      kv('spd-info', [['Status', 'nicht verfügbar']]);
+    }
+  }
+
+  function saveSpdCreds() {
+    const u = ($('#spd-user') || {}).value || '';
+    const pw = ($('#spd-pass') || {}).value || '';
+    if (!u.trim() || !pw.trim()) { toast('Spotify-Benutzer + Passwort eintragen', 'err'); return; }
+    const st = $('#spd-status');
+    if (st) st.textContent = 'speichere+neustart …';
+    api('/api/config/spotifyd-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: pw }) })
+      .then(() => { toast('Spotify-Speaker «LibreBeatbox Speaker» verbunden ✓'); if (st) st.textContent = 'verbunden ✓'; const a = $('#spd-user'), b = $('#spd-pass'); if (a) a.value = ''; if (b) b.value = ''; loadSpdStatus(); })
+      .catch((e) => { toast(String(e.message || e).slice(0, 90), 'err'); if (st) st.textContent = ''; });
+  }
+
   async function loadSpotifyCreds() {
     try {
       const d = await api('/api/config/spotify-creds');
@@ -2028,8 +2052,11 @@
     // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
     loadSpotifyStatus().catch(() => {});
     loadSpotifyCreds();
+    loadSpdStatus();
     const spSave = $('#sp-cred-save');
     if (spSave) spSave.addEventListener('click', saveSpotifyCreds);
+    const spdSave = $('#spd-save');
+    if (spdSave) spdSave.addEventListener('click', saveSpdCreds);
 
     // Über
     api('/api/config').then((data) => {

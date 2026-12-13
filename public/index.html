@@ -468,6 +468,19 @@
               <p class="rot-hint"><b>Dashboard → Redirect-URIs (einmalig):</b> http://127.0.0.1:3000/api/streaming/spotify/callback — das genügt (am Display kommt der Login automatisch zurück; am PC über die PC-Seite „Manuelle Vollendung" oder einen SSH-Tunnel).</p>
             </div>
             <div class="settings-group">
+              <h3 class="settings-heading"><span class="h-ic" data-icon="speaker"></span>Spotify-Speaker (der Box-Lautsprecher)</h3>
+              <div class="kv-list" id="spd-info">Lade…</div>
+              <div class="settings-row-inline">
+                <input id="spd-user" type="text" placeholder="Spotify-Benutzer (E-Mail)">
+                <input id="spd-pass" type="password" placeholder="Spotify-Passwort">
+              </div>
+              <div class="settings-row-inline">
+                <button id="spd-save" class="chip chip-primary">Speichern</button>
+                <span class="readout" id="spd-status"></span>
+              </div>
+              <p class="rot-hint">Meldet die Box als <b>«LibreBeatbox Speaker»</b> an (Lautsprecher-Wiedergabe über den HiFiBerry). Einmalig: Benutzer + Passwort des Premium-Kontos.</p>
+            </div>
+            <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="headphones"></span>Spotify-Konto</h3>
               <div class="sp-status-row">
                 <span id="sp-user" class="sp-user">–</span>
