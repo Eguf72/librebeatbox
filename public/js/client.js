@@ -474,6 +474,10 @@
     if (srow) srow.classList.toggle('hidden', state.localCat !== 'search');
     const lmode = document.querySelector('#local-mode');
     if (lmode) lmode.classList.toggle('hidden', state.localCat === 'search');
+    const subBack = document.querySelector('#local-sub-back');
+    if (subBack) subBack.classList.add('hidden');
+    const subLbl = document.querySelector('#local-sub-back-label');
+    if (subLbl) subLbl.textContent = 'Zurück';
     const bb = document.querySelector('#btn-sp-back');
     if (bb) bb.classList.remove('hidden');
   }
@@ -487,6 +491,10 @@
     if (m) m.classList.remove('hidden');
     const bb = document.querySelector('#btn-sp-back');
     if (bb) bb.classList.add('hidden');
+    const subBack = document.querySelector('#local-sub-back');
+    if (subBack) subBack.classList.add('hidden');
+    const subLbl = document.querySelector('#local-sub-back-label');
+    if (subLbl) subLbl.textContent = 'Zurück';
   }
 
   function localOpen() {
