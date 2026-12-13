@@ -563,7 +563,7 @@
         const d = await api('/api/library/albums');
         const as_ = (d.albums || []).slice(0, 200);
         if (list) list.innerHTML = as_.length
-          ? libMetaRows(as_, { icon: 'album', selAttr: 'data-local-album', selField: 'name', title: (a) => a.name, subField: 'count', subUnit: 'Titel', badge: 'Album' })
+          ? libMetaRows(as_, { icon: 'album', coverField: 'cover', selAttr: 'data-local-album', selField: 'name', title: (a) => a.name, subField: 'count', subUnit: 'Titel', badge: 'Album' })
           : '<div class="list-hint">Keine Alben — einmal „Bibliothek scannen“ (inkrementell füllt die Album-Datenbank).</div>';
         return;
       }
@@ -732,14 +732,17 @@
       const sel = opts.selAttr + '="' + esc(opts.selValue ? opts.selValue(it) : it[opts.selField]) + '"';
       const sub = (it[opts.subField] != null) ? (it[opts.subField] + ' ' + opts.subUnit) : '';
       if (mode === 'gross') {
+        const cov = opts.coverField ? it[opts.coverField] : null;
+        const covHTML = cov ? coverHTML(cov, true) : `<span class="sp-cover sp-cover-big sp-cover-ph">${LB.get(opts.icon)}</span>`;
         return `<button class="sp-tile" ${sel}>
-          <span class="sp-cover sp-cover-big sp-cover-ph">${LB.get(opts.icon)}</span>
+          ${covHTML}
           <span class="sp-tile-title">${esc(opts.title(it))}</span>
           <span class="sp-tile-sub">${esc(sub)}</span>
         </button>`;
       }
+      const cov = opts.coverField ? it[opts.coverField] : null;
       return `<button class="list-item${mode === 'duo' ? ' sp-duo' : ''}" ${sel}>
-        <span class="li-icon">${LB.get(opts.icon)}</span>
+        ${cov ? coverHTML(cov) : `<span class="li-icon">${LB.get(opts.icon)}</span>`}
         <span class="li-main">
           <span class="li-title">${esc(opts.title(it))}</span>
           <span class="li-sub">${esc(sub)}</span>

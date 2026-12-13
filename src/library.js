@@ -414,10 +414,19 @@ class MusicLibrary extends EventEmitter {
   get albums() {
     const m = new Map();
     for (const t of this.db.tracks) {
-      if (t.artist && t.album) m.set(t.artist + ' — ' + t.album, (m.get(t.artist + ' — ' + t.album) || 0) + 1);
+      if (!t.artist || !t.album) continue;
+      const key = t.artist + ' — ' + t.album;
+      const e = m.get(key);
+      if (e) e.count++;
+      else m.set(key, { name: key, count: 1, cover: t.cover || null, artist: t.artist, album: t.album });
     }
-    return [...m.entries()]
-      .map(([name, count]) => ({ name, count }))
+    // Cover nachpflegen: das erste Album-Stück MIT Bild gewinnt
+    for (const t of this.db.tracks) {
+      if (!t.artist || !t.album || !t.cover) continue;
+      const e = m.get(t.artist + ' — ' + t.album);
+      if (e && !e.cover) e.cover = t.cover;
+    }
+    return [...m.values()]
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
