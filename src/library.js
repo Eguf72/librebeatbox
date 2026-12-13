@@ -417,14 +417,13 @@ class MusicLibrary extends EventEmitter {
       if (!t.artist || !t.album) continue;
       const key = t.artist + ' — ' + t.album;
       const e = m.get(key);
-      if (e) e.count++;
-      else m.set(key, { name: key, count: 1, cover: t.cover || null, artist: t.artist, album: t.album });
-    }
-    // Cover nachpflegen: das erste Album-Stück MIT Bild gewinnt
-    for (const t of this.db.tracks) {
-      if (!t.artist || !t.album || !t.cover) continue;
-      const e = m.get(t.artist + ' — ' + t.album);
-      if (e && !e.cover) e.cover = t.cover;
+      if (e) {
+        e.count++;
+        if (t.year && (!e.year || t.year < e.year)) e.year = t.year;   // frühestes Jahr der Titel ≈ Erscheinungsjahr
+        if (t.cover && !e.cover) e.cover = t.cover;
+      } else {
+        m.set(key, { name: key, count: 1, cover: t.cover || null, artist: t.artist, album: t.album, year: t.year || null });
+      }
     }
     return [...m.values()]
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
