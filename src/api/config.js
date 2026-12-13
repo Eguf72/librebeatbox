@@ -189,6 +189,18 @@ function storageHelper(cmd, timeout = 40000) {
   }
 }
 
+function musicDirConfig() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'music-dir.json'), 'utf8')); }
+  catch (e) { return null; }
+}
+function setMusicDirConfig(p) {
+  try {
+    fs.mkdirSync(path.join(__dirname, '..', '..', 'data'), { recursive: true });
+    fs.writeFileSync(path.join(__dirname, '..', '..', 'data', 'music-dir.json'), JSON.stringify({ path: p, updatedAt: Date.now() }), 'utf8');
+    return true;
+  } catch (e) { return false; }
+}
+
 function localSource() {
   try { return SourcesManager.getInstance().sources.local || null; } catch (e) { return null; }
 }
@@ -202,7 +214,7 @@ router.get('/storage', (req, res) => {
   const l = localSource();
   res.json({
     status: 'success',
-    musicDir: process.env.MUSIC_DIR || '',
+    musicDir: (musicDirConfig() || {}).path || process.env.MUSIC_DIR || '',
     scanPaths: (l && l.paths) || [],
     mounts: listNetMounts(),
   });
@@ -213,10 +225,10 @@ router.post('/storage/music-dir', (req, res) => {
     const p = String((req.body && req.body.path) || '').trim();
     if (!p || !p.startsWith('/')) throw new Error('Pfad muss mit / beginnen');
     if (!fs.existsSync(p)) throw new Error('Ordner nicht gefunden: ' + p);
-    process.env.MUSIC_DIR = p;
+    process.env.MUSIC_DIR = p;               // Env (legacy, Anzeige)
+    setMusicDirConfig(p);                    // BOOTFEST: Bibliothek + Lokal-Scan lesen diese Datei zuerst
     updateEnvMusicDir(p);
     rescanLocal();
-    // Bibliothek automatisch scannen (Titel · Playlisten · Genres)
     // Bibliothek automatisch scannen — NUR der gewählte Musik-Ordner (kein Default-Brei)
     try { require('../library').musicLibrary.startScan([p]); }
     catch (e) { console.warn('Auto-Bibliotheksscan nicht gestartet:', e.message); }

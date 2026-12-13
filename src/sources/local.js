@@ -47,20 +47,26 @@ class LocalSource extends EventEmitter {
     // macOS (Dev) and Raspberry Pi (Production) music directories.
     // NEVER watch '/' (root) - /dev, /proc, /sys crash the FS watcher.
 
-    // DEFINIERTER Musik-Ordner gewinnt ALLEIN (MUSIC_DIR).
-    // WICHTIG: auch wenn der Pfad beim App-Start noch nicht gemountet ist
-    // (NAS-Mount kommt beim Boot oft NACH dem Dienst) gewinnt er -
-    // er "lebt auf", sobald systemd den Mount einhaengt.
+    // ── Musik-Ordner: BOOTFEST aus der Bibliothek-Config (data/music-dir.json) ──
+    // Unabhängig von .env/systemd/Mount-Race: Der Ordner-Pick schreibt die Datei,
+    // der Scanner liest sie — auch wenn der Mount beim Boot noch nicht da ist
+    // (er "lebt auf", sobald systemd ihn einhängt).
+    try {
+      const cfg = JSON.parse(fs.readFileSync(pathModule.join(__dirname, '..', '..', 'data', 'music-dir.json'), 'utf8'));
+      if (cfg.path) {
+        this.paths = [cfg.path];
+        console.log('📂 Musik-Ordner (Bibliothek-Config): ' + cfg.path);
+        return;
+      }
+    } catch (e) { /* keine Config vorhanden */
+
+    }
+    // Fallback: MUSIC_DIR aus dem Umgebungswert (einmalig in die Config migrieren)
     const custom = (process.env.MUSIC_DIR || '').trim();
     if (custom) {
       this.paths = [custom];
-      let ok = false;
-      try { ok = fs.existsSync(custom) && fs.statSync(custom).isDirectory(); } catch (e) { ok = false; }
-      if (ok) {
-        console.log('📂 Musik-Ordner (MUSIC_DIR) gesetzt: ' + custom);
-      } else {
-        console.warn('⚠️ Musik-Ordner (MUSIC_DIR) pendet noch (Mount nach dem Dienst) - wird genutzt, sobald er da ist: ' + custom);
-      }
+      try { fs.writeFileSync(pathModule.join(__dirname, '..', '..', 'data', 'music-dir.json'), JSON.stringify({ path: custom, updatedAt: Date.now() }), 'utf8'); } catch (e) {}
+      console.log('📂 Musik-Ordner (MUSIC_DIR, nach Bibliothek-Config migriert): ' + custom);
       return;
     }
 
