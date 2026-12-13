@@ -564,8 +564,10 @@ EOF
     fi
     # Storage-Helper (Netzwerk-Ordner für Musik: SMB/NFS mounten/trennen) + inotify-Limit
     if [ -f "$INSTALL_DIR/scripts/storage.sh" ]; then
-      apt-get install -y -qq cifs-utils nfs-common avahi-utils smbclient samba-common-bin >/dev/null 2>&1 || \
-        warn "cifs-utils/nfs-common/avahi-utils/smbclient nicht vollständig installiert — Mounts/Netzwerk-Suche evtl. eingeschränkt"
+      apt-get update -qq >/dev/null 2>&1 || true
+      if ! apt-get install -y cifs-utils nfs-common avahi-utils smbclient samba-common-bin > /tmp/lbb-smb-install.log 2>&1; then
+        warn "SMB-Pakete: apt fehlgeschlagen — wird in Schritt 10/9 erneut versucht (Log: /tmp/lbb-smb-install.log)"
+      fi
       # File-Watcher-Limit (große Musikbibliotheken) — sonst ENOSPC im Watcher
       echo "fs.inotify.max_user_watches=524288" > /etc/sysctl.d/90-librebeatbox.conf
       sysctl -p /etc/sysctl.d/90-librebeatbox.conf >/dev/null 2>&1 || true
@@ -661,6 +663,35 @@ GPIOUNIT
   fi
 else
   info "9/9  systemd-Dienst übersprungen (--no-service)"
+fi
+
+# ── 10/9  Systemwerkzeuge FINAL: prüfen + fehlende SELBST reparieren ───────
+step "10/9  Werkzeuge prüfen/repair (smbclient · cifs · wmctrl · matchbox · git · node)"
+apt-get update -qq >/dev/null 2>&1 || true
+check_tool() {
+  local TOOL="$1" PKG="$2"
+  if command -v "$TOOL" >/dev/null 2>&1; then
+    log "$TOOL: bereit ✓"
+    return 0
+  fi
+  warn "$TOOL fehlt — installiere nach …"
+  apt-get install -y "$PKG" 2>&1 | tail -2 || true
+  if command -v "$TOOL" >/dev/null 2>&1; then
+    log "$TOOL: nachinstalliert ✓"
+  else
+    warn "$TOOL: IMMER NOCH nicht da — bitte einmal manuell: sudo apt-get install -y $PKG"
+  fi
+}
+check_tool git          git
+check_tool smbclient    smbclient
+check_tool mount.cifs   cifs-utils
+check_tool wmctrl       wmctrl
+check_tool matchbox-keyboard matchbox-keyboard
+command -v node >/dev/null 2>&1 || warn "node fehlt — Installer-Schritt 3 hätte es installieren müssen (Log prüfen)"
+if command -v smbclient >/dev/null 2>&1 && command -v mount.cifs >/dev/null 2>&1; then
+  log "✓ Netzwerk-Speicher vollständig: Freigaben + Mounts funktionieren"
+else
+  warn "Netzwerk-Speicher: smbclient/mount.cifs fehlen — Einstellungen → Speicher zeigt klaren Hinweis"
 fi
 
 # ── Abschluss ───────────────────────────────────────────────────────────────
