@@ -52,14 +52,14 @@ router.get('/spotify/callback', async (req, res) => {
   try {
     const sp = getSpotify();
     if (req.query.error) {
-      return res.status(400).send(`<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#ff8fa6;display:flex;align-items:center;justify-content:center;height:100vh"><div>Spotify-Login abgelehnt: ${req.query.error}<br><a style="color:#7a47ef" href="/">← zurück</a></div></body>`);
+      return res.status(400).send(`<meta charset="utf-8"><script>fetch("/api/config/osk",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"on":false}'})</script><body style="font-family:sans-serif;background:#12121f;color:#ff8fa6;display:flex;align-items:center;justify-content:center;height:100vh"><div>Spotify-Login abgelehnt: ${req.query.error}<br><a style="color:#7a47ef" href="/">← zurück</a></div></body>`);
     }
     await sp.completeLogin(req.query.code, req.query.state);
     // Zurück zur App (+ Flag für Toast)
     res.redirect('/?spotify=connected');
   } catch (error) {
     res.status(500).send(
-      `<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#ffbfc9;display:flex;align-items:center;justify-content:center;height:100vh"><div>Login fehlgeschlagen: ${error.message}<br><a style="color:#7a47ef" href="/">← erneut versuchen</a></div></body>`
+      `<meta charset="utf-8"><script>fetch("/api/config/osk",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"on":false}'})</script><body style="font-family:sans-serif;background:#12121f;color:#ffbfc9;display:flex;align-items:center;justify-content:center;height:100vh"><div>Login fehlgeschlagen: ${error.message}<br><a style="color:#7a47ef" href="/">← erneut versuchen</a></div></body>`
     );
   }
 });

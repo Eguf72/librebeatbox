@@ -165,6 +165,11 @@
 
   // ════════ SOCKET.IO ════════
   function connect() {
+    try {
+      if (new URLSearchParams(location.search).get('spotify') === 'connected') {
+        api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }).catch(() => {});   // matchbox verstecken — Login zu Ende
+      }
+    } catch (e) {}
     if (typeof io === 'undefined') { setConn('error'); return; }
 
     state.socket = io({ transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 2000, timeout: 8000 });
@@ -2555,7 +2560,15 @@
     $('#sp-login-btn').addEventListener('click', async () => {
       try {
         const st = await api('/api/streaming');
-        if (!st.clientIdSet) { toast('SPOTIFY_CLIENT_ID fehlt in .env', 'err'); return; }
+        if (!st.clientIdSet) { toast('Zugangsdaten fehlen — Einstellungen → Spotify', 'err'); return; }
+        const touchy = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+        if (touchy) {
+          // Fremdseite (accounts.spotify.com): unsere In-App-Tastatur existiert dort nicht → matchbox ansetzen
+          try { await api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) }); } catch (e) {}
+        } else {
+          toast('Hinweis: Der Spotify-Rückweg (Callback 127.0.0.1:3000) gehört am Wand-Display — dieser PC kann die Seite danach nicht erreichen.', 'err');
+          await new Promise((r) => setTimeout(r, 2600));
+        }
         window.location.href = '/api/streaming/spotify/login';
       } catch (e) { toast(e.message || 'Fehler', 'err'); }
     });
