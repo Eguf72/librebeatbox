@@ -116,6 +116,7 @@ if (require.main === module) {
     console.log('✅ Socket.IO WebSocket aktiviert');
     // GPIO-Routen mit dem Socket verbinden (Pressevents → UI-Toast)
     require('./api/gpio').setSocketIo(io);
+    require('./api/config').setSocketIo(io);   // Standby/Display-Status → Clients (Weck-Fang)
     // Bibliothek-Scan-Fortschritt → UI (Einstellungen → Speicher)
     const library = require('./library').musicLibrary;
     library.on('progress', (st) => io.emit('libraryScan', st));

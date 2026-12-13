@@ -57,6 +57,8 @@ async function cpuUsagePct() {
 // Aktivität & Standby: Ping der Clients setzt die Uhr zurück; Ablauf → Display dunkel (xset dpms)
 let lastActivity = Date.now();
 let darkApplied = false;
+const ioRef = () => { try { return module.exports.ioRef || null; } catch (e) { return null; } };
+const broadcastDark = (on) => { const io = ioRef(); if (io) io.emit(on ? 'display:dark' : 'display:lit'); };
 const xset = (args, cb) => require('child_process').exec('DISPLAY=:0 xset ' + args, { timeout: 5000 }, (e) => { if (e) console.warn('🌙 xset:', String(e.message || e).slice(0, 80)); if (cb) cb(e); });
 
 // Bei Start: automatische DPMS-Zeiten der Grafik aus (der Server kontrolliert per Timer)
@@ -81,6 +83,7 @@ const idleWatch = setInterval(() => {
         console.log('🌙 Display dunkel (Idle ' + ui.displayOffMin + ' min) — Berühren weckt');
       }
       xset('dpms force off');
+      broadcastDark(true);
     }
   } catch (e) { /* robust */ }
 }, 20000);
@@ -98,7 +101,10 @@ router.post('/ping', (req, res) => {
   const wasDark = darkApplied;
   lastActivity = Date.now();
   darkApplied = false;
-  if (wasDark) xset('dpms force on');
+  if (wasDark) {
+    xset('dpms force on');
+    broadcastDark(false);
+  }
   res.json({ status: 'success' });
 });
 
@@ -781,3 +787,11 @@ router.post('/wifi', (req, res) => {
 });
 
 module.exports = router;
+// WebSocket-Brücke (Display dunkel/wach → Clients legen den Weck-Fang über die Oberfläche)
+module.exports.ioRef = null;
+module.exports.setSocketIo = (io) => {
+  module.exports.ioRef = io;
+  io.on('connection', (socket) => {
+    if (darkApplied) socket.emit('display:dark');   // Client, der während Dunkelheit verbindet
+  });
+};

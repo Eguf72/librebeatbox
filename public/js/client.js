@@ -175,6 +175,9 @@
     // Build-ID melden (Journal zeigt, welche Version dieses Display laeuft)
     const buildKnown = (window.LB_BUILD) ? window.LB_BUILD : (((document.querySelector('script[src*="client.js"]') || {}).src || '').split('v=')[1] || 'unbekannt');
     state.socket.on('connect', () => { state.socket.emit('client/build', buildKnown); });
+    // Bildschirm-Status vom Server: dunkel → Weck-Fang über die UI (Tipp verschluckt), wach → Fang weg
+    state.socket.on('display:dark', () => { if (isTouchDisplay()) showWakeGuard(); });
+    state.socket.on('display:lit', () => hideWakeGuard());
     // UI-Updates: neue Frontend-Version → Seite laedt sich selbst neu
     state.socket.on('ui:version', (v) => {
       if (!state.uiVersion) { state.uiVersion = v; return; }
@@ -1562,6 +1565,35 @@
     }
     paintSetSegs();
     api('/api/config/ui', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(part) }).catch(() => {});
+  }
+
+  // ═══ Weck-Fang: dunkles Display — erster Tipp weckt NUR (keine Fehl-Eingaben) ═══
+  function isTouchDisplay() {
+    return ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+  }
+
+  function showWakeGuard() {
+    if (state.screenDark || document.getElementById('wake-guard')) return;
+    state.screenDark = true;
+    const g = document.createElement('div');
+    g.id = 'wake-guard';
+    g.setAttribute('title', 'Display wecken');
+    const wake = (e) => {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      // NICHT gedrosselt: weckt sofort (Server → xset dpms force on)
+      api('/api/config/ping', { method: 'POST' }).catch(() => {});
+      hideWakeGuard();
+    };
+    g.addEventListener('touchstart', wake, { passive: false });
+    g.addEventListener('click', wake);
+    document.body.appendChild(g);
+  }
+
+  function hideWakeGuard() {
+    state.screenDark = false;
+    const g = document.getElementById('wake-guard');
+    if (g) g.remove();
   }
 
   // ═══ WLAN-Wechsel (Netzwerk) ═══

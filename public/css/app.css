@@ -31,6 +31,9 @@ select.sel {
 }
 select.sel option, #wifi-psk::placeholder { color: var(--text-dim); font-weight: 600; }
 
+/* Weck-Fang: dunkles Display — erster Tipp konsumiert, weckt nur (keine Fehl-Eingaben) */
+#wake-guard { position: fixed; inset: 0; z-index: 999999; background: transparent; touch-action: none; }
+
 /* ═══ THEMES (Einstellungen → Allgemein → Aussehen) ═══ */
 body[data-theme="dark"] {
   --bg-0: #08080f; --bg-1: #0d0d16; --bg-2: #14141f; --bg-3: #1a1a28;
