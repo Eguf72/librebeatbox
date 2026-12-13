@@ -607,7 +607,13 @@ class StreamingSource extends EventEmitter {
         target = { id: deviceId };
       } else {
         target = await this._resolveTarget();
-        if (!target) { await sleep(500); continue; }
+        if (!target) {
+          if (attempt === 4) {
+            throw new Error('Kein Spotify-Gerät verfügbar — Spotify-App am Handy/PC öffnen (dann erneut antippen) oder auf der Box spotifyd installieren: sudo bash /tmp/lbb-install.sh --spotifyd');
+          }
+          await sleep(600);
+          continue;
+        }
       }
       const q = `?device_id=${encodeURIComponent(target.id)}`;
       try {
