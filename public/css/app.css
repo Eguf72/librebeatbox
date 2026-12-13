@@ -331,6 +331,12 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
 .sp-cover-ph svg { width: 22px; height: 22px; }
 .sp-dedupe .li-main { min-width: 0; }
 
+/* Meta-Listen Duo: Icon größer */
+.list-item.sp-duo .li-icon svg { width: 28px; height: 28px; }
+/* Meta-Kacheln (Gross): Icon mittig im Platzhalter */
+.sp-tile .sp-cover-big.sp-cover-ph { display: flex; align-items: center; justify-content: center; }
+.sp-tile .sp-cover-big.sp-cover-ph svg { width: 56px; height: 56px; }
+
 /* Duo-Ansicht: Deckhoehe + Titel/Artist */
 .list-item.sp-duo { align-items: center; }
 .list-item.sp-duo .li-main { gap: 2px; }

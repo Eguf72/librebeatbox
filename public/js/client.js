@@ -473,7 +473,7 @@
     const srow = document.querySelector('#local-search-row');
     if (srow) srow.classList.toggle('hidden', state.localCat !== 'search');
     const lmode = document.querySelector('#local-mode');
-    if (lmode) lmode.classList.toggle('hidden', state.localCat === 'search');
+    if (lmode) lmode.classList.toggle('hidden', state.localCat === 'search' || state.localCat === 'folders');
     const subBack = document.querySelector('#local-sub-back');
     if (subBack) subBack.classList.add('hidden');
     const subLbl = document.querySelector('#local-sub-back-label');
@@ -531,15 +531,7 @@
         const d = await api('/api/library/playlists');
         const pls = d.playlists || [];
         if (list) list.innerHTML = pls.length
-          ? pls.map((pl) => `
-              <button class="list-item" data-local-playlist="${esc(pl.file)}">
-                <span class="li-icon">${LB.get('queue')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(pl.name)}</span>
-                  <span class="li-sub">${pl.count} Titel</span>
-                </span>
-                <span class="li-badge">Playlist</span>
-              </button>`).join('')
+          ? libMetaRows(pls, { icon: 'queue', selAttr: 'data-local-playlist', selField: 'file', title: (pl) => pl.name, subField: 'count', subUnit: 'Titel', badge: 'Playlist' })
           : '<div class="list-hint">Keine Playlisten gefunden (.m3u/.pls/.xspf im Musik-Ordner).</div>';
         return;
       }
@@ -547,15 +539,7 @@
         const d = await api('/api/library/genres');
         const gs = d.genres || [];
         if (list) list.innerHTML = gs.length
-          ? gs.map((ge) => `
-              <button class="list-item" data-local-genre-tag="${esc(ge.name)}">
-                <span class="li-icon">${LB.get('fire')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(ge.name)}</span>
-                  <span class="li-sub">${ge.count} Titel</span>
-                </span>
-                <span class="li-badge">Genre</span>
-              </button>`).join('')
+          ? libMetaRows(gs, { icon: 'fire', selAttr: 'data-local-genre-tag', selField: 'name', title: (ge) => ge.name, subField: 'count', subUnit: 'Titel', badge: 'Genre' })
           : '<div class="list-hint">Keine Genres in den Tags dieser Titel — Spotify-Anreicherung füllt sie automatisch (läuft nach jedem Scan).</div>';
         return;
       }
@@ -563,15 +547,7 @@
         const d = await api('/api/library/decades');
         const ds = d.decades || [];
         if (list) list.innerHTML = ds.length
-          ? ds.map((x) => `
-              <button class="list-item" data-local-decade="${esc(parseInt(x.name, 10))}">
-                <span class="li-icon">${LB.get('clock')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(x.name)}</span>
-                  <span class="li-sub">${x.count} Titel</span>
-                </span>
-                <span class="li-badge">Jahre</span>
-              </button>`).join('')
+          ? libMetaRows(ds, { icon: 'clock', selAttr: 'data-local-decade', selValue: (x) => parseInt(x.name, 10), title: (x) => x.name, subField: 'count', subUnit: 'Titel', badge: 'Jahre' })
           : '<div class="list-hint">Keine Erscheinungsjahre in den Tags dieser Titel.</div>';
         return;
       }
@@ -579,15 +555,7 @@
         const d = await api('/api/library/artists');
         const as_ = (d.artists || []).slice(0, 200);
         if (list) list.innerHTML = as_.length
-          ? as_.map((a) => `
-              <button class="list-item" data-local-artist="${esc(a.name)}">
-                <span class="li-icon">${LB.get('user')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(a.name)}</span>
-                  <span class="li-sub">${a.count} Titel</span>
-                </span>
-                <span class="li-badge">Interpret</span>
-              </button>`).join('')
+          ? libMetaRows(as_, { icon: 'user', selAttr: 'data-local-artist', selField: 'name', title: (a) => a.name, subField: 'count', subUnit: 'Titel', badge: 'Interpret' })
           : '<div class="list-hint">Keine Interpreten — einmal „Bibliothek scannen“ (inkrementell füllt die Interpreten-Datenbank).</div>';
         return;
       }
@@ -595,15 +563,7 @@
         const d = await api('/api/library/albums');
         const as_ = (d.albums || []).slice(0, 200);
         if (list) list.innerHTML = as_.length
-          ? as_.map((a) => `
-              <button class="list-item" data-local-album="${esc(a.name)}">
-                <span class="li-icon">${LB.get('album')}</span>
-                <span class="li-main">
-                  <span class="li-title">${esc(a.name)}</span>
-                  <span class="li-sub">${a.count} Titel</span>
-                </span>
-                <span class="li-badge">Album</span>
-              </button>`).join('')
+          ? libMetaRows(as_, { icon: 'album', selAttr: 'data-local-album', selField: 'name', title: (a) => a.name, subField: 'count', subUnit: 'Titel', badge: 'Album' })
           : '<div class="list-hint">Keine Alben — einmal „Bibliothek scannen“ (inkrementell füllt die Album-Datenbank).</div>';
         return;
       }
@@ -716,6 +676,7 @@
     state.localItems = tracks;   // Player next/prev nutzt dieselben Items
     const mode = localStorage.getItem('lb.localview.' + (state.localCat || 'all')) || 'liste';
     list.classList.toggle('sp-grid3', mode === 'gross');
+    libModePaint(mode);
     if (ctx) {
       const tEl = document.querySelector('#local-view-title');
       if (tEl) tEl.textContent = ctx;
@@ -754,6 +715,38 @@
       </span>
       <span class="li-badge">${dur}</span>
     </button>`;
+  }
+
+  /** Aktive Ansicht an den Umschalter markieren (wie paintSpMode) */
+  function libModePaint(view) {
+    $$('#local-mode .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.mode === view));
+  }
+
+  /** Meta-Listen (Playlisten/Interpreten/Alben/Genres/Jahre) in der gewählten Ansicht */
+  function libMetaRows(items, opts) {
+    const mode = localStorage.getItem('lb.localview.' + (state.localCat || 'all')) || 'liste';
+    const list = $('#local-list');
+    if (list) list.classList.toggle('sp-grid3', mode === 'gross');
+    libModePaint(mode);
+    return items.map((it) => {
+      const sel = opts.selAttr + '="' + esc(opts.selValue ? opts.selValue(it) : it[opts.selField]) + '"';
+      const sub = (it[opts.subField] != null) ? (it[opts.subField] + ' ' + opts.subUnit) : '';
+      if (mode === 'gross') {
+        return `<button class="sp-tile" ${sel}>
+          <span class="sp-cover sp-cover-big sp-cover-ph">${LB.get(opts.icon)}</span>
+          <span class="sp-tile-title">${esc(opts.title(it))}</span>
+          <span class="sp-tile-sub">${esc(sub)}</span>
+        </button>`;
+      }
+      return `<button class="list-item${mode === 'duo' ? ' sp-duo' : ''}" ${sel}>
+        <span class="li-icon">${LB.get(opts.icon)}</span>
+        <span class="li-main">
+          <span class="li-title">${esc(opts.title(it))}</span>
+          <span class="li-sub">${esc(sub)}</span>
+        </span>
+        <span class="li-badge">${esc(opts.badge)}</span>
+      </button>`;
+    }).join('');
   }
 
   async function refreshLibStatusKV() {
