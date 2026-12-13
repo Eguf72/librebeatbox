@@ -103,11 +103,13 @@ class StreamingSource extends EventEmitter {
   }
 
   /* ────────────────────────── OAuth (PKCE) ────────────────────────── */
-  /** Login-URL (startet einen neuen PKCE-Flow) – oder null ohne Client-ID */
-  getLoginUrl() {
+  /** Login-URL (startet einen neuen PKCE-Flow) – redirect_uri = URSPRUNG des Logins
+   *  (am Display: 127.0.0.1:3000 · am PC: die Pi-Adresse — Spotify braucht JEDE Variante
+   *  vorab als URI im Dashboard) */
+  getLoginUrl(loginHost) {
     if (!this.clientId) return null;
     const verifier = crypto.randomBytes(48).toString('base64url');
-    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url') };
+    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url'), redirectUri: loginHost ? ('http://' + loginHost + '/api/streaming/spotify/callback') : this.redirectUri };
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     // PKCE persistieren (überlebt Service-Restarts zwischen Login-Start und Callback)
     try {
@@ -118,7 +120,7 @@ class StreamingSource extends EventEmitter {
     const params = new URLSearchParams({
       client_id: this.clientId,
       response_type: 'code',
-      redirect_uri: this.redirectUri,
+      redirect_uri: this.pkce.redirectUri,   // exakt die aus dem Ursprung-Gerät (Token-Austausch muss dasselbe nutzen)
       state: this.pkce.state,
       scope: SCOPE,
       code_challenge: challenge,
@@ -162,7 +164,7 @@ class StreamingSource extends EventEmitter {
     await this._tokenRequest({
       grant_type: 'authorization_code',
       code,
-      redirect_uri: this.redirectUri,
+      redirect_uri: pkce.redirectUri || this.redirectUri,   // EXAKT die URI aus dem Authorize-Schritt
       client_id: this.clientId,
       code_verifier: pkce.verifier,
     });

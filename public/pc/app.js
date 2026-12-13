@@ -163,6 +163,11 @@ async function renderSpotify() {
       <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
       <button id="cred-save" class="primary">Speichern</button>
       <p class="muted" style="margin-top:8px">Quelle: ${(cred && cred.source) || 'none'} · ID ${(cred && cred.masked) || '—'} · Secret ${(cred && cred.secretSet) ? 'gesetzt ✓' : 'fehlt'}</p>
+      <p class="muted"><b>Einmalig im Spotify-Dashboard</b> (Einstellungen der App → Redirect-URIs) diese drei Zeilen eintragen,
+      damit der Login von Display UND PC zurückkommt:<br>
+      http://127.0.0.1:3000/api/streaming/spotify/callback<br>
+      http://localhost:3000/api/streaming/spotify/callback<br>
+      http://${location.hostname}:3000/api/streaming/spotify/callback</p>
     </div>
     <div class="card"><h3>Manuelle Vollendung (falls der Callback woanders landet)</h3>
       <div class="row"><input type="text" id="manual-url" style="flex:1" placeholder="Vollständige callback-URL (code=…&state=…) einfügen"></div>

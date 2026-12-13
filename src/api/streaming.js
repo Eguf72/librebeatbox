@@ -35,7 +35,9 @@ router.get('/', async (req, res) => {
 router.get('/spotify/login', (req, res) => {
   try {
     const sp = getSpotify();
-    const url = sp.getLoginUrl();
+    // redirect_uri = das GERÄT, von dem aus der Login startet (Display: 127.0.0.1 · PC: die Pi-Adresse)
+    const host = String(req.headers.host || '').trim();
+    const url = sp.getLoginUrl(host || null);
     if (!url) {
       return res.status(503).send(
         '<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#eef0f7;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><h2>⚠️ Spotify-Client-ID fehlt</h2><p>Bitte <code>SPOTIFY_CLIENT_ID</code> (und optional <code>SPOTIFY_REDIRECT_URI</code>) in <code>/opt/librebeatbox/.env</code> setzen.</p><p><a style="color:#7a47ef" href="/">← zurück</a></p></div></body>'
