@@ -8,6 +8,7 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const crypto = require('crypto');
 
 // Create Express app
 const app = express();
@@ -110,8 +111,26 @@ if (require.main === module) {
       console.warn('⚠️ Audio Output Layer nicht geladen:', e.message);
     }
 
+    // UI-Version (Hash des Frontend-Builds): Clients laden automatisch neu,
+    // wenn der Server aktualisiert wurde (git pull + service restart reicht)
+    const PUBLIC = path.join(__dirname, '..', 'public');
+    let uiVersion = 'v0';
+    const hashUI = () => {
+      try {
+        const parts = ['index.html', 'js/client.js', 'css/app.css']
+          .map((f) => fs.readFileSync(path.join(PUBLIC, f)));
+        return crypto.createHash('md5').update(Buffer.concat(parts)).digest('hex').slice(0, 10);
+      } catch (e) { return 'v' + Date.now(); }
+    };
+    uiVersion = hashUI();
+    setInterval(() => {
+      const v = hashUI();
+      if (v !== uiVersion) { uiVersion = v; io.emit('ui:version', uiVersion); }
+    }, 15000);
+
     io.on('connection', (socket) => {
       console.log(`🔗 Client verbunden: ${socket.id}`);
+      socket.emit('ui:version', uiVersion);   // Clients merken sich die Version und reloaden bei Wechsel
 
       // Initial status to the new client
       sourcesManager.whenReady().then(() => {
