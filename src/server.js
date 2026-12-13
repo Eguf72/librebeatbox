@@ -5,6 +5,7 @@
 
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
@@ -36,6 +37,10 @@ app.use('/api/ha', require('./api/homeassistant'));
 app.use('/api/config', require('./api/config'));
 app.use('/api/gpio', require('./api/gpio'));
 app.use('/api/library', require('./api/library'));
+
+// Alben-Cover (aus ID3-Tags extrahiert, pro Album dedupliziert)
+try { fs.mkdirSync(path.join(__dirname, '..', 'data', 'covers'), { recursive: true }); } catch (e) {}
+app.use('/covers', express.static(path.join(__dirname, '..', 'data', 'covers'), { maxAge: '14d' }));
 
 // Health/status endpoint
 app.get('/api/status', (req, res) => {

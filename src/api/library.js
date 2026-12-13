@@ -47,6 +47,8 @@ router.get('/search', (req, res) => {
     const r = musicLibrary.queryTracks({
       q: req.query.q || '',
       genre: req.query.genre || '',
+      year: req.query.year || '',
+      decade: req.query.decade || '',
       limit: Math.min(500, parseInt(req.query.limit, 10) || 200),
       offset: parseInt(req.query.offset, 10) || 0,
     });
@@ -58,11 +60,20 @@ router.get('/search', (req, res) => {
 router.get('/tracks', (req, res) => {
   const r = musicLibrary.queryTracks({
     genre: req.query.genre || '',
+    artist: req.query.artist || '',
+    album: req.query.album || '',
+    year: req.query.year || '',
+    decade: req.query.decade || '',
     q: req.query.q || '',
     limit: Math.min(500, parseInt(req.query.limit, 10) || 200),
     offset: parseInt(req.query.offset, 10) || 0,
   });
   res.json({ status: 'success', total: r.total, tracks: r.tracks });
+});
+
+// GET /api/library/decades — Jahrzehnte in 10er-Blöcken
+router.get('/decades', (req, res) => {
+  res.json({ status: 'success', decades: musicLibrary.decades });
 });
 
 // GET /api/library/artists — Interpreten-Index (Tags, Fallback Ordnerstruktur)
@@ -72,16 +83,6 @@ router.get('/artists', (req, res) => {
 
 // GET /api/library/tracks?artist=… — Titel eines Interpreten
 // (queryTracks unterstützt bereits artist=)
-
-// GET /api/library/artists — Interpreten-Index
-router.get('/artists', (req, res) => {
-  res.json({ status: 'success', artists: musicLibrary.artists });
-});
-
-// GET /api/library/albums — Alben-Index (Interpret — Album)
-router.get('/albums', (req, res) => {
-  res.json({ status: 'success', albums: musicLibrary.albums });
-});
 
 // GET /api/library/playlists — Datei-Playlisten (.m3u/.pls/.xspf)
 router.get('/playlists', (req, res) => {

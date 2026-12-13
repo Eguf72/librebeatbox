@@ -56,10 +56,6 @@
     <section id="screen-local" class="screen hidden">
       <!-- Kachelmenü (Spotify-Design) -->
       <div id="local-menu" class="menu-grid sp-menu-grid">
-        <button class="menu-card card-spotify" data-local-cat="all">
-          <span class="menu-icon" data-icon="music"></span>
-          <span class="menu-label">Alle Titel</span>
-        </button>
         <button class="menu-card card-r7" data-local-cat="playlists">
           <span class="menu-icon" data-icon="queue"></span>
           <span class="menu-label">Playlists</span>
@@ -71,6 +67,14 @@
         <button class="menu-card card-r1" data-local-cat="albums">
           <span class="menu-icon" data-icon="album"></span>
           <span class="menu-label">Alben</span>
+        </button>
+        <button class="menu-card card-r5" data-local-cat="genres">
+          <span class="menu-icon" data-icon="fire"></span>
+          <span class="menu-label">Genres</span>
+        </button>
+        <button class="menu-card card-r2" data-local-cat="decades">
+          <span class="menu-icon" data-icon="clock"></span>
+          <span class="menu-label">Jahre</span>
         </button>
         <button class="menu-card card-local" data-local-cat="folders">
           <span class="menu-icon" data-icon="folder"></span>
@@ -87,6 +91,11 @@
         <div class="sp-view-head">
           <button id="local-sub-back" class="chip hidden" title="Zurück"><span data-icon="back"></span><span id="local-sub-back-label">Zurück</span></button>
           <span id="local-view-title" class="sp-view-title">–</span>
+          <div class="sp-mode-row" id="local-mode" title="Ansicht">
+            <button class="ctl" data-mode="liste" title="Liste"><span data-icon="listv"></span></button>
+            <button class="ctl" data-mode="duo" title="Zeilen mit Cover"><span data-icon="duov"></span></button>
+            <button class="ctl" data-mode="gross" title="Große-Cover (3-spaltig)"><span data-icon="gridv"></span></button>
+          </div>
         </div>
         <div class="search-row hidden" id="local-search-row">
           <input id="local-search" class="search-input" type="text"

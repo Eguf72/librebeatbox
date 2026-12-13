@@ -930,6 +930,8 @@ input[type="range"]::-webkit-slider-thumb {
 .sp-sub-name { font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-sub-count { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
 
+#local-view { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
 /* Spotify-Ansicht (Titelliste einer Kategorie) */
 .sp-view-head { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }
 .sp-view-title { font-size: 19px; font-weight: 800; letter-spacing: 0.3px; }

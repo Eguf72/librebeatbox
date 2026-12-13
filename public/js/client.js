@@ -654,21 +654,46 @@
   function libListItems(tracks, ctx) {
     const list = $('#local-list');
     state.localItems = tracks;   // Player next/prev nutzt dieselben Items
+    const mode = localStorage.getItem('lb.localview.' + (state.localCat || 'all')) || 'liste';
+    list.classList.toggle('sp-grid3', mode === 'gross');
     if (ctx) {
       const tEl = document.querySelector('#local-view-title');
       if (tEl) tEl.textContent = ctx;
     }
-    list.innerHTML = (tracks || []).length
-      ? tracks.map((t) => `
-          <button class="list-item" data-track="${esc(t.path)}" title="${esc(t.path)}">
-            <span class="li-icon">${LB.get('music')}</span>
-            <span class="li-main">
-              <span class="li-title">${esc(t.name)}</span>
-              <span class="li-sub">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}${(t.genres || [])[0] ? ' · ' + esc(t.genres[0]) : ''}</span>
-            </span>
-            <span class="li-badge">${t.durationSec ? Math.floor(t.durationSec / 60) + ':' + String(t.durationSec % 60).padStart(2, '0') : '–'}</span>
-          </button>`).join('')
-      : '<div class="list-hint">Keine Treffer.</div>';
+    list.innerHTML = !(tracks || []).length
+      ? '<div class="list-hint">Keine Treffer.</div>'
+      : tracks.map((t) => localTrackRow(t, mode)).join('');
+  }
+
+  /** Zeile/Kachel in der gewählten Ansicht (Liste/Duo/Gross) */
+  function localTrackRow(t, mode) {
+    const dur = t.durationSec ? Math.floor(t.durationSec / 60) + ':' + String(t.durationSec % 60).padStart(2, '0') : '–';
+    const attr = `data-track="${esc(t.path)}" data-name="${esc(t.name)}" title="${esc(t.path)}"`;
+    if (mode === 'gross') {
+      return `<button class="sp-tile" ${attr}>
+        ${coverHTML(t.cover, true)}
+        <span class="sp-tile-title">${esc(t.name)}</span>
+        <span class="sp-tile-sub">${esc(t.artist || '')}</span>
+      </button>`;
+    }
+    if (mode === 'duo') {
+      return `<button class="list-item sp-duo" ${attr}>
+        ${coverHTML(t.cover)}
+        <span class="li-main">
+          <span class="li-title">${esc(t.name)}</span>
+          <span class="li-sub">${esc(t.artist || '')}</span>
+        </span>
+        <span class="li-badge">${dur}</span>
+      </button>`;
+    }
+    return `<button class="list-item" ${attr}>
+      <span class="li-icon">${LB.get('music')}</span>
+      <span class="li-main">
+        <span class="li-title">${esc(t.name)}</span>
+        <span class="li-sub">${esc((t.artist || '') + (t.album ? ' · ' + t.album : ''))}${(t.genres || [])[0] ? ' · ' + esc(t.genres[0]) : ''}</span>
+      </span>
+      <span class="li-badge">${dur}</span>
+    </button>`;
   }
 
   async function refreshLibStatusKV() {
@@ -1796,6 +1821,19 @@
     // Lokale Dateien
 
     // Lokale Musik: Kachelmenü + Sub-Zurück
+
+    // Lokale Musik: Ansicht (Liste/Duo/Gross) pro Kategorie gemerkt
+    const localMode = $('#local-mode');
+    if (localMode) localMode.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (!b) return;
+      try { localStorage.setItem('lb.localview.' + (state.localCat || 'all'), b.dataset.mode); } catch (e2) {}
+      libModeRefresh(b.dataset.mode);
+    });
+    window.libModeRefresh = (mode) => {
+      try { localStorage.setItem('lb.localview.' + (state.localCat || 'all'), mode); } catch (e2) {}
+      if (state.localCat !== 'menu') loadLocalCat(state.localCat);
+    };
     const localMenu = $('#local-menu');
     if (localMenu) localMenu.addEventListener('click', (e) => {
       const t = e.target.closest('[data-local-cat]');

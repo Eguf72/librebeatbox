@@ -11,6 +11,7 @@
  * Der Server broadcastet Fortschritt als Socket-Event 'libraryScan'.
  */
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { EventEmitter } = require('events');
 
@@ -21,7 +22,7 @@ class MusicLibrary extends EventEmitter {
   constructor() {
     super();
     this.dbPath = path.join(__dirname, '..', 'data', 'library.json');
-    this.db = { version: 2, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
+    this.db = { version: 3, scannedAt: 0, dirs: [], tracks: [], playlists: [] };
     this.scanning = false;
     this.load();
   }
@@ -178,6 +179,23 @@ class MusicLibrary extends EventEmitter {
           ]);
         }
         const c = (meta && meta.common) || {};
+        // Cover aus Tags — EINE Datei je Album (Dedup), abgelegt unter /covers/
+        let cover = null;
+        const pics = (c.picture || []);
+        if (pics.length) {
+          try {
+            const pic = pics[0];
+            const ext = (pic.format && pic.format.includes('png')) ? '.png' : '.jpg';
+            const coverKey = [c.artists && c.artists[0], c.album].join('|');
+            const fname = 'a' + require('crypto').createHash('md5').update(coverKey).digest('hex').slice(0, 16) + ext;
+            const fpath = pathModule.join(__dirname, '..', '..', 'data', 'covers', fname);
+            if (!fs.existsSync(fpath)) {
+              fs.mkdirSync(path.dirname(fpath), { recursive: true });
+              fs.writeFileSync(fpath, pic.data);
+            }
+            cover = '/covers/' + fname;
+          } catch (e2) { /* cover optional */ }
+        }
         const fb = this._fallbackMeta(path.dirname(f), dirs);   // Ordnerstruktur: Interpreten/Album-Fallback
         const artistsArr = [].concat(c.artists || []).filter(Boolean);
         const artistOut = artistsArr[0] || c.artist || fb.artist;
@@ -189,6 +207,7 @@ class MusicLibrary extends EventEmitter {
           artist: artistOut,
           artists: artistsArr.length ? artistsArr : ([artistOut].filter(Boolean)),
           album: albumOut,
+          cover,
           genres: this._normalizeGenres([].concat(c.genre || []), path.dirname(f), dirs),
           durationSec: c.duration ? Math.round(c.duration) : 0,
           year: c.year || null,
@@ -201,7 +220,7 @@ class MusicLibrary extends EventEmitter {
           name: path.basename(f, path.extname(f)),
           artist: fb.artist, artists: ([fb.artist].filter(Boolean)), album: fb.album,
           genres: [],                     // Genre ohne Tags nicht erfinden (Interpreten-Datenbank)
-          durationSec: 0, year: null, mtime: 0, size: 0,
+          durationSec: 0, year: null, mtime: 0, size: 0, cover: null,
         });
       }
       done++;
@@ -318,6 +337,20 @@ class MusicLibrary extends EventEmitter {
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
+  /** Jahrzehnte-Index: Erscheinungsjahr in 10er-Blöcken */
+  get decades() {
+    const m = new Map();
+    for (const t of this.db.tracks) {
+      if (!t.year) continue;
+      const d = Math.floor(t.year / 10) * 10;
+      const label = d + 'er';
+      m.set(label, (m.get(label) || 0) + 1);
+    }
+    return [...m.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => (parseInt(b.name, 10) || 0) - (parseInt(a.name, 10) || 0));
+  }
+
   /** Interpreten-Fallback aus der Ordnerstruktur: Musik/<Interpret>/<Album>/Titel */
   _fallbackMeta(fileDir, scanDirs) {
     const roots = scanDirs || this.db.dirs || [];
@@ -331,11 +364,20 @@ class MusicLibrary extends EventEmitter {
   }
 
   /** Abfragen */
-  queryTracks({ genre, artist, album, q, limit = 200, offset = 0 } = {}) {
+  queryTracks({ genre, artist, album, year, decade, q, limit = 200, offset = 0 } = {}) {
     let list = this.db.tracks;
     if (genre) list = list.filter((t) => (t.genres || []).some((g) => g.toLowerCase() === String(genre).toLowerCase()));
     if (artist) list = list.filter((t) => (t.artists || [t.artist].filter(Boolean)).some((a) => a.toLowerCase() === String(artist).toLowerCase()));
     if (album) list = list.filter((t) => (t.album || '').toLowerCase() === String(album).toLowerCase());
+    if (year || decade) {
+      const d = decade ? parseInt(decade, 10) : null;
+      list = list.filter((t) => {
+        if (!t.year) return false;
+        if (year && String(t.year) !== String(year)) return false;
+        if (d && Math.floor(t.year / 10) * 10 !== d) return false;
+        return true;
+      });
+    }
     if (q) {
       const s = String(q).toLowerCase();
       list = list.filter((t) =>
