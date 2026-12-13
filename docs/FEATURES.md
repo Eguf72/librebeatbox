@@ -1,4 +1,4 @@
-# 🎵 Eguf MusikCenter - Features Overview
+# 🎵 LibreBeatbox - Features Overview
 
 **Version:** v1.0.0  
 **Platform:** Raspberry Pi 3 (1GB) & Pi 4 (4GB)  
@@ -13,7 +13,7 @@
 # Automatic discovery via MQTT - no configuration needed!
 media_player:
   - platform: generic
-    name: Eguf MusikCenter
+    name: LibreBeatbox
     entity_id: media_player.eguf_musikcenter
 ```
 
@@ -121,7 +121,7 @@ Analog Output → Amplifier/Headphones
 ### Pi Display 1st Gen (800×480) - Touch Optimized
 ```
 ┌─────────────────────────────────┐
-│ Connecting to Eguf MusikCenter...│ ← Connection status
+│ Connecting to LibreBeatbox...│ ← Connection status
 ├─────────────────────────────────┤
 │ Now Playing:                    │
 │ The Best Jazz Hits              │  ← Song title
