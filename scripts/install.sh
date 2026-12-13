@@ -579,6 +579,34 @@ EOF
         warn "Storage-Sudoers-Validierung fehlgeschlagen — Mount-Button ohne Wirkung"
       fi
     fi
+    # Update- + WLAN-Helper (Einstellungen → Info/Version  ·  Einstellungen → Netzwerk/WLAN)
+    if [ -f "$INSTALL_DIR/scripts/update.sh" ]; then
+      install -m 0755 "$INSTALL_DIR/scripts/update.sh" /usr/local/bin/librebeatbox-update
+      printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-update
+' "$SERVICE_USER" \
+        > /etc/sudoers.d/3-librebeatbox-update
+      chmod 0440 /etc/sudoers.d/3-librebeatbox-update
+      if visudo -cf /etc/sudoers.d/3-librebeatbox-update > /dev/null 2>&1; then
+        log "Update-Helper bereit (Einstellungen → Info: neue Version anwenden)"
+      else
+        rm -f /etc/sudoers.d/3-librebeatbox-update
+        warn "Update-Sudoers-Validierung fehlgeschlagen — Update-Button ohne Wirkung"
+      fi
+    fi
+    if [ -f "$INSTALL_DIR/scripts/wifi.sh" ]; then
+      apt-get install -y -qq wireless-tools wpasupplicant >/dev/null 2>&1 || true
+      install -m 0755 "$INSTALL_DIR/scripts/wifi.sh" /usr/local/bin/librebeatbox-wifi
+      printf '%s ALL=(root) NOPASSWD: /usr/local/bin/librebeatbox-wifi
+' "$SERVICE_USER" \
+        > /etc/sudoers.d/4-librebeatbox-wifi
+      chmod 0440 /etc/sudoers.d/4-librebeatbox-wifi
+      if visudo -cf /etc/sudoers.d/4-librebeatbox-wifi > /dev/null 2>&1; then
+        log "WLAN-Helper bereit (Netzwerk → WLAN-Zugang ändern)"
+      else
+        rm -f /etc/sudoers.d/4-librebeatbox-wifi
+        warn "WLAN-Sudoers-Validierung fehlgeschlagen — WLAN-Wechsel ohne Root-Wirkung"
+      fi
+    fi
   else
     if [ -n "$SYSTEM_ROTATE" ]; then
       warn "rotate-display.sh nicht gefunden — Rotation übersprungen"

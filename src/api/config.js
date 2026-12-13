@@ -20,6 +20,84 @@ function getAudioInfo() {
 }
 
 // GET /api/config - Application configuration
+// ════════ UI-Einstellungen (Sprache · Theme · OSK · Standby · Display) ════════
+const UIP = path.join(__dirname, '..', '..', 'data', 'settings.json');
+const UI_DEFAULTS = { theme: 'std', lang: 'de', osk: 'auto', displayOffMin: 0, standbyMin: 0 };
+const readUi = () => {
+  try { return Object.assign({}, UI_DEFAULTS, (JSON.parse(fs.readFileSync(UIP, 'utf8')) || {}).ui || {}); }
+  catch (e) { return Object.assign({}, UI_DEFAULTS); }
+};
+const saveUi = (u) => {
+  try { fs.mkdirSync(path.dirname(UIP), { recursive: true }); fs.writeFileSync(UIP, JSON.stringify({ ui: u }, null, 2)); }
+  catch (e) { console.warn('⚠️ UI-Einstellungen nicht speicherbar:', e.message); }
+};
+
+// CPU-Auslastung (aus /proc/stat-Zwischenwerten — gecacht für ~2.5 s)
+let cpuCache = null;
+const readCpuTick = () => {
+  const line = (fs.readFileSync('/proc/stat', 'utf8').split('\n')[0] || '').split(/\s+/).slice(1).filter((x) => x !== '').map(Number);
+  const idle = line[3] + line[4];
+  return { idle, total: line.reduce((a, b) => a + b, 0) };
+};
+async function cpuUsagePct() {
+  try {
+    if (process.platform === 'darwin') return null;
+    const now = Date.now();
+    if (cpuCache && now - cpuCache.t < 2500) return cpuCache.pct;
+    const a = readCpuTick();
+    await new Promise((r) => setTimeout(r, 300));
+    const b = readCpuTick();
+    const dt = b.total - a.total;
+    const pct = dt > 0 ? +(((b.total - b.idle) - (a.total - a.idle)) / dt * 100).toFixed(1) : null;
+    cpuCache = { t: now, pct };
+    return pct;
+  } catch (e) { return null; }
+}
+
+// Aktivität & Standby: Ping der Clients setzt die Uhr zurück; Ablauf → Display dunkel (xset dpms)
+let lastActivity = Date.now();
+let darkApplied = false;
+const xset = (args, cb) => require('child_process').exec('DISPLAY=:0 xset ' + args, { timeout: 5000 }, (e) => { if (e) console.warn('🌙 xset:', String(e.message || e).slice(0, 80)); if (cb) cb(e); });
+
+// Bei Start: automatische DPMS-Zeiten der Grafik aus (der Server kontrolliert per Timer)
+setTimeout(() => xset('s off && dpms 0 0 0'), 15000);
+
+const idleWatch = setInterval(() => {
+  try {
+    const ui = readUi();
+    const idleMin = (Date.now() - lastActivity) / 60000;
+    const standbyHit = (ui.standbyMin > 0 && idleMin >= ui.standbyMin);
+    const displayHit = (ui.displayOffMin > 0 && idleMin >= ui.displayOffMin);
+    if ((standbyHit || displayHit) && !darkApplied) {
+      darkApplied = true;
+      if (standbyHit) {
+        try { require('../sources/sources').getInstance().pause(); } catch (e) { /* Audio nicht laufend */ }
+        console.log('🌙 Standby: Display dunkel + Audio pausiert (Idle ' + ui.standbyMin + ' min)');
+      } else {
+        console.log('🌙 Display dunkel (Idle ' + ui.displayOffMin + ' min) — Berühren weckt');
+      }
+      xset('dpms force off');
+    }
+  } catch (e) { /* robust */ }
+}, 20000);
+if (idleWatch.unref) idleWatch.unref();
+
+router.get('/ui', (req, res) => res.json({ status: 'success', ui: readUi() }));
+router.post('/ui', (req, res) => {
+  const u = readUi();
+  for (const k of ['theme', 'lang', 'osk']) if (req.body[k] != null) u[k] = String(req.body[k]).slice(0, 12);
+  for (const k of ['displayOffMin', 'standbyMin']) if (req.body[k] != null) u[k] = Math.max(0, parseInt(req.body[k], 10) || 0);
+  saveUi(u);
+  res.json({ status: 'success', ui: u });
+});
+router.post('/ping', (req, res) => {
+  const wasDark = darkApplied;
+  lastActivity = Date.now();
+  darkApplied = false;
+  if (wasDark) xset('dpms force on');
+  res.json({ status: 'success' });
+});
+
 router.get('/', (req, res) => {
   res.json({
     status: 'success',
@@ -56,7 +134,7 @@ function readFirstLine(file, stripNul) {
   } catch (e) { return null; }
 }
 
-router.get('/system', (req, res) => {
+router.get('/system', async (req, res) => {
   try {
     const info = { hostname: os.hostname(), platform: process.platform };
     info.model = readFirstLine('/proc/device-tree/model', true) || os.arch() + ' (Test-Gerät)';
@@ -67,6 +145,7 @@ router.get('/system', (req, res) => {
     info.cpu = (cpus && cpus[0]) ? cpus[0].model.replace(/\s+/g, ' ').trim() : '—';
     info.cpuCores = cpus ? cpus.length : 0;
     info.loadAvg = os.loadavg()[0].toFixed(2);
+    info.cpuUsage = await cpuUsagePct();
     info.memTotalGB = +(os.totalmem() / 1024 ** 3).toFixed(1);
     info.memFreeGB = +(os.freemem() / 1024 ** 3).toFixed(1);
     const up = Math.round(os.uptime());
@@ -623,6 +702,77 @@ router.post('/osk-toggle', (req, res) => {
   exec('bash -c \'if pgrep -f matchbox-keyboard >/dev/null; then pkill -f matchbox-keyboard; echo AUS; else DISPLAY=:0 setsid matchbox-keyboard >/dev/null 2>&1 & echo AN; fi\'', { timeout: 5000 }, (err, stdout) => {
     if (err) return res.status(500).json({ status: 'error', message: 'matchbox-keyboard fehlt: sudo apt-get install -y matchbox-keyboard' });
     res.json({ status: 'success', output: String(stdout || '').trim() });
+  });
+});
+
+// GET /api/config/version — lokale Version + Build + Fernstand (Update verfügbar?)
+router.get('/version', async (req, res) => {
+  const { exec } = require('child_process');
+  const cwd = path.join(__dirname, '..', '..');
+  let version = '1.0.0';
+  try { version = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')).version || '1.0.0'; } catch (e) {}
+  let build = null, remote = null;
+  const run = (cmd, to) => new Promise((ok) => exec(cmd, { cwd, timeout: to, encoding: 'utf8' }, (e, so) => ok(e ? null : String(so || '').trim())));
+  build = await run('git rev-parse --short HEAD', 5000);
+  remote = (await run('git ls-remote origin -h refs/heads/main', 12000) || '').slice(0, 7) || null;
+  res.json({
+    status: 'success',
+    version,
+    build,
+    remote,
+    updateAvailable: !!(build && remote && build !== remote),
+  });
+});
+
+// POST /api/config/update — Update anstoßen (sudo-Helfer librebeatbox-update: pull + Neustart)
+router.post('/update', (req, res) => {
+  const { exec } = require('child_process');
+  exec('sudo -n /usr/local/bin/librebeatbox-update', { timeout: 180000 }, (e, so, se) => {
+    const out = String((so || '') + (se || '')).trim().slice(0, 300);
+    if (e) { console.warn('🔄 Update-Helper:', out || e.message); }
+    else { console.log('🔄 Update abgeschlossen: ' + out); }
+  });
+  res.json({ status: 'success', message: 'Update läuft — nach dem Zug startet der Dienst neu und das Display lädt von selbst.' });
+});
+
+// GET /api/config/wifi — WLAN-Netze scannen (sudo-Helfer librebeatbox-wifi)
+router.get('/wifi', (req, res) => {
+  const { execFile } = require('child_process');
+  execFile('sudo', ['-n', '/usr/local/bin/librebeatbox-wifi', 'list'], { timeout: 25000 }, (e, so, se) => {
+    if (e) {
+      return res.status(501).json({ status: 'error', message: 'WLAN-Helfer nicht installiert — Installer erneut laufen lassen (sudo). Er sagt: ' + String((se || e.message) || '').slice(0, 120) });
+    }
+    const nets = [];
+    for (const line of String(so || '').split('\n').filter(Boolean)) {
+      const parts = line.split('|');
+      const sig = parseInt(parts[0], 10) || 0;
+      const flags = String(parts[1] || '');
+      const ssid = String(parts[2] || '').trim();
+      if (!ssid || ssid === '--') continue;
+      const open = !(/WPA|WEP/i.test(flags));
+      const prev = nets.find((n) => n.ssid === ssid);
+      if (prev) {
+        if (sig > prev.signal) prev.signal = sig;
+        if (open && !prev.open) prev.open = true;   // freie Variante zählt (Netze teilen SSID)
+      } else {
+        nets.push({ ssid, signal: sig, open });
+      }
+    }
+    res.json({ status: 'success', networks: nets.sort((x, y) => y.signal - x.signal).slice(0, 25) });
+  });
+});
+
+// POST /api/config/wifi {ssid, psk} — WLAN-Zugang übernehmen (offen: psk leer)
+router.post('/wifi', (req, res) => {
+  const ssid = String(req.body.ssid || '').slice(0, 64);
+  const psk = String(req.body.psk || '').slice(0, 96);
+  if (!ssid) return res.status(400).json({ status: 'error', message: 'Kein Netzwerk gewählt' });
+  const { execFile } = require('child_process');
+  execFile('sudo', ['-n', '/usr/local/bin/librebeatbox-wifi', 'connect', ssid, psk], { timeout: 45000 }, (e, so, se) => {
+    const out = String((so || '') + (se || '')).trim().slice(0, 200);
+    console.log('📡 WLAN-Wechsel zu «' + ssid + '»: ' + (out || (e ? 'Fehler' : 'OK')));
+    if (e) return res.json({ status: 'error', message: 'Verbindung nicht übernommen', detail: out });
+    res.json({ status: 'success', message: 'WLAN übernommen — die Verbindung wechselt (kann wenige Sekunden dauern)' });
   });
 });
 

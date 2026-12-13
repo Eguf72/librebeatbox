@@ -19,6 +19,28 @@
   --npb-h: 58px;
 }
 
+select.sel {
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 700;
+}
+#wifi-psk {
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px; padding: 9px 12px; width: 220px; font-size: 14px; font-weight: 700;
+}
+select.sel option, #wifi-psk::placeholder { color: var(--text-dim); font-weight: 600; }
+
+/* ═══ THEMES (Einstellungen → Allgemein → Aussehen) ═══ */
+body[data-theme="dark"] {
+  --bg-0: #08080f; --bg-1: #0d0d16; --bg-2: #14141f; --bg-3: #1a1a28;
+}
+body[data-theme="hell"] {
+  --bg-0: #f2f3f8; --bg-1: #ffffff; --bg-2: #edeff5; --bg-3: #e2e5ee;
+  --text: #171927; --text-dim: #5a5f70;
+  --accent: #5228d6; --accent-2: #c22ba4;
+}
+
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 /* Touch-Displays (Kiosk): keinen Mauszeiger zeichnen — PCs mit Maus

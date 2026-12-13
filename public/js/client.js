@@ -1501,6 +1501,113 @@
     info:      { title: 'Info' },
   };
 
+  // ═══ I18N (Deutsch = Quelltext, English = Wörterbuch der Menüleisten) ═══
+  const I18N_EN = {
+    'nav.local': 'Local Music', 'nav.radio': 'Internet Radio', 'nav.spotify': 'Spotify', 'nav.settings': 'Settings',
+    'nav.categories': 'Categories', 'nav.back': 'Back',
+    'set.look': 'Appearance', 'set.theme': 'Theme', 'set.theme.std': 'Standard', 'set.theme.dark': 'Dark', 'set.theme.hell': 'Light',
+    'set.lang': 'Language', 'set.lang.hint': 'Coverage is growing: menu, settings and controls are bilingual.',
+    'set.osk': 'On-screen keyboard', 'set.osk.auto': 'On (touch)', 'set.osk.immer': 'Always', 'set.osk.off': 'Off',
+    'set.osk.now': 'Show/hide keyboard now', 'set.osk.hint': 'Off: search fields do not open the keyboard. Touch shows it only on touch devices, Always always.',
+    'set.standby': 'Standby & display', 'set.standby.dim': 'Dim display after', 'set.standby.after': 'Standby (display off + audio pause) after',
+    'set.standby.hint': 'Applies after idle — touching wakes; Standby also pauses playback.',
+    'set.power': 'Restart / shut down', 'set.reboot': 'Restart', 'set.shutdown': 'Shut down',
+    'set.net': 'Network', 'set.wlan': 'Change Wi-Fi', 'set.wlan.scan': 'Scan Wi-Fi', 'set.wlan.connect': 'Connect',
+    'set.wlan.hint': 'The access is stored; switching takes a few seconds (helper from the installer).',
+    'set.version': 'Version & update', 'set.version.update': 'Update now', 'set.version.hint': 'Update = latest from GitHub + service restart; the display reloads on its own.',
+    'set.about': 'About',
+  };
+  const CAT_EN = { Allgemein: 'General', System: 'System', Netzwerk: 'Network', Spotify: 'Spotify', 'Home Assistant': 'Home Assistant', GPIO: 'GPIO', Info: 'Info', Speicher: 'Storage' };
+
+  function applyI18n() {
+    const en = state.lang === 'en';
+    $$('[data-i18n]').forEach((el) => {
+      const key = el.dataset.i18n;
+      if (!el.dataset.orig) el.dataset.orig = el.textContent;
+      el.textContent = en ? (I18N_EN[key] || el.dataset.orig) : el.dataset.orig;
+    });
+    const t = $('#set-view-title');
+    if (t && state.setCat && state.setCat !== 'menu') {
+      const cur = (SET_CATS[state.setCat] || {}).title || '';
+      t.textContent = en ? (CAT_EN[cur] || cur) : (cur || 'Einstellungen');
+    }
+  }
+
+  function paintSetSegs() {
+    $$('#theme-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.themeSet === (state.theme || 'std')));
+    $$('#lang-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.langSet === (state.lang || 'de')));
+    $$('#osk-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.oskSet === (state.oskMode || 'auto')));
+  }
+
+  /** Einstellung sofort anwenden + an den Server-Store melden (gilt für alle Displays) */
+  function applySettingsLocal(part) {
+    if (part.theme) {
+      state.theme = part.theme;
+      document.body.dataset.theme = part.theme;
+      try { localStorage.setItem('lb.theme', part.theme); } catch (e) {}
+    }
+    if (part.lang) {
+      state.lang = part.lang;
+      try { localStorage.setItem('lb.lang', part.lang); } catch (e) {}
+      applyI18n();
+    }
+    if (part.osk) {
+      state.oskMode = part.osk;
+      const legacy = (part.osk === 'immer') ? '1' : (part.osk === 'off' ? 'off' : 'auto');
+      try { localStorage.setItem('lb.osk', legacy); } catch (e) {}
+      const st = $('#osk-mode-readout');
+      if (st) st.textContent = { auto: 'an (Berührung)', immer: 'immer', off: 'aus' }[part.osk] || 'an (Berührung)';
+    }
+    if (part.displayOffMin != null || part.standbyMin != null) {
+      // Timer liegen beim Server (Idle-Engine); Speichern genügt
+    }
+    paintSetSegs();
+    api('/api/config/ui', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(part) }).catch(() => {});
+  }
+
+  // ═══ WLAN-Wechsel (Netzwerk) ═══
+  async function wifiScan() {
+    const status = $('#wifi-status'), listEl = $('#wifi-list');
+    if (status) status.textContent = 'scanne …';
+    try {
+      const d = await api('/api/config/wifi', {}, 30000);
+      const nets = d.networks || [];
+      if (listEl) listEl.innerHTML = nets.length
+        ? nets.map((n) => `
+            <button class="list-item" data-wifi="${esc(n.ssid)}" data-open="${n.open ? 1 : 0}">
+              <span class="li-icon">${LB.get('wifi')}</span>
+              <span class="li-main">
+                <span class="li-title">${esc(n.ssid)}</span>
+                <span class="li-sub">${n.open ? 'offen' : 'verschlüsselt'} · ${n.signal} dBm</span>
+              </span>
+              <span class="li-badge">${n.open ? '🔓' : '🔒'}</span>
+            </button>`).join('')
+        : '<div class="list-hint">Keine Netze gefunden.</div>';
+      if (status) status.textContent = nets.length + ' Netze';
+    } catch (e) {
+      if (listEl) listEl.innerHTML = `<div class="list-hint">❌ ${esc(String(e.message || e).slice(0, 90))}</div>`;
+      if (status) status.textContent = '';
+    }
+  }
+
+  async function wifiConnect() {
+    if (!state.wifiPick) return;
+    const psk = ($('#wifi-psk') || {}).value || '';
+    const st = $('#wifi-status');
+    if (st) st.textContent = 'verbinde …';
+    try {
+      await api('/api/config/wifi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ssid: state.wifiPick, psk }) });
+      toast('WLAN übernommen — Verbindung wechselt (wenige Sekunden)');
+      const rowEl = $('#wifi-conn-row');
+      if (rowEl) rowEl.classList.add('hidden');
+      if (st) st.textContent = 'angewählt: ' + state.wifiPick;
+      loadSettings();
+    } catch (e) {
+      toast(String(e.message || e).slice(0, 80), 'err');
+      if (st) st.textContent = '';
+    }
+  }
+
   const GPIO_ACTIONS = [
     ['standby', 'Gerät in/aus Standby'],
     ['play', 'Play'],
@@ -1730,7 +1837,10 @@
     if (menu) menu.classList.add('hidden');
     if (view) view.classList.remove('hidden');
     const t = $('#set-view-title');
-    if (t) t.textContent = (SET_CATS[cat] || {}).title || 'Einstellungen';
+    if (t) {
+      const cur = (SET_CATS[cat] || {}).title || 'Einstellungen';
+      t.textContent = (state.lang === 'en') ? (CAT_EN[cur] || cur) : cur;
+    }
     $$('#settings-panes .set-pane').forEach((g) => g.classList.toggle('hidden', g.dataset.setcat !== cat));
     if (cat === 'gpio') loadGpioConfig();
     if (cat === 'speicher') loadStorage();
@@ -1784,7 +1894,7 @@
         ['Kernel', s.kernel || '—'],
         ['CPU', (s.cpu || '—') + (s.cpuCores ? ' · ' + s.cpuCores + ' Kerne' : '')],
         ['Ram', (s.memTotalGB ? s.memTotalGB + ' GB gesamt' : ' —') + (s.memFreeGB ? ' · ' + s.memFreeGB + ' GB frei' : '')],
-        ['Auslastung', s.loadAvg != null ? 'Load ' + s.loadAvg : '—'],
+        ['CPU-Auslastung', s.cpuUsage != null ? (s.cpuUsage + ' %') + (s.loadAvg != null ? ' · Load ' + s.loadAvg : '') : '—'],
       ];
       if (s.cpuTemp != null) rows.push(['CPU-Temperatur', s.cpuTemp + ' °C']);
       if (s.diskTotalGB != null) rows.push(['Speicher', (s.diskTotalGB - s.diskFreeGB) + ' / ' + s.diskTotalGB + ' GB belegt']);
@@ -1816,6 +1926,31 @@
       kv('net-info', rows);
     }).catch(() => kv('net-info', [['Status', 'nicht verfügbar']]));
 
+    // Versions-/Update-Check
+    api('/api/config/version', {}, 15000).then((v) => {
+      const rows = [['Version', v.version || '—'], ['Stand (Build)', v.build || '—']];
+      if (v.remote) rows.push(['Neuester Stand (GitHub)', v.remote]);
+      rows.push(['Neue Version', v.updateAvailable ? 'verfügbar ✓' : 'keine']);
+      kv('version-info', rows);
+      const row = $('#update-row');
+      if (row) row.classList.toggle('hidden', !v.updateAvailable);
+    }).catch(() => kv('version-info', [['Status', 'nicht verfügbar']]));
+
+    // UI-Einstellungen: Steuerelemente auf den Server-Store
+    api('/api/config/ui', {}, 10000).then((d) => {
+      const ui = d.ui || {};
+      state.theme = ui.theme || 'std';
+      state.lang = ui.lang || 'de';
+      state.oskMode = ui.osk || 'auto';
+      document.body.dataset.theme = state.theme;
+      try { localStorage.setItem('lb.osk', ui.osk === 'immer' ? '1' : (ui.osk === 'off' ? 'off' : 'auto')); } catch (e) {}
+      applyI18n(); paintSetSegs();
+      const doff = $('#sel-display-off'); if (doff) doff.value = String(ui.displayOffMin || 0);
+      const sb = $('#sel-standby'); if (sb) sb.value = String(ui.standbyMin || 0);
+      const st = $('#osk-mode-readout');
+      if (st) st.textContent = { auto: 'an (Berührung)', immer: 'immer', off: 'aus' }[state.oskMode] || 'an (Berührung)';
+    }).catch(() => {});
+
     // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
     loadSpotifyStatus().catch(() => {});
 
@@ -1846,7 +1981,7 @@
   function syncVolumeUI() {
     const pct = Math.round(state.volume);
     ['volume-slider', 'player-volume'].forEach((id) => { const el = $('#' + id); if (el) el.value = pct; });
-    $('#volume-readout').textContent = pct + ' %';
+    const vro = $('#volume-readout'); if (vro) vro.textContent = pct + ' %';   // Lautstärke lebt nur noch am Player
     $('#player-volume-readout').textContent = pct + ' %';
   }
 
@@ -2073,13 +2208,80 @@
     $('#btn-next').addEventListener('click', () => skip(1));
     $('#btn-prev').addEventListener('click', () => skip(-1));
 
-    // Lautstärke (Settings + Player)
-    $('#volume-slider').addEventListener('input', (e) => setVolumeUI(e.target.value, false));
-    $('#player-volume').addEventListener('input', (e) => setVolumeUI(e.target.value, true));
-    $('#btn-mute').addEventListener('click', () => setVolumeUI(state.muted ? 75 : 0, false));
+    // Lautstärke (nur noch am Player)
+    const pvol = $('#player-volume');
+    if (pvol) pvol.addEventListener('input', (e) => setVolumeUI(e.target.value, true));
 
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());
+
+    // ═══ Allgemeine Einstellungen (Darstellung/Sprache/OSK) ═══
+    $('#theme-seg')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme-set]');
+      if (b) applySettingsLocal({ theme: b.dataset.themeSet });
+    });
+    $('#lang-seg')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lang-set]');
+      if (b) applySettingsLocal({ lang: b.dataset.langSet });
+    });
+    $('#osk-seg')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-osk-set]');
+      if (b) applySettingsLocal({ osk: b.dataset.oskSet });
+    });
+
+    // Aktivitätsping (Standby/Display-Timer) — gedrosselt
+    const ping = () => {
+      try {
+        if (Date.now() - (state.lastPing || 0) < 25000) return;
+        state.lastPing = Date.now();
+        api('/api/config/ping', { method: 'POST' }).catch(() => {});
+      } catch (e) {}
+    };
+    document.addEventListener('click', ping, true);
+    document.addEventListener('touchstart', ping, { passive: true, capture: true });
+
+    // WLAN-Wechsel
+    const wscan = $('#btn-wifi-scan');
+    if (wscan) wscan.addEventListener('click', wifiScan);
+    const wconn = $('#btn-wifi-connect');
+    if (wconn) wconn.addEventListener('click', wifiConnect);
+    const wlist = $('#wifi-list');
+    if (wlist) wlist.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-wifi]');
+      if (!row) return;
+      const ssid = row.dataset.wifi;
+      state.wifiPick = ssid;
+      const isOpen = row.dataset.open === '1';
+      const rowEl = $('#wifi-conn-row'), psk = $('#wifi-psk'), cs = $('#wifi-conn-ssid');
+      if (cs) cs.textContent = ssid + (isOpen ? ' (offen)' : '');
+      if (psk) { psk.value = ''; psk.placeholder = isOpen ? 'offenes Netz — Passwort leer lassen' : 'Passwort'; }
+      if (rowEl) rowEl.classList.remove('hidden');
+      if (psk) oskOpen(psk);   // OSK-Modus entscheidet selbst (an/aus)
+    });
+
+    // Standby/Display-Timer
+    const doffSel = $('#sel-display-off'), sbSel = $('#sel-standby');
+    if (doffSel) doffSel.addEventListener('change', () => applySettingsLocal({ displayOffMin: parseInt(doffSel.value, 10) || 0 }));
+    if (sbSel) sbSel.addEventListener('change', () => applySettingsLocal({ standbyMin: parseInt(sbSel.value, 10) || 0 }));
+
+    // Update-Button
+    const btnU = $('#btn-update');
+    if (btnU) btnU.addEventListener('click', () => {
+      const st = $('#update-status');
+      if (st) st.textContent = 'läuft …';
+      api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        .then(() => toast('Update läuft — nach dem Neustart lädt das Display von selbst'))
+        .catch((e) => { toast(String(e.message || e).slice(0, 80), 'err'); if (st) st.textContent = ''; });
+    });
+
+    // Theme/Sprache/OSK beim Boot (lokal + Server-Store beim Öffnen der Einstellungen)
+    (function themeBoot() {
+      let t = 'std', l = 'de', o = 'auto';
+      try { t = localStorage.getItem('lb.theme') || 'std'; l = localStorage.getItem('lb.lang') || 'de'; o = localStorage.getItem('lb.osk') || 'auto'; } catch (e) {}
+      state.theme = t; state.lang = l; state.oskMode = (o === '1' ? 'immer' : (o === 'off' ? 'off' : 'auto'));
+      document.body.dataset.theme = t;
+      applyI18n(); paintSetSegs();
+    })();
 
     // Bildausgabe (Systemrotation)
     $$('#out-rot-seg .chip').forEach((btn) => {
@@ -2460,8 +2662,9 @@
 
   function oskShouldShow() {
     try {
-      if (localStorage.getItem('lb.osk') === '1') return true;
-      if (localStorage.getItem('lb.osk') === '0') return false;
+      const m = localStorage.getItem('lb.osk');
+      if (m === '1') return true;         // Immer
+      if (m === 'off') return false;      // Aus (neu)
     } catch (e) {}
     // Auto: nur auf Touch-Geräten
     return ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
