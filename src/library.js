@@ -429,6 +429,26 @@ class MusicLibrary extends EventEmitter {
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
+  /** Alben EINES Interpreten (Interpreten → Alben → Titel) */
+  artistAlbums(artist) {
+    const needle = String(artist || '').toLowerCase();
+    const my = this.db.tracks.filter((t) => (t.artists || [t.artist].filter(Boolean)).some((a) => String(a).toLowerCase() === needle));
+    const m = new Map();
+    for (const t of my) {
+      if (!t.album) continue;
+      const e = m.get(t.album);
+      if (e) {
+        e.count++;
+        if (t.year && (!e.year || t.year < e.year)) e.year = t.year;
+        if (t.cover && !e.cover) e.cover = t.cover;
+      } else {
+        m.set(t.album, { name: t.album, album: t.album, artist: t.artist, count: 1, year: t.year || null, cover: t.cover || null });
+      }
+    }
+    return [...m.values()]
+      .sort((a, b) => (a.year || 9e9) - (b.year || 9e9) || a.name.localeCompare(b.name, 'de'));
+  }
+
   /** Jahrzehnte-Index: Erscheinungsjahr in 10er-Blöcken */
   get decades() {
     const m = new Map();

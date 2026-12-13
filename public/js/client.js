@@ -475,7 +475,7 @@
     const lmode = document.querySelector('#local-mode');
     if (lmode) lmode.classList.toggle('hidden', state.localCat === 'search' || state.localCat === 'folders');
     const subBack = document.querySelector('#local-sub-back');
-    if (subBack) subBack.classList.add('hidden');
+    if (subBack && state.localCat !== 'sub') subBack.classList.add('hidden');   // in Subs bleibt der Chip sichtbar (Rück-Stufe)
     const subLbl = document.querySelector('#local-sub-back-label');
     if (subLbl) subLbl.textContent = 'Zurück';
     const bb = document.querySelector('#btn-sp-back');
@@ -575,10 +575,15 @@
   function openLocalSub(kind, ref, title) {
     state.localCat = 'sub';
     localSubName = title;
+    const prevKind = state.localSubKind, prevRef = state.localSubRef;
+    state.localSubKind = kind;
+    state.localSubRef = ref;
+    const BACKCAT = { playlist: 'playlists', artist: 'artists', album: 'albums', genre: 'genres', decade: 'decades' };
     const back = document.querySelector('#local-sub-back');
     if (back) {
       back.classList.remove('hidden');
-      back.dataset.target = kind + '|' + (ref || '');
+      // Album aus einer Interpret-Alben-Ansicht → zurück auf DIESE Alben (Stufe 2)
+      back.dataset.target = (kind === 'album' && prevKind === 'artist' && prevRef) ? ('artist-albums|' + prevRef) : (BACKCAT[kind] || 'albums');
       const lbl = document.querySelector('#local-sub-back-label');
       if (lbl) lbl.textContent = (kind === 'playlist') ? 'Playlisten' : (kind === 'artist' ? 'Interpreten' : (kind === 'album' ? 'Alben' : (kind === 'genre' ? 'Genres' : (kind === 'decade' ? 'Jahre' : 'Liste'))));
     }
@@ -590,8 +595,20 @@
           const d = await api('/api/library/playlist?file=' + encodeURIComponent(ref), {}, 20000);
           libListItems(d.tracks || [], title);
         } else if (kind === 'artist') {
-          const d = await api('/api/library/tracks?artist=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
-          libListItems(d.tracks || [], 'Interpret: ' + title);
+          // Einstieg: seine ALBEN (Interpreten → Alben → Titel); ohne Alben-Tags Fallback auf Titelplatte
+          state.localItems = null; state.localSubMetaOpts = null;
+          const d = await api('/api/library/albums?artist=' + encodeURIComponent(ref), {}, 20000);
+          const als = d.albums || [];
+          if (als.length) {
+            const opts = { icon: 'album', coverField: 'cover', selAttr: 'data-local-album', selField: 'name', title: (a) => a.album, sub: (a) => (a.artist || '') + (a.year ? ' · ' + a.year : ''), badge: 'Album' };
+            state.localItems = als; state.localSubMetaOpts = opts;
+            setLocalView(title + ' · Alben');
+            if (list) list.innerHTML = libMetaRows(als, opts);
+            return;
+          }
+          const t2 = await api('/api/library/tracks?artist=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
+          state.localItems = t2.tracks || [];
+          libListItems(state.localItems, 'Interpret: ' + title);
         } else if (kind === 'album') {
           const parts = String(ref || '').split(' — ');
           const d = await api('/api/library/tracks?artist=' + encodeURIComponent(parts[0] || '') + '&album=' + encodeURIComponent(parts[1] || ''), {}, 20000);
@@ -1891,7 +1908,10 @@
     window.libModeRefresh = (mode) => {
       try { localStorage.setItem('lb.localview.' + (state.localCat || 'all'), mode); } catch (e2) {}
       if (!state.localCat || state.localCat === 'menu') return;
-      if (state.localCat === 'sub' && state.localItems && state.localItems.length) { libListItems(state.localItems); return; }
+      if (state.localCat === 'sub') {
+        if (state.localSubKind === 'artist' && state.localSubMetaOpts && state.localItems && state.localItems.length) { const l = $('#local-list'); if (l) l.innerHTML = libMetaRows(state.localItems, state.localSubMetaOpts); return; }
+        if (state.localItems && state.localItems.length) { libListItems(state.localItems); return; }
+      }
       if (state.localCat === 'folders' || state.localCat === 'search') return;
       loadLocalCat(state.localCat);
     };
@@ -1903,8 +1923,17 @@
     const localSubBack = $('#local-sub-back');
     if (localSubBack) localSubBack.addEventListener('click', () => {
       const tgt = (localSubBack.dataset.target || '').split('|');
-      if (tgt[0]) loadLocalCat(tgt[0]);
+      if (tgt[0] === 'artist-albums') { openLocalSub('artist', tgt[1], tgt[1]); return; }
+      const CAT_OF = { playlist: 'playlists', artist: 'artists', album: 'albums', genre: 'genres', decade: 'decades' };
+      const cat = CAT_OF[tgt[0]] || tgt[0];
+      if (cat) loadLocalCat(cat);
     });
+
+    const tileTitle = (el) => {
+      const a = el.querySelector('.li-title'); if (a) return a.textContent;
+      const b = el.querySelector('.sp-tile-title'); if (b) return b.textContent;
+      return '';
+    };
 
     // Bibliothek: Suche über alle Attribute
     const lsIn = $('#local-search');
@@ -1954,19 +1983,19 @@
 
       const lp = e.target.closest('[data-local-playlist]');
       if (lp) {
-        const name = lp.querySelector('.li-title') ? lp.querySelector('.li-title').textContent : '';
+        const name = tileTitle(lp);
         openLocalSub('playlist', lp.dataset.localPlaylist, name);
         return;
       }
       const la = e.target.closest('[data-local-artist]');
       if (la) {
-        const name = la.querySelector('.li-title') ? la.querySelector('.li-title').textContent : '';
+        const name = tileTitle(la);
         openLocalSub('artist', la.dataset.localArtist, name);
         return;
       }
       const lb2 = e.target.closest('[data-local-album]');
       if (lb2) {
-        const name = lb2.querySelector('.li-title') ? lb2.querySelector('.li-title').textContent : '';
+        const name = tileTitle(lb2);
         openLocalSub('album', lb2.dataset.localAlbum, name);
         return;
       }

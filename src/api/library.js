@@ -112,6 +112,7 @@ router.get('/artists', (req, res) => {
 
 // GET /api/library/albums — Alben-Index (Interpret — Album)
 router.get('/albums', (req, res) => {
+  if (req.query.artist) return res.json({ status: 'success', albums: musicLibrary.artistAlbums(String(req.query.artist)) });
   res.json({ status: 'success', albums: musicLibrary.albums });
 });
 
