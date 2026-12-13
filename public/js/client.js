@@ -444,6 +444,8 @@
     playlists: { title: 'Playlisten' },
     artists:   { title: 'Interpreten' },
     albums:    { title: 'Alben' },
+    genres:    { title: 'Genres' },
+    decades:   { title: 'Jahre' },
     folders:   { title: 'Ordner' },
     search:    { title: 'Suche' },
   };
@@ -458,6 +460,8 @@
     if (t) t.textContent = title || 'Lokale Musik';
     const srow = document.querySelector('#local-search-row');
     if (srow) srow.classList.toggle('hidden', state.localCat !== 'search');
+    const lmode = document.querySelector('#local-mode');
+    if (lmode) lmode.classList.toggle('hidden', state.localCat === 'search');
     const bb = document.querySelector('#btn-sp-back');
     if (bb) bb.classList.remove('hidden');
   }
@@ -518,6 +522,38 @@
           : '<div class="list-hint">Keine Playlisten gefunden (.m3u/.pls/.xspf im Musik-Ordner).</div>';
         return;
       }
+      if (cat === 'genres') {
+        const d = await api('/api/library/genres');
+        const gs = d.genres || [];
+        if (list) list.innerHTML = gs.length
+          ? gs.map((ge) => `
+              <button class="list-item" data-local-genre-tag="${esc(ge.name)}">
+                <span class="li-icon">${LB.get('fire')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(ge.name)}</span>
+                  <span class="li-sub">${ge.count} Titel</span>
+                </span>
+                <span class="li-badge">Genre</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Genres in den Tags dieser Titel — Spotify-Anreicherung füllt sie automatisch (läuft nach jedem Scan).</div>';
+        return;
+      }
+      if (cat === 'decades') {
+        const d = await api('/api/library/decades');
+        const ds = d.decades || [];
+        if (list) list.innerHTML = ds.length
+          ? ds.map((x) => `
+              <button class="list-item" data-local-decade="${esc(parseInt(x.name, 10))}">
+                <span class="li-icon">${LB.get('clock')}</span>
+                <span class="li-main">
+                  <span class="li-title">${esc(x.name)}</span>
+                  <span class="li-sub">${x.count} Titel</span>
+                </span>
+                <span class="li-badge">Jahre</span>
+              </button>`).join('')
+          : '<div class="list-hint">Keine Erscheinungsjahre in den Tags dieser Titel.</div>';
+        return;
+      }
       if (cat === 'artists') {
         const d = await api('/api/library/artists');
         const as_ = (d.artists || []).slice(0, 200);
@@ -563,7 +599,7 @@
       back.classList.remove('hidden');
       back.dataset.target = kind + '|' + (ref || '');
       const lbl = document.querySelector('#local-sub-back-label');
-      if (lbl) lbl.textContent = (kind === 'playlist') ? 'Playlisten' : (kind === 'artist' ? 'Interpreten' : (kind === 'album' ? 'Alben' : (kind === 'genre' ? 'Genres' : 'Liste')));
+      if (lbl) lbl.textContent = (kind === 'playlist') ? 'Playlisten' : (kind === 'artist' ? 'Interpreten' : (kind === 'album' ? 'Alben' : (kind === 'genre' ? 'Genres' : (kind === 'decade' ? 'Jahre' : 'Liste'))));
     }
     (async () => {
       const list = document.querySelector('#local-list');
@@ -579,6 +615,9 @@
           const parts = String(ref || '').split(' — ');
           const d = await api('/api/library/tracks?artist=' + encodeURIComponent(parts[0] || '') + '&album=' + encodeURIComponent(parts[1] || ''), {}, 20000);
           libListItems(d.tracks || [], title);
+        } else if (kind === 'decade') {
+          const d = await api('/api/library/tracks?decade=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
+          libListItems(d.tracks || [], 'Jahre: ' + title);
         } else {
           const d = await api('/api/library/tracks?genre=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
           libListItems(d.tracks || [], 'Genre: ' + title);
@@ -699,7 +738,8 @@
   async function refreshLibStatusKV() {
     try {
       const st = await api('/api/library/status');
-      const prog = (st.progress && st.progress.total) ? ' ' + st.progress.done + '/' + st.progress.total : '';
+      const p = st.progress || {};
+      const prog = (p.phase === 'walk') ? ' (Ordner ' + (p.dirs || 0) + ' · Dateien ' + (p.files || 0) + ')' : ((st.progress && st.progress.total) ? ' ' + st.progress.done + '/' + st.progress.total : '');
       kv('library-info', [
         ['Titel', st.tracks],
         ['Playlisten', st.playlists],
@@ -1832,7 +1872,10 @@
     });
     window.libModeRefresh = (mode) => {
       try { localStorage.setItem('lb.localview.' + (state.localCat || 'all'), mode); } catch (e2) {}
-      if (state.localCat !== 'menu') loadLocalCat(state.localCat);
+      if (!state.localCat || state.localCat === 'menu') return;
+      if (state.localCat === 'sub' && state.localItems && state.localItems.length) { libListItems(state.localItems); return; }
+      if (state.localCat === 'folders' || state.localCat === 'search') return;
+      loadLocalCat(state.localCat);
     };
     const localMenu = $('#local-menu');
     if (localMenu) localMenu.addEventListener('click', (e) => {
@@ -1907,6 +1950,17 @@
       if (lb2) {
         const name = lb2.querySelector('.li-title') ? lb2.querySelector('.li-title').textContent : '';
         openLocalSub('album', lb2.dataset.localAlbum, name);
+        return;
+      }
+      const lg = e.target.closest('[data-local-genre-tag]');
+      if (lg) {
+        openLocalSub('genre', lg.dataset.localGenreTag, lg.dataset.localGenreTag);
+        return;
+      }
+      const ldec = e.target.closest('[data-local-decade]');
+      if (ldec) {
+        const dec = ldec.dataset.localDecade;
+        openLocalSub('decade', dec, dec + 'er');
         return;
       }
       const track = e.target.closest('[data-track]');

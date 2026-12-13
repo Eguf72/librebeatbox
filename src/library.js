@@ -142,181 +142,170 @@ class MusicLibrary extends EventEmitter {
   async _scan(dirs) {
     const emit = (st) => this.emit('progress', st);
     const ABORT = () => { const e = new Error('__abort__'); e.__abort = true; return e; };
-    emit({ phase: 'start', dirs: dirs || this.db.dirs });
+    const t0 = Date.now();
     this.progress = { phase: 'start', done: 0, total: 0 };
-    let lastProgressEmit = 0;
-    const throttledEmit = (st) => {
-      const now = Date.now();
-      if (now - lastProgressEmit > 500) { lastProgressEmit = now; emit(st); }
-    };
-    if (this._abort) throw ABORT();
+    emit({ phase: 'start', dirs: dirs || this.db.dirs });
 
-    // 1) Dateien + Playlisten einsammeln (ASYNCHRON: yieldet zwischen Ebenen,
-    //    damit der Server auch bei riesigen Bäumen bedienbar bleibt)
-    const SKIP = ['/proc', '/sys', '/dev', '/boot', '/run', '/snap', '/opt/librebeatbox'];
-    const files = [];
-    const plists = [];
-    let dirsWalked = 0, lastWalkEmit = 0;
-    const walk = async (dir, depth) => {
-      if (this._abort) throw ABORT();
-      let entries;
-      try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
-      await new Promise((r) => setImmediate(r));        // Event-Loop atmen lassen
-      if (this._abort) throw ABORT();
-      dirsWalked++;
-      const subDirs = [];
-      for (const d of entries) {
-        if (d.name.startsWith('.')) continue;                 // versteckte Dateien/Ordner
-        if (d.name.startsWith('._')) continue;                // AppleDouble-Müll (macOS, CIFS)
-        const full = path.join(dir, d.name);
-        if (d.isDirectory()) {
-          if (SKIP.some((s) => full === s || full.startsWith(s + '/'))) continue;
-          if (depth > 8) continue;
-          subDirs.push(full);
-        } else if (d.isFile()) {
-          const ext = path.extname(d.name).toLowerCase();
-          if (AUDIO_EXT.has(ext)) files.push(full);
-          else if (PLIST_EXT.has(ext)) plists.push(full);
-        }
-      }
-      if (Date.now() - lastWalkEmit > 3000) {
-        lastWalkEmit = Date.now();
-        this.progress = { phase: 'walk', done: dirsWalked, total: files.length };
-        emit({ phase: 'walk', dirs: dirsWalked, files: files.length });
-      }
-      for (const s of subDirs) await walk(s, depth + 1);
-    };
-    for (const d of (dirs || [])) {
-      if (this._abort) throw ABORT();
-      try {
-        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) { await this._walkRoot(d, depth); }
-      } catch (e) {
-        if (e && e.__abort) throw e;   // Abbruch darf nicht geschluckt werden
-      }
-      if (this._abort) throw ABORT();
-    }
+    // ── PIPELINE: Walk + Parse-Worker laufen parallel ────────────────
+    // Ordner werden asynchron durchsucht; gefundene Titel sofort von
+    // PARALLEL Readern geparsed. fs.promises + setImmediate halten das
+    // Event-Loop bedienbar (Status/Suche antworten auch während des Scans).
+    const TRACK_EXT = new Set(['.mp3', '.flac', '.ogg', '.oga', '.m4a', '.aac', '.wav', '.opus', '.wma', '.aiff', '.aif']);
+    const PLIST_EXT = new Set(['.m3u', '.m3u8', '.pls', '.xspf']);
+    const PARALLEL = Math.max(1, parseInt(process.env.LIB_SCAN_PARALLEL || '2', 10) || 2);
 
-    // 2) Metadaten lesen (inkrementell, 3 Reader parallel, 20 s Timeout je Datei)
-    const total = files.length;
-    emit({ phase: 'files', total });
-    this.progress = { phase: 'parse', done: 0, total };
-    let mm = null;
-    try { mm = require('music-metadata'); }
-    catch (e2) { console.warn('⚠️ music-metadata fehlt — Tags werden übersprungen (Genre via Ordnerstruktur)'); }
-    const old = new Map(this.db.tracks.map((t) => [t.path, t]));
+    const dirsList = (dirs && dirs.length) ? dirs : (this.db.dirs || []);
     const tracks = [];
-    let done = 0, lastEmit = 0, lastJournal = 0;
+    const plists = [];
+    const queue = [];            // gefundene Titel — Parser holt hier ab
+    let queueIdx = 0;
+    let walkEnded = false;
+    let dirCount = 0;
+    let parsed = 0;
+    let lastEmit = 0;
+
+    const tick = (kind) => {
+      const now = Date.now();
+      if (now - lastEmit > 500) {
+        lastEmit = now;
+        this.progress = (kind === 'walk')
+          ? { phase: 'walk', dirs: dirCount, files: queue.length, done: parsed }
+          : { phase: 'parse', done: parsed, total: queue.length };
+        emit(Object.assign({}, this.progress));
+        console.log('📚 Bibliothek-Scan: Ordner ' + dirCount + ' · Tags gelesen ' + parsed + (walkEnded ? ' von ' + queue.length + ' Titeln' : ' · Suche läuft …'));
+      }
+    };
+
     const parseOne = async (f) => {
+      const fb = this._fallbackMeta(path.dirname(f), dirsList);
+      const track = {
+        path: f, name: path.basename(f, path.extname(f)),
+        artist: fb.artist, artists: ([fb.artist].filter(Boolean)), album: fb.album,
+        genres: [], durationSec: 0, year: null, mtime: 0, size: 0, cover: null,
+      };
       try {
         const st = await fs.promises.stat(f);
-        const prev = old.get(f);
-        if (prev && prev.mtime === st.mtimeMs && prev.size === st.size) {
-          tracks.push(prev);
-          return;
-        }
+        track.mtime = st.mtimeMs; track.size = st.size;
         let meta = null;
-        if (mm) {
+        try {
+          const mm = require('music-metadata');
           meta = await Promise.race([
             mm.parseFile(f, { duration: false }),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000)),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 20000)),
           ]);
-        }
+        } catch (pe) { /* ohne Tags → Dateinamen-Fallback */ }
         const c = (meta && meta.common) || {};
-        // Cover aus Tags — EINE Datei je Album (Dedup), abgelegt unter /covers/
-        let cover = null;
+        track.name = c.title || track.name;
+        track.artist = (c.artists && c.artists[0]) || c.artist || fb.artist;
+        const arr = (c.artists || []).filter(Boolean);
+        track.artists = arr.length ? arr : ([track.artist].filter(Boolean));
+        track.album = c.album || (fb.album && fb.album !== path.basename(f) && fb.album !== path.basename(f, path.extname(f)) ? fb.album : (fb.artist || ''));
+        track.genres = this._normalizeGenres([].concat(c.genre || []), path.dirname(f), dirsList);
+        track.year = c.year || null;
+        track.durationSec = c.duration ? Math.round(c.duration) : 0;
+        // Cover aus den Tags — EINE Datei je Album (Dedup), unter data/covers/
         const pics = (c.picture || []);
         if (pics.length) {
           try {
             const pic = pics[0];
             const ext = (pic.format && pic.format.includes('png')) ? '.png' : '.jpg';
-            const coverKey = [c.artists && c.artists[0], c.album].join('|');
-            const fname = 'a' + require('crypto').createHash('md5').update(coverKey).digest('hex').slice(0, 16) + ext;
-            const fpath = pathModule.join(__dirname, '..', '..', 'data', 'covers', fname);
+            const fname = 'a' + crypto.createHash('md5').update([track.artist, track.album].join('|')).digest('hex').slice(0, 16) + ext;
+            const fpath = path.join(__dirname, '..', 'data', 'covers', fname);
             if (!fs.existsSync(fpath)) {
-              fs.mkdirSync(path.dirname(fpath), { recursive: true });
+              fs.mkdirSync(path.join(__dirname, '..', 'data', 'covers'), { recursive: true });
               fs.writeFileSync(fpath, pic.data);
             }
-            cover = '/covers/' + fname;
-          } catch (e2) { /* cover optional */ }
+            track.cover = '/covers/' + fname;
+          } catch (e2) { /* Cover optional */ }
         }
-        const fb = this._fallbackMeta(path.dirname(f), dirs);   // Ordnerstruktur: Interpreten/Album-Fallback
-        const artistsArr = [].concat(c.artists || []).filter(Boolean);
-        const artistOut = artistsArr[0] || c.artist || fb.artist;
-        const base = path.basename(f);                          // Album-Fallback nie den Dateinamen erfinden
-        const albumOut = c.album || (fb.album && fb.album !== base && fb.album !== path.basename(f, path.extname(f)) ? fb.album : (fb.artist || ''));
-        tracks.push({
-          path: f,
-          name: c.title || path.basename(f, path.extname(f)),
-          artist: artistOut,
-          artists: artistsArr.length ? artistsArr : ([artistOut].filter(Boolean)),
-          album: albumOut,
-          cover,
-          genres: this._normalizeGenres([].concat(c.genre || []), path.dirname(f), dirs),
-          durationSec: c.duration ? Math.round(c.duration) : 0,
-          year: c.year || null,
-          mtime: st.mtimeMs, size: st.size,
-        });
-      } catch (e) {
-        const fb = this._fallbackMeta(path.dirname(f), dirs);
-        tracks.push({
-          path: f,
-          name: path.basename(f, path.extname(f)),
-          artist: fb.artist, artists: ([fb.artist].filter(Boolean)), album: fb.album,
-          genres: [],                     // Genre ohne Tags nicht erfinden (Interpreten-Datenbank)
-          durationSec: 0, year: null, mtime: 0, size: 0, cover: null,
-        });
-      }
-      done++;
-      this.progress = { phase: 'parse', done, total };
-      const now = Date.now();
-      if (now - lastEmit > 400) { lastEmit = now; emit({ phase: 'parse', done, total }); }
-      if (done - lastJournal >= 250) { lastJournal = done; console.log(`📚 Bibliothek: ${done}/${total} Tags gelesen …`); }
+      } catch (e) { /* Fallback-Zeile bleibt */ }
+      tracks.push(track);
     };
-    const PARALLEL = Math.max(1, parseInt(process.env.LIB_SCAN_PARALLEL || '2', 10));
-    let idx = 0;
-    const worker = async () => {
-      while (idx < files.length) {
-        if (this._abort) throw ABORT();
-        const f = files[idx++];
-        await parseOne(f);
-      }
-    };
-    await Promise.all(Array.from({ length: PARALLEL }, worker));
-    tracks.sort((a, b) => a.path.localeCompare(b.path));
-    console.log(`📚 Bibliothek-Scan: speichere ${tracks.length} Tracks …`);
 
-    // 3) Playlisten lesen
-    emit({ phase: 'playlists', count: plists.length });
-    const playlists = [];
-    let known = tracks.map((t) => t.path);
-    for (const pf of plists) {
-      try {
-        const resolved = this._readPlaylist(pf, known);
-        if (resolved.length) {
-          playlists.push({
-            name: path.basename(pf, path.extname(pf)),
-            file: pf,
-            tracks: resolved,
-          });
+    const worker = async () => {
+      for (;;) {
+        if (this._abort) return;
+        if (queueIdx < queue.length) {
+          const f = queue[queueIdx++];
+          await parseOne(f);
+          parsed++;
+          tick('parse');
+          await new Promise((r) => setImmediate(r));
+          continue;
         }
-      } catch (e) { /* defekte Playlist skip */ }
+        if (walkEnded) return;
+        await new Promise((r) => setImmediate(r));
+      }
+    };
+    const workers = Array.from({ length: PARALLEL }, () => worker());   // Parser starten SOFORT — sie fressen, während der Walk liefert
+
+    const walk = async (dir, depth) => {
+      if (this._abort || depth > 8) return;
+      let entries;
+      try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); }
+      catch (e) { return; }
+      dirCount++;
+      tick('walk');
+      await new Promise((r) => setImmediate(r));   // Event-Loop atmen lassen (CIFS-Latenz)
+      if (this._abort) return;
+      for (const d of entries) {
+        const nm = d.name;
+        if (nm.startsWith('.') || nm.startsWith('._')) continue;    // versteckt + AppleDouble-Müll (CIFS)
+        const full = path.join(dir, nm);
+        if (d.isDirectory()) {
+          if (nm.toLowerCase() === 'lost+found') continue;
+          await walk(full, depth + 1);
+        } else if (d.isFile()) {
+          const ext = path.extname(nm).toLowerCase();
+          if (TRACK_EXT.has(ext)) queue.push(full);
+          else if (PLIST_EXT.has(ext)) plists.push(full);
+        }
+        if (this._abort) return;
+      }
+    };
+
+    for (const d of dirsList) {
+      if (this._abort) break;
+      await walk(d, 0);
+    }
+    walkEnded = true;
+    await Promise.all(workers);     // Parser arbeiten die Queue leer
+
+    if (this._abort) {
+      this.progress = { phase: 'aborted', done: parsed, total: parsed };
+      this.emit('progress', { phase: 'aborted', parsed: parsed });
+      throw ABORT();                  // DB NICHT überschreiben — alte Bibliothek bleibt
     }
 
-    this.db.dirs = (dirs || this.db.dirs);
+    // Playlisten (Titel sind komplett → Auflösung auf bekannte Pfade)
+    this.emit('progress', { phase: 'playlists', count: plists.length });
+    const playlists = [];
+    const knownPaths = tracks.map((t) => t.path);
+    for (const pf of plists) {
+      try {
+        const resolved = this._readPlaylist(pf, knownPaths);
+        if (resolved.length) {
+          playlists.push({ name: path.basename(pf, path.extname(pf)), file: pf, tracks: resolved });
+        }
+      } catch (e) { /* defekte Playlist: auslassen */ }
+    }
+
+    tracks.sort((a, b) => a.path.localeCompare(b.path));
+    this.db.dirs = dirsList;
     this.db.tracks = tracks;
     this.db.playlists = playlists;
     this.db.scannedAt = Date.now();
     this.save();
-    emit({
-      phase: 'done',
-      tracks: tracks.length,
-      playlists: playlists.length,
-      genres: this.genres.length,
-      seconds: Math.round((Date.now() - (this.db.scannedAt - 0)) / 1000),
-    });
+
+    const summary = {
+      tracks: tracks.length, playlists: playlists.length, genres: this.genres.length,
+      seconds: Math.round((Date.now() - t0) / 1000),
+    };
+    this.progress = { phase: 'done', done: tracks.length, total: tracks.length };
+    this.emit('progress', Object.assign({ phase: 'done' }, summary));
+    return summary;
   }
 
-  /** Genres aus Tags; Fallback: erste Ebene unter dem Scan-Root (Musik/<Genre>/…) */
   _normalizeGenres(raw, fileDir, scanDirs) {
     const out = new Set();
     for (const g of [].concat(raw || [])) {
