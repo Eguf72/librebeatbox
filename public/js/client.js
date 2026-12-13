@@ -1135,7 +1135,7 @@
         $('#sp-user').textContent = '–';
         const btn = $('#sp-login-btn');
         btn.disabled = true;
-        btn.textContent = 'Zugangsdaten fehlen — Einstellungen → Spotify';
+        btn.innerHTML = 'Zugangsdaten fehlen —<br>Einstellungen → Spotify';   // 2 Zeilen (kein Abschneiden am Rand)
         return;
       }
 
