@@ -208,6 +208,13 @@ class StreamingSource extends EventEmitter {
       return this._api(p, { method, body, raw });
     }
     if (res.status === 204) return { __status: 204 };
+    if (res.status === 429) {
+      // Rate-Limit sauber markieren (Retry-After honorieren kann der Aufrufer)
+      const wait = parseInt(res.headers.get('retry-after') || '0', 10) || 0;
+      const e = new Error('Too many requests (Spotify-Limit' + (wait ? ' · Retry-After ' + wait + 's' : '') + ')');
+      e.__rate = true; e.retryAfter = wait;
+      throw e;
+    }
     if (res.status === 404) throw new Error('Kein Spotify-Gerät verfügbar – Spotify-App öffnen oder spotifyd prüfen (systemctl status spotifyd)');
     if (res.status === 403) {
       // 403 = Spotify verweigert: Scope fehlt ODER Free-Account. Echter Grund, nicht pauschal "Premium"

@@ -57,36 +57,74 @@ class MusicLibrary extends EventEmitter {
     } catch (e) { console.warn('⚠️ Bibliothek nicht speicherbar:', e.message); }
   }
 
-  /** Genre-Anreicherung via Spotify-Interpreten-Genres (Provider wird vom Server gesetzt) */
+  /** Genre-Anreicherung: Spotify (primär) + MusicBrainz-Fallback (Provider wird vom Server gesetzt) */
   setGenreProvider(fn) { this.genreProvider = fn; }
 
-  /** Für jeden Interpreten ohne Genres: per Provider nachschlagen (300 ms Abstand) */
+  /** MusicBrainz-Genres (Interpreten-Tags, kein Schlüssel nötig, ~1 Anfrage/s) */
+  async _mbGenres(name) {
+    const url = 'https://musicbrainz.org/ws/2/artist?query=' + encodeURIComponent('artist:"' + name + '"') + '&limit=1&fmt=json';
+    const fetchOnce = () => fetch(url, { headers: { 'User-Agent': 'LibreBeatbox/1.0 (https://github.com/Eguf72/librebeatbox)' } });
+    let res = null;
+    for (let attempt = 0, waits = [0, 1700, 3400]; attempt < 3; attempt++) {
+      if (waits[attempt]) await new Promise((r) => setTimeout(r, waits[attempt]));
+      res = await fetchOnce();
+      if (res.status !== 503) break;                 // nur Burst-Grenze 503 wiederholen
+    }
+    if (!res.ok) throw new Error('MusicBrainz HTTP ' + res.status);
+    const d = await res.json();
+    const a = (d.artists || [])[0];
+    return ((a && a.tags) || [])
+      .sort((x, y) => (y.count || 0) - (x.count || 0))
+      .slice(0, 3)
+      .map((t) => t.name);
+  }
+
+  /** Für jeden Interpreten ohne Genres: Spotify-Suche → Fallback MusicBrainz, Abklingzeit bei 429 */
   async enrichArtistGenres() {
     if (this.enriching) { console.log('🎤 Genre-Anreicherung läuft bereits — übersprungen'); return; }
     if (!this.genreProvider) { console.warn('🎤 Genre-Anreicherung: kein Provider gesetzt (Spotify-Wiring fehlt!)'); return; }
     const list = this.artists.filter((a) => !(this.db.artistGenres[a.name] || []).length);
     if (!list.length) { console.log('🎤 Genre-Anreicherung: alle Interpreten haben Genres'); return; }
     this.enriching = true;
-    let done = 0, ok = 0, fails = 0;
-    console.log('🎤 Genre-Anreicherung gestartet: ' + list.length + ' Interpreten ohne Genres (je 1 Spotify-Suche …)');
+    let done = 0, ok = 0, misses = 0, fails = 0;
+    console.log('🎤 Genre-Anreicherung gestartet: ' + list.length + ' Interpreten ohne Genres (Spotify → Fallback MusicBrainz …)');
     try {
       for (const a of list) {
-        try {
-          const g = await this.genreProvider(a.name);
-          if (g && g.length) { this.db.artistGenres[a.name] = g; ok++; if (ok <= 5) console.log('🎤 ' + a.name + ' → ' + g.slice(0, 3).join(', ')); }
-          else { fails++; if (fails <= 3) console.warn('🎤 KEIN Genre von Spotify: «' + a.name + '»'); }
-        } catch (e) {
-          fails++;
-          if (fails <= 3) console.warn('🎤 Anreicherung «' + a.name + '» FEHLER:', String(e.message || e).slice(0, 120));
+        let g = null, quelle = '';
+        // 1) Spotify — außer in der Abklingzeit-Sperre (Too many requests)
+        if (this.genreProvider && Date.now() >= (this.spotifyCooldownUntil || 0)) {
+          try {
+            g = await this.genreProvider(a.name);
+            if (g && g.length) quelle = 'Spotify';
+          } catch (e) {
+            if (e && e.__rate) {
+              this.spotifyCooldownUntil = Date.now() + 5 * 60 * 1000;
+              console.warn('🎤 Spotify: ' + String(e.message || e).slice(0, 100) + ' — Abklingzeit 5 Minuten, MusicBrainz übernimmt');
+            } else { fails++; if (fails <= 3) console.warn('🎤 Spotify «' + a.name + '» FEHLER:', String(e.message || e).slice(0, 120)); }
+          }
         }
+        // 2) MusicBrainz-Fallback
+        if (!(g && g.length)) {
+          try {
+            g = await this._mbGenres(a.name);
+            if (g && g.length) quelle = 'MusicBrainz';
+          } catch (e2) {
+            fails++;
+            if (fails <= 3) console.warn('🎤 MusicBrainz «' + a.name + '» FEHLER:', String(e2.message || e2).slice(0, 100));
+          }
+        }
+        if (g && g.length) {
+          this.db.artistGenres[a.name] = g; ok++;
+          if (ok <= 5) console.log('🎤 ' + a.name + ' → ' + g.slice(0, 3).join(', ') + ' (' + quelle + ')');
+        } else { misses++; if (misses <= 3) console.warn('🎤 KEIN Genre gefunden: «' + a.name + '»'); }
         done++;
         this.emit('progress', { phase: 'genres', done, total: list.length, enriched: ok });
-        await new Promise((r) => setTimeout(r, 300));   // Frequenz-Bandbreite schonen
+        await new Promise((r) => setTimeout(r, 1100));   // ~1 Anfrage/s (MusicBrainz-Freundlichkeit)
       }
       if (ok) this.save();
     } finally {
       this.enriching = false;
-      console.log('🎤 Genre-Anreicherung fertig: ' + ok + ' Interpreten erfasst · ' + fails + ' ohne Treffer (von ' + list.length + ') · Genres im Index: ' + this.genres.length);
+      console.log('🎤 Genre-Anreicherung fertig: ' + ok + ' Interpreten erfasst · ' + misses + ' ohne Genre · ' + fails + ' API-Fehler (von ' + list.length + ') · Genres im Index: ' + this.genres.length);
     }
     this.emit('progress', { phase: 'genresDone', artists: list.length, enriched: ok });
   }
