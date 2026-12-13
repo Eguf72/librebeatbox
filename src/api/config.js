@@ -64,6 +64,10 @@ setTimeout(() => xset('s off && dpms 0 0 0'), 15000);
 
 const idleWatch = setInterval(() => {
   try {
+    // NUR ohne laufende Musik — während der Wiedergabe bleibt das Display an
+    let playing = false;
+    try { playing = !!require('../sources/sources').getInstance().isPlaying; } catch (e) {}
+    if (playing) return;
     const ui = readUi();
     const idleMin = (Date.now() - lastActivity) / 60000;
     const standbyHit = (ui.standbyMin > 0 && idleMin >= ui.standbyMin);
@@ -72,7 +76,7 @@ const idleWatch = setInterval(() => {
       darkApplied = true;
       if (standbyHit) {
         try { require('../sources/sources').getInstance().pause(); } catch (e) { /* Audio nicht laufend */ }
-        console.log('🌙 Standby: Display dunkel + Audio pausiert (Idle ' + ui.standbyMin + ' min)');
+        console.log('🌙 Standby: Display dunkel (Idle ' + ui.standbyMin + ' min) — keine Musik läuft');
       } else {
         console.log('🌙 Display dunkel (Idle ' + ui.displayOffMin + ' min) — Berühren weckt');
       }

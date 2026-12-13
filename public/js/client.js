@@ -1510,7 +1510,8 @@
     'set.osk': 'On-screen keyboard', 'set.osk.auto': 'On (touch)', 'set.osk.immer': 'Always', 'set.osk.off': 'Off',
     'set.osk.now': 'Show/hide keyboard now', 'set.osk.hint': 'Off: search fields do not open the keyboard. Touch shows it only on touch devices, Always always.',
     'set.standby': 'Standby & display', 'set.standby.dim': 'Dim display after', 'set.standby.after': 'Standby (display off + audio pause) after',
-    'set.standby.hint': 'Applies after idle — touching wakes; Standby also pauses playback.',
+    'set.standby.rule': 'Both happen ONLY while no music is playing — during playback the display stays on.',
+    'set.standby.hint': 'Applies after idle time — touching wakes the display again.',
     'set.power': 'Restart / shut down', 'set.reboot': 'Restart', 'set.shutdown': 'Shut down',
     'set.net': 'Network', 'set.wlan': 'Change Wi-Fi', 'set.wlan.scan': 'Scan Wi-Fi', 'set.wlan.connect': 'Connect',
     'set.wlan.hint': 'The access is stored; switching takes a few seconds (helper from the installer).',
@@ -1534,9 +1535,9 @@
   }
 
   function paintSetSegs() {
-    $$('#theme-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.themeSet === (state.theme || 'std')));
-    $$('#lang-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.langSet === (state.lang || 'de')));
-    $$('#osk-seg .ctl').forEach((b) => b.classList.toggle('ctl-on', b.dataset.oskSet === (state.oskMode || 'auto')));
+    const st = $('#sel-theme'); if (st) st.value = (state.theme || 'std');
+    const lg = $('#sel-lang'); if (lg) lg.value = (state.lang || 'de');
+    const os = $('#sel-osk'); if (os) os.value = (state.oskMode || 'auto');
   }
 
   /** Einstellung sofort anwenden + an den Server-Store melden (gilt für alle Displays) */
@@ -1555,8 +1556,6 @@
       state.oskMode = part.osk;
       const legacy = (part.osk === 'immer') ? '1' : (part.osk === 'off' ? 'off' : 'auto');
       try { localStorage.setItem('lb.osk', legacy); } catch (e) {}
-      const st = $('#osk-mode-readout');
-      if (st) st.textContent = { auto: 'an (Berührung)', immer: 'immer', off: 'aus' }[part.osk] || 'an (Berührung)';
     }
     if (part.displayOffMin != null || part.standbyMin != null) {
       // Timer liegen beim Server (Idle-Engine); Speichern genügt
@@ -1947,8 +1946,8 @@
       applyI18n(); paintSetSegs();
       const doff = $('#sel-display-off'); if (doff) doff.value = String(ui.displayOffMin || 0);
       const sb = $('#sel-standby'); if (sb) sb.value = String(ui.standbyMin || 0);
-      const st = $('#osk-mode-readout');
-      if (st) st.textContent = { auto: 'an (Berührung)', immer: 'immer', off: 'aus' }[state.oskMode] || 'an (Berührung)';
+      const os = $('#sel-osk'); if (os) os.value = (state.oskMode || 'auto');
+      paintSetSegs();
     }).catch(() => {});
 
     // Spotify-Konto (Anzeige aktualisieren, gleiche IDs wie im Spotify-Screen)
@@ -2215,19 +2214,13 @@
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());
 
-    // ═══ Allgemeine Einstellungen (Darstellung/Sprache/OSK) ═══
-    $('#theme-seg')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-theme-set]');
-      if (b) applySettingsLocal({ theme: b.dataset.themeSet });
-    });
-    $('#lang-seg')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-lang-set]');
-      if (b) applySettingsLocal({ lang: b.dataset.langSet });
-    });
-    $('#osk-seg')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-osk-set]');
-      if (b) applySettingsLocal({ osk: b.dataset.oskSet });
-    });
+    // ═══ Allgemeine Einstellungen (Pulldowns: Darstellung/Sprache/OSK) ═══
+    const tSel = $('#sel-theme');
+    if (tSel) tSel.addEventListener('change', () => applySettingsLocal({ theme: tSel.value }));
+    const lSel = $('#sel-lang');
+    if (lSel) lSel.addEventListener('change', () => applySettingsLocal({ lang: lSel.value }));
+    const oSel = $('#sel-osk');
+    if (oSel) oSel.addEventListener('change', () => applySettingsLocal({ osk: oSel.value }));
 
     // Aktivitätsping (Standby/Display-Timer) — gedrosselt
     const ping = () => {

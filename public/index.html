@@ -337,31 +337,31 @@
             <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="brush"></span><span data-i18n="set.look">Darstellung</span></h3>
               <div class="settings-row-inline">
-                <span data-i18n="set.theme">Aussehen</span>
-                <div class="rot-seg" id="theme-seg">
-                  <button class="ctl" data-theme-set="std" data-i18n="set.theme.std">Standard</button>
-                  <button class="ctl" data-theme-set="dark" data-i18n="set.theme.dark">Dunkel</button>
-                  <button class="ctl" data-theme-set="hell" data-i18n="set.theme.hell">Hell</button>
-                </div>
+                <span style="min-width:110px" data-i18n="set.theme">Aussehen</span>
+                <select id="sel-theme" class="sel">
+                  <option value="std" data-i18n="set.theme.std">Standard</option>
+                  <option value="dark" data-i18n="set.theme.dark">Dunkel</option>
+                  <option value="hell" data-i18n="set.theme.hell">Hell</option>
+                </select>
               </div>
               <div class="settings-row-inline">
-                <span data-i18n="set.lang">Sprache</span>
-                <div class="rot-seg" id="lang-seg">
-                  <button class="ctl" data-lang-set="de">Deutsch</button>
-                  <button class="ctl" data-lang-set="en">English</button>
-                </div>
+                <span style="min-width:110px" data-i18n="set.lang">Sprache</span>
+                <select id="sel-lang" class="sel">
+                  <option value="de">Deutsch</option>
+                  <option value="en">English</option>
+                </select>
               </div>
               <p class="rot-hint" data-i18n="set.lang.hint">Übersetzung wächst: Menü, Einstellungen und Steuerelemente sind zweisprachig.</p>
             </div>
             <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="info"></span><span data-i18n="set.osk">Bildschirm-Tastatur</span></h3>
               <div class="settings-row-inline">
-                <div class="rot-seg" id="osk-seg">
-                  <button class="ctl" data-osk-set="auto" data-i18n="set.osk.auto">An (Berührung)</button>
-                  <button class="ctl" data-osk-set="immer" data-i18n="set.osk.immer">Immer</button>
-                  <button class="ctl" data-osk-set="off" data-i18n="set.osk.off">Aus</button>
-                </div>
-                <span class="readout" id="osk-mode-readout">auto (Touch)</span>
+                <span style="min-width:110px" data-i18n="set.osk">Bildschirm-Tastatur</span>
+                <select id="sel-osk" class="sel">
+                  <option value="auto" data-i18n="set.osk.auto">An (Berührung)</option>
+                  <option value="immer" data-i18n="set.osk.immer">Immer</option>
+                  <option value="off" data-i18n="set.osk.off">Aus</option>
+                </select>
               </div>
               <div class="settings-row-inline">
                 <button id="btn-osk-toggle" class="chip"><span data-icon="keyboard"></span><span data-i18n="set.osk.now">Tastatur jetzt ein/aus</span></button>
@@ -395,6 +395,7 @@
             </div>
             <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="clock"></span><span data-i18n="set.standby">Standby &amp; Display</span></h3>
+              <p class="rot-hint" style="margin-top:0" data-i18n="set.standby.rule">Beides geschieht NUR, wenn keine Musik läuft — während der Wiedergabe bleibt das Display an.</p>
               <div class="settings-row-inline">
                 <span data-i18n="set.standby.dim">Display dunkel nach</span>
                 <select id="sel-display-off" class="sel">
