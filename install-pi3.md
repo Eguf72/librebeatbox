@@ -1,6 +1,6 @@
 # 🚀 Installation Guide - Raspberry Pi 3 (1GB RAM)
 
-**Eguf MusikCenter v1.0.0**  
+**LibreBeatbox v1.0.0**  
 HiFi-Ausgabe mit HiFiBerry DAC + Full Home Assistant Integration
 
 ---
@@ -71,7 +71,7 @@ systemctl restart jack.service
 
 ---
 
-## 🏗️ Schritt 3: Installation von Eguf MusikCenter
+## 🏗️ Schritt 3: Installation von LibreBeatbox
 
 ```bash
 # Dependencies installieren (aus package.json)
@@ -113,7 +113,7 @@ Die Applikation registriert sich bei HA über MQTT Topics:
 # Wird automatisch erstellt:
 media_player:
   - platform: eguf_music_center
-    name: Eguf MusikCenter
+    name: LibreBeatbox
     entity_id: media_player.eguf_musikcenter
 ```
 
@@ -123,7 +123,7 @@ Erstelle im Lovelace Dashboard → Config → Add Integration → MQTT Discovery
 
 ```yaml
 type: custom.eguf-music-player-card
-title: Eguf MusikCenter
+title: LibreBeatbox
 entity: media_player.eguf_musikcenter
 show_controls: true
 visualizer: true
@@ -338,4 +338,4 @@ git remote -v
 
 ---
 
-**🎵 Viel Spaß mit Eguf MusikCenter!**
+**🎵 Viel Spaß mit LibreBeatbox!**

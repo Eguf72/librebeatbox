@@ -1,4 +1,4 @@
-# 🎵 Eguf MusikCenter - High-End Music Player for Raspberry Pi
+# 🎵 LibreBeatbox - Network Music Player für Raspberry Pi
 
 [![Node.js](https://img.shields.io/badge/Node.js-18.x-%236DAF5F?logo=node.js)](https://nodejs.org/)  
 [![Raspberry Pi](https://img.shields.io/badge/Raspberry-Pi-3%7C4-%23C51F64?logo=raspberry-pi)](https://www.raspberrypi.com/)  
@@ -8,7 +8,7 @@
 
 ## 🌟 Overview
 
-Eguf MusikCenter is a high-quality music player built specifically for Raspberry Pi 3/4 with HiFiBerry DAC+ Plus, featuring:
+LibreBeatbox is a high-quality music player built specifically for Raspberry Pi 3/4 with HiFiBerry DAC+ Plus, featuring:
 
 - ✅ **Local media playback** - USB/NAS support
 - ⚠️ **Spotify streaming** - OAuth 2.0 authentication pending

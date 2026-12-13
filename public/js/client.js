@@ -2572,7 +2572,7 @@
             if (r && r.hint) toast(r.hint, 'err');
           } catch (e) {}
         } else {
-          toast('Hinweis: Der Spotify-Rückweg (Callback 127.0.0.1:3000) gehört am Wand-Display — dieser PC kann die Seite danach nicht erreichen.', 'err');
+          toast('Hinweis: Der Spotify-Rückweg (Callback 127.0.0.1:3000) gehört am Netzwerk-Player — dieser PC kann die Seite danach nicht erreichen.', 'err');
           await new Promise((r) => setTimeout(r, 2600));
         }
         window.location.href = '/api/streaming/spotify/login';

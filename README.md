@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>High-End Musik-Player für Raspberry Pi</strong> · HiFiBerry DAC+ · Spotify · Internet-Radio · Home Assistant<br>
+  <strong>Netzwerk-Musik-Player für Raspberry Pi</strong> · HiFiBerry DAC+ · Spotify · Internet-Radio · Home Assistant<br>
   <a href="#-installation-mit-einem-befehl">🚀 Installation</a> ·
   <a href="#-features">✨ Features</a> ·
   <a href="#-konfiguration">⚙️ Konfiguration</a> ·
@@ -14,7 +14,7 @@
 
 ---
 
-# 🎵 LibreBeatbox - High-End Music Player for Raspberry Pi
+# 🎵 LibreBeatbox — Netzwerk-Music-Player für Raspberry Pi
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-%236DAF5F?logo=node.js)](https://nodejs.org/)  
 [![Raspberry Pi](https://img.shields.io/badge/Raspberry-Pi-3%7C4-%23C51F64?logo=raspberry-pi)](https://www.raspberrypi.com/)  
@@ -34,8 +34,8 @@ ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebea
 ### Varianten
 
 ```bash
-# Mit HiFiBerry DAC+ Plus Aktivierung (Overlay in /boot/config.txt)
-ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --hifiberry"
+# Mit HiFiBerry DAC+ AKTIVIERUNG (Overlay in /boot/config.txt) UND Spotify-Connect-Gerät der Box
+ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --hifiberry --spotifyd"
 
 # Auf Raspberry Pi OS **Lite**: installiert automatisch ein MINIMALES GUI
 # (X11 + openbox + lightdm + Chromium, ~150 MB statt ~1,5 GB) und zeigt die
@@ -56,7 +56,7 @@ ssh pi@raspberrypi "curl -fsSL ... | sudo bash -s -- --branch dev --dir /home/pi
 ```
 
 <details>
-<summary><b>Was der Installer macht</b> (9 automatische Schritte)</summary>
+<summary><b>Was der Installer macht</b> (automatische Schritte, endet mit Auto-Reboot)</summary>
 
 1. ✅ Systempakete aktualisieren (git, curl, avahi)
 2. ✅ Audio-Abhängigkeiten: `alsa-utils`, `ffmpeg` (ffplay), `mpg123`
@@ -74,10 +74,12 @@ ssh pi@raspberrypi "curl -fsSL ... | sudo bash -s -- --branch dev --dir /home/pi
 
 | Zugriff | URL |
 |---------|-----|
-| Web-Interface (Pi Display / Browser) | `http://<PI-IP>:3000` |
+| Netzwerk-Player (Kiosk-Display) | `http://<PI-IP>:3000` |
+| **PC-Steuerung (Maus/Monitor)** | `http://<PI-IP>:3007` |
 | Auf dem Pi selbst | `http://localhost:3000` |
 | API-Status | `http://<PI-IP>:3000/api/status` |
 | Home Assistant | Entity `media_player.librebeatbox` (via MQTT-Discovery) |
+
 
 Dienst-Verwaltung:
 ```bash
@@ -89,23 +91,27 @@ journalctl -u librebeatbox -f        # Live-Logs
 
 ## 🌟 Features
 
-### Kern-Wiedergabe
-- ✅ **Lokale Medien** – USB-Sticks, NAS/Netzwerk-Shares, Musik-Ordner (MP3/FLAC/OGG/WAV)
-- ✅ **Spotify** – OAuth 2.0 (PKCE), Playlists/Gelikte/Suche, **Spotify Connect**-Gerät am Pi
-  *(Feb-2026-Web-API-kompatibel: `/playlists/{id}/items`-Formate, Search-Limit 10, kein `product`-Feld mehr)*
-- ✅ **Internet-Radio** – TuneIn/Shoutcast/Icecast, 10 Beispiel-Stationen inklusive
+### Wiedergabe
+- ✅ **Lokale Medien & NAS** – Mount per One-Klick (SMB/NFS), Ordnerwahl am Display oder PC, Musik-Bibliothek mit Scan-Datenbank
+- ✅ **Musik-Bibliothek** – Interpreten → Alben → Titel · **Genres/Jahrzehnte** aus Tags, automatisch angereichert via Spotify-Interpret-Suche (Fallback MusicBrainz) · **Alben-Cover** aus ID3-Tags (pro Album dedupliziert) · Ansichtsumschalter Liste/Duo/Gross (pro Kategorie gemerkt) · Playlisten (.m3u/.pls/.xspf) · Volltext-Suche
+- ✅ **Spotify** – OAuth 2.0 (PKCE), Zugangsdaten liegen in `data/settings.json` (überlebt Neuinstallationen), Spotify-Connect über spotifyd (`--spotifyd`) oder jedes andere Gerät; Feb-2026-Web-API-kompatibel
+- ✅ **Internet-Radio** – TuneIn/Shoutcast/Icecast, Kachelmenü mit Favouriten/Suche/Land/Jahrzehnte/Genres
 
-### Fortgeschritten
-- 🏠 **Home Assistant** – MQTT-Discovery, Play/Pause/Stop/Volume/Track-Steuerung, Voice-Support
-- 📺 (**Kiosk-Touch**) **Display-Rotation + Touch-Matrix** rebootfest per One-Tool (`librebeatbox-rotate`)
-- 🎨 **Audio-Visualizer** – animiertes Canvas-Spektrum (echte FFT-Analyse folgt)
-- 🎚️ **Volumensteuerung** – 0–100 %, synchronisiert über UI und MQTT
-- ✋ **Touch-UI** – optimiert für das Original-Raspberry-Pi-Display (800×480)
+### Zwei Oberflächen
+- 📺 **Wand-Display-UI (Kiosk, :3000)** – Touch-optimiert (800×480), Themes Standard/Dunkel/Hell, Deutsch/English, Bildschirm-Tastatur einstellbar, Standby- & Display-Dim-Timer (nur ohne laufende Musik; Weck-Tipp geht nicht in die Oberfläche)
+- 🖥️ **PC-Steuerung (:3007)** – dieselben Fähigkeiten als klassische Website mit Seitenmenü, für Maus/Monitor
 
-### Audio-Ausgabe
-- 🔊 **HiFiBerry DAC+ Plus** – via JACK/ASLib-Bindings (benötigt Pi-Hardware zum Testen)
-- ⚙️ **Praktischer Fallback** – `ffplay`/`mpg123` über ALSA (funktioniert sofort auf jedem Pi)
-- 🎵 **CD-Qualität** – 44,1 kHz / 16-Bit
+### Einstellungen & Betrieb
+- ⚙️ **Allgemein** – Aussehen/Sprache/Tastatur als Pulldowns
+- ⚙️ **System** – CPU-Auslastung, Standby/Display-Zeiten, Neustart/Herunterfahren, Display-Rotation rebootfest
+- ⚙️ **Netzwerk** – Live-Status + WLAN-Wechsel direkt aus der UI
+- ⚙️ **Speicher** – Mount-Browser, Freigaben, Musik-Ordner + Scan mit Fortschritt
+- ⚙️ **Info** – Versions-/Build-Check gegen GitHub + **Update per Knopf** (Werkzeuge werden vom Installer final geprüft und ggf. nachinstalliert)
+
+### Sonstiges
+- 🏠 **Home Assistant** – MQTT-Discovery, Steuerung als `media_player`
+- 🔘 **GPIO-Taster** – belegbar per UI (Vorbelegung vorhanden)
+- 🔊 **HiFiBerry DAC+** – per `--hifiberry` (Overlay rebootfest); ALSA-Fallback überall
 - 🗣️ **Spotify Connect (spotifyd)** – Pi = Spotify-Gerät „LibreBeatbox Speaker", Ton aus der Wand
 
 ---

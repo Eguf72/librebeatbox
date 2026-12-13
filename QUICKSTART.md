@@ -1,6 +1,6 @@
-# ⚡ Quick Start Guide - Eguf MusikCenter
+# ⚡ Quick Start Guide - LibreBeatbox
 
-> Ein High-End Musikabspieler nach Volumio/moOde Style  
+> Ein Netzwerk-Musikabspieler nach Volumio/moOde Style  
 > 🎵 **Features**: Local Media • Spotify Streaming • Internet Radio • Home Assistant Full Integration
 
 ---
@@ -48,7 +48,7 @@ npm start
 
 **Home Assistant Lovelace Dashboard:**
 - Automatischer Discovery via MQTT
-- Custom Card "Eguf MusikCenter"
+- Custom Card "LibreBeatbox"
 
 ### Step 3: Home Assistant Integration (Automatisch)
 

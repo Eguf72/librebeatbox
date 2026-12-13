@@ -146,7 +146,7 @@ async function renderSpotify() {
   $('#area').innerHTML = `
     <div class="card"><h3>Konto</h3><div class="kv" id="kv-c"></div>
       <div class="row" style="margin-top:12px">
-        <button id="btn-login" class="primary">Mit Spotify verbinden (am Wand-Display)</button>
+        <button id="btn-login" class="primary">Mit Spotify verbinden (am Netzwerk-Player)</button>
         <span class="muted">Der Rückweg (127.0.0.1:3000) gehört am Display — von hier aus bleibt er leer.</span>
       </div>
     </div>
@@ -206,7 +206,7 @@ async function renderSettings() {
   const sys = await api('/api/config/system').catch(() => null);
   const u = (ui && ui.ui) || {};
   $('#area').innerHTML = `
-    <div class="card"><h3>Anzeige &amp; Standby (Wand-Display)</h3>
+    <div class="card"><h3>Anzeige &amp; Standby (Netzwerk-Player)</h3>
       <div class="row"><label>Display dunkel nach</label>
         <select id="sel-display-off">${opts([[0, 'aus'], [5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '60 min']], u.displayOffMin || 0)}</select></div>
       <div class="row"><label>Standby (Display aus + Pause) nach</label>
@@ -362,7 +362,7 @@ async function renderInfo() {
     </div>
     <div class="card"><h3>App</h3><div class="kv" id="kv-a"></div></div>
     <div class="card"><h3>Nützliche Adressen</h3><div class="kv">
-      <span class="k">Wand-Display (Kiosk)</span><span>http://${location.hostname}:3000</span>
+      <span class="k">Netzwerk-Player (Display)</span><span>http://${location.hostname}:3000</span>
       <span class="k">Steuerung (diese Seite)</span><span>http://${location.hostname}:${location.port}</span>
     </div></div>`;
   kvPaint('kv-v', ver ? [['Version', ver.version], ['Stand (Build)', ver.build || '—'], ['Neuester Stand', ver.remote || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓' : 'keine']] : [['Status', '—']]);

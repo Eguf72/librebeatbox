@@ -1,4 +1,4 @@
-# 🎵 Eguf MusikCenter - Projekt Status & Überblick
+# 🎵 LibreBeatbox - Projekt Status & Überblick
 
 **Status:** Phase 1 Completed, Phase 2 Active  
 **Datum:** 28. November 2026  
