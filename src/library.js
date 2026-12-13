@@ -30,9 +30,20 @@ class MusicLibrary extends EventEmitter {
   load() {
     try {
       const j = JSON.parse(fs.readFileSync(this.dbPath, 'utf8'));
-      // Version-Fremdstand (z. B. alte Datensätze ohne Interpreten) → einmalig Voll-Rescan
-      if (Array.isArray(j.tracks) && j.version === this.db.version) this.db = j;
-      else console.log('📚 Bibliotheks-DB alt (Version ' + (j.version || '?') + ' ≠ ' + this.db.version + ') — nächster Scan baut sie neu auf');
+      // Schema normalisieren — fehlende Felder (z. B. artistGenres in \u00e4lteren DB-St\u00e4nden, Version 3) mit Leerwerten f\u00fcllen,
+      // sonst crasht jede Genre-Abfrage mit "Cannot read properties of undefined (reading 'ABBA')".
+      if (Array.isArray(j.tracks) && j.version === this.db.version) {
+        this.db = {
+          version: this.db.version,
+          scannedAt: j.scannedAt || 0,
+          dirs: (Array.isArray(j.dirs) ? j.dirs : []),
+          tracks: j.tracks,
+          playlists: (Array.isArray(j.playlists) ? j.playlists : []),
+          artistGenres: (j.artistGenres && typeof j.artistGenres === 'object') ? j.artistGenres : {},
+        };
+      } else {
+        console.log('📚 Bibliotheks-DB alt (Version ' + (j.version || '?') + ' ≠ ' + this.db.version + ') — nächster Scan baut sie neu auf');
+      }
       console.log(`📚 Bibliothek geladen: ${this.db.tracks.length} Titel · ${this.db.playlists.length} Playlisten`);
     } catch (e) { /* erste Leihe */ }
   }
@@ -70,12 +81,12 @@ class MusicLibrary extends EventEmitter {
 
   /** WIRKSAME Genres eines Titels: eigene Tags ∪ Genre der Interpreten */
   _effectiveGenres(t) {
-    const key = (x) => String(x || '').toLowerCase();
-    const disp = (x) => String(x || '');
-    const base = (t.genres || []).map((g) => ({ k: key(g), d: disp(g) }));
-    const ag = this.db.artistGenres[t.artist || ''];
-    if (ag) for (const g of ag) { const k = key(g), d = disp(g); base.push({ k, d }); }
-    return base;
+  const key = (x) => String(x || '').toLowerCase();
+  const disp = (x) => String(x || '');
+  const base = (t.genres || []).map((g) => ({ k: key(g), d: disp(g) }));
+  const ag = (this.db.artistGenres || {})[t.artist || ''];
+  if (ag) for (const g of ag) { const k = key(g), d = disp(g); base.push({ k, d }); }
+  return base;
   }
 
   get genres() {
