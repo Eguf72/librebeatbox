@@ -35,7 +35,18 @@ class LocalSource extends EventEmitter {
     this.isPlaying = false;
     this.scanInterval = 60000; // Rescan every 60 seconds
     this.chokidar = null;
-    
+
+    // ── Musik-Ordner: BOOTFEST aus data/music-dir.json (vom Ordner-Pick) ──
+    // Die Datei gewinnt VOR allen options/Env-Defaults (Nutzerwill).
+    try {
+      const cfg = JSON.parse(fs.readFileSync(pathModule.join(__dirname, '..', '..', 'data', 'music-dir.json'), 'utf8'));
+      if (cfg.path) {
+        this.paths = [cfg.path];
+        console.log('📂 Musik-Ordner (Bibliothek-Config, bootfest): ' + cfg.path);
+        return;
+      }
+    } catch (e) { /* keine Config — normale Bootstrap-Kette */ }
+
     if (options && options.paths) {
       this.paths = options.paths.filter(p => p);
     } else {
@@ -44,8 +55,6 @@ class LocalSource extends EventEmitter {
   }
 
   scanDefaultPaths() {
-    // macOS (Dev) and Raspberry Pi (Production) music directories.
-    // NEVER watch '/' (root) - /dev, /proc, /sys crash the FS watcher.
 
     // ── Musik-Ordner: BOOTFEST aus der Bibliothek-Config (data/music-dir.json) ──
     // Unabhängig von .env/systemd/Mount-Race: Der Ordner-Pick schreibt die Datei,
