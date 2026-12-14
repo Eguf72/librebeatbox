@@ -380,8 +380,7 @@ credentials:
   type: device_auth              # Spotify zeigt einen Code → spotify.com/pair (UI zeigt ihn an)
 server:
   enabled: true                  # lokale API: GET /auth/code liefert den Kopplungscode
-  port: 3680
-  allow_unauthenticated: true
+  port: 3680                     # (Achtung: KEIN allow_unauthenticated — sonst startet der Daemon nicht!)
 audio_backend: alsa
 audio_device: default
 bitrate: 160

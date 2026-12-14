@@ -126,6 +126,13 @@ router.get('/connect-status', async (req, res) => {
       } // 204 = kein wartender Flow (Code abgelaufen / noch nicht angefragt) → Neuen Code nötig
     } catch (e) { /* Daemon nicht erreichbar */ }
   }
+  // Wenn der Dienst stirbt: die letzten Journal-Zeilen mitliefern (best effort)
+  let connectLog = null;
+  if (!service) {
+    try {
+      connectLog = String(require('child_process').execSync('journalctl -u librebeatbox-connect -n 6 --no-pager -o cat', { timeout: 3000, encoding: 'utf8' })).trim().slice(0, 400) || null;
+    } catch (e) { connectLog = null; }
+  }
   const needsInstaller = !service;
   const needsNewCode = service && !bound && !code;
   res.json({
@@ -137,6 +144,7 @@ router.get('/connect-status', async (req, res) => {
     approvalUrl: (bound || needsNewCode || needsInstaller) ? null : approvalUrl,
     needsInstaller,
     needsNewCode,
+    connectLog,
     pairingUrl: 'https://www.spotify.com/pair/',
     hint: bound ? 'Box-Gerät gebunden ✓ — Wiedergabe über den HiFiBerry, ganz ohne offene Apps.'
       : needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT (Installer mit --spotifyd lief bisher nicht). Einmal ausführen, dann Auto-Reboot:'
