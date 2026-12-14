@@ -43,6 +43,7 @@ ENABLE_HIFIBERRY=0
 ENABLE_SPOTIFYD=0
 CREATE_SERVICE=1
 AUTO_REBOOT=1
+CONNECT_ENABLED=1
 SYSTEM_ROTATE=""
 GUI_MODE="auto"   # auto | yes | no
 
@@ -58,6 +59,7 @@ while [ $# -gt 0 ]; do
     --repo)       REPO_URL="$2"; shift ;;
     --dir)        INSTALL_DIR="$2"; shift ;;
     --no-service) CREATE_SERVICE=0 ;;
+    --no-connect) CONNECT_ENABLED=0 ;;
     --no-reboot)  AUTO_REBOOT=0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
   esac
@@ -322,8 +324,18 @@ else
 fi
 
 # ── Schritt 5: HiFiBerry DAC+ aktivieren (optional) ────────────────────────
-if [ "$ENABLE_HIFIBERRY" -eq 1 ]; then
-  step "5/9  HiFiBerry DAC+ aktivieren"
+if [ "$ENABLE_HIFIBERRY" -eq 0 ]; then
+  # AUTO-Erkennung: steht ein HiFiBerry-Overlay in der config (frühere Installation),
+  # aktivieren wir automatisch — ohne Flag.
+  CFG="/boot/firmware/config.txt"
+  [ -f "$CFG" ] || CFG="/boot/config.txt"
+  if grep -q 'dtoverlay=hifiberry' "$CFG" 2>/dev/null; then
+    ENABLE_HIFIBERRY=1
+    log "HiFiBerry erkannt (config.txt) — Overlay aktiviert automatisch"
+  fi
+fi
+if [ "${ENABLE_HIFIBERRY:-0}" -eq 1 ]; then
+  step "5/9  HiFiBerry DAC+ aktivieren (Flag oder Auto-Erkennung)"
   CFG="/boot/firmware/config.txt"
   [ -f "$CFG" ] || CFG="/boot/config.txt"
   if [ -f "$CFG" ]; then
@@ -362,7 +374,9 @@ case "$(uname -m)" in
   armv7l|armv6l) GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_armv6_rpi.tar.gz" ;;
   *) GOLR_URL="" ;;
 esac
-if [ "$ENABLE_SPOTIFYD" -eq 1 ]; then
+# Connect (go-librespot) ab jetzt STANDARDMÄSSIG installiert — die Audio-Ausgabe
+# passt sich automatisch an: HiFiBerry-Overlay aktiv → DAC+; sonst Analog/HDMI ('default').
+if [ "${CONNECT_ENABLED:-1}" -eq 1 ]; then
   step "5c/9  Spotify Connect (go-librespot — Box wird eigenes Spotify-Gerät)"
   if [ -z "$GOLR_URL" ]; then
     warn "go-librespot keine Build für $(uname -m) — übersprungen"
@@ -387,7 +401,7 @@ server:
   enabled: true                  # lokale API: GET /auth/code liefert den Kopplungscode
   port: 3680                     # (Achtung: KEIN allow_unauthenticated — sonst startet der Daemon nicht!)
 audio_backend: alsa
-audio_device: default
+audio_device: default            # auto: HiFiBerry aktiv → DAC+; sonst Analog/HDMI
 bitrate: 160
 volume_steps: 100
 GOLRCONF

@@ -34,8 +34,16 @@ ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebea
 ### Varianten
 
 ```bash
-# Mit HiFiBerry DAC+ AKTIVIERUNG (Overlay in /boot/config.txt) UND Spotify-Connect-Gerät der Box
-ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s -- --hifiberry --spotifyd"
+# Die Box ERKENNT die Hardware selbst: ein HiFiBerry-Overlay aus einer früheren
+# Installation wird automatisch übernommen; Spotify-Connect (die Box als eigenes
+# Spotify-Gerät zur Kopplung über spotify.com/pair) ist STANDARDMÄSSIG drin:
+ssh pi@raspberrypi "curl -fsSL https://raw.githubusercontent.com/Eguf72/librebeatbox/main/scripts/install.sh | sudo bash -s --"
+
+# Optional erzwingen/abwählen:
+#   --hifiberry    HiFiBerry DAC+ Overlay erzwingen
+#   --spotifyd     (Alias: zwingt Connect zusätzlich an)
+#   --no-connect   Spotify-Connect-Dienst NICHT installieren
+# Audio-Ausgabe: Klinke/HDMI/HiFiBerry — 'default' adaptiv, kein Flag nötig.
 
 # Auf Raspberry Pi OS **Lite**: installiert automatisch ein MINIMALES GUI
 # (X11 + openbox + lightdm + Chromium, ~150 MB statt ~1,5 GB) und zeigt die
