@@ -356,11 +356,16 @@ fi
 # dauerhaft als Gerät des Kontos angemeldet — Wiedergabe über den HiFiBerry,
 # ganz ohne offene Spotify-Apps und ohne Passwort-Formular.
 GOLR_VERSION="v0.10.8"
-GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_arm64.tar.gz"
+# arm64 (Pi OS 64-bit) ODER armv6_rpi (Pi OS 32-bit: armv7l/armv6l)
+case "$(uname -m)" in
+  aarch64) GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_arm64.tar.gz" ;;
+  armv7l|armv6l) GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_armv6_rpi.tar.gz" ;;
+  *) GOLR_URL="" ;;
+esac
 if [ "$ENABLE_SPOTIFYD" -eq 1 ]; then
   step "5c/9  Spotify Connect (go-librespot — Box wird eigenes Spotify-Gerät)"
-  if [ "$(uname -m)" != "aarch64" ]; then
-    warn "go-librespot-Binary nur für arm64 bereit — übersprungen ($(uname -m))"
+  if [ -z "$GOLR_URL" ]; then
+    warn "go-librespot keine Build für $(uname -m) — übersprungen"
   else
     systemctl disable --now spotifyd 2>/dev/null || true
     GOLR_TMP="$(mktemp -d)"
