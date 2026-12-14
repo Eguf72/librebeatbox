@@ -402,7 +402,7 @@ Wants=network-online.target
 Type=simple
 User=${SERVICE_USER}
 SupplementaryGroups=audio
-ExecStart=/usr/local/bin/go-librespot -config_dir ${CONNECT_CONF}
+ExecStart=/usr/local/bin/go-librespot --config_dir ${CONNECT_CONF}   # — doppelgestrichen! pflag liest -c sonst als override (onfig_dir)
 Restart=on-failure
 RestartSec=5
 
