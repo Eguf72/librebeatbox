@@ -135,7 +135,8 @@ router.get('/connect-status', async (req, res) => {
       connectLog = String(require('child_process').execSync('journalctl -u librebeatbox-connect -n 6 --no-pager -o cat', { timeout: 3000, encoding: 'utf8' })).trim().slice(0, 400) || null;
     } catch (e) { connectLog = null; }
   }
-  const needsInstaller = !service;
+  const needsInstaller = !binaryInstalled || !unitInstalled;
+  const serviceDead = binaryInstalled && unitInstalled && !service;
   const needsNewCode = service && !bound && !code;
   res.json({
     status: 'success',
@@ -147,13 +148,17 @@ router.get('/connect-status', async (req, res) => {
     code,
     approvalUrl: (bound || needsNewCode || needsInstaller) ? null : approvalUrl,
     needsInstaller,
+    serviceDead,
     needsNewCode,
     connectLog,
     pairingUrl: 'https://www.spotify.com/pair/',
     hint: bound ? 'Box-Gerät gebunden ✓ — Wiedergabe über den HiFiBerry, ganz ohne offene Apps.'
-      : needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT (Installer mit --spotifyd lief bisher nicht). Einmal ausführen, dann Auto-Reboot:'
+      : (needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT (Installer mit --spotifyd lief bisher nicht). Einmal ausführen, dann Auto-Reboot:'
+         : serviceDead ? 'Dienst startet nicht — Startgrund unten (Journal) — meist die Zeile nach config oder error.'
+         : false)
       : needsNewCode ? 'Der Kopplungscode ist abgelaufen oder wurde noch nicht angefragt — tappe «Neuen Code erzeugen» und gib dann den neuen Code ein.'
-      : service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : '',
+      : (service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : ''),
+      serviceDead,
   });
 });
 
