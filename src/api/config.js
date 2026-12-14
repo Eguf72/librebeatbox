@@ -153,12 +153,11 @@ router.get('/connect-status', async (req, res) => {
     connectLog,
     pairingUrl: 'https://www.spotify.com/pair/',
     hint: bound ? 'Box-Gerät gebunden ✓ — Wiedergabe über den HiFiBerry, ganz ohne offene Apps.'
-      : (needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT (Installer mit --spotifyd lief bisher nicht). Einmal ausführen, dann Auto-Reboot:'
-         : serviceDead ? 'Dienst startet nicht — Startgrund unten (Journal) — meist die Zeile nach config oder error.'
-         : false)
-      : needsNewCode ? 'Der Kopplungscode ist abgelaufen oder wurde noch nicht angefragt — tappe «Neuen Code erzeugen» und gib dann den neuen Code ein.'
-      : (service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : ''),
-      serviceDead,
+      : (needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT — einmal ausführen, dann Auto-Reboot:'
+        : (serviceDead ? 'Dienst startet nicht — Startgrund unten (Journal):'
+          : (needsNewCode ? 'Der Kopplungscode ist abgelaufen oder wurde noch nicht angefragt — tappe Neuen-Code-erzeugen.'
+            : 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.'))),
+  });
   });
 });
 
