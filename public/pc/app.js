@@ -215,7 +215,9 @@ async function renderSpotify() {
     const hint = $('#connect-hint');
     if (hint) {
       hint.innerHTML = d.needsInstaller
-        ? 'Der Dienst fehlt noch — einmal ausführen: <code>sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code> (Auto-Reboot). Danach kommt hier der Kopplungscode.' + (d.connectLog ? '<br><b style="color:#c33">Startgrund</b>: ' + esc(String(d.connectLog).slice(0, 200)) : '')
+        ? 'Der Dienst fehlt noch — einmal ausführen: <code>sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code> (Auto-Reboot).'
+        : d.serviceDead
+        ? '<b style="color:#c33">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; white-space:pre-wrap; font-size:12px">' + esc(String(d.connectLog || '').slice(0, 300)) + '</code>'
         : (d.hint || '');
     }
   }).catch(() => {});
