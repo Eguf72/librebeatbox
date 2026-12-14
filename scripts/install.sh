@@ -438,11 +438,16 @@ if [ -d "$INSTALL_DIR/.git" ]; then
   else
     warn "Git-Repository beschädigt oder unerreichbar – Re-Clone in TEMP-Verzeichnis…"
     if git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR.new" 2> /tmp/git-clone-error.log; then
+      mkdir -p /tmp/lbb-data-keep
+      if [ -d "$INSTALL_DIR/data" ]; then cp -a "$INSTALL_DIR/data/." /tmp/lbb-data-keep/ 2>/dev/null || true; fi
       cp -f "$INSTALL_DIR/.env" "$INSTALL_DIR.new/.env" 2>/dev/null || true
       rm -rf "$INSTALL_DIR"
       mv "$INSTALL_DIR.new" "$INSTALL_DIR"
+      mkdir -p "$INSTALL_DIR/data"
+      cp -a /tmp/lbb-data-keep/. "$INSTALL_DIR/data/" 2>/dev/null || true
+      rm -rf /tmp/lbb-data-keep
       cd "$INSTALL_DIR"
-      log "Repository selbstheilend neu geklonnt (.env gesichert)"
+      log "Repository selbstheilend neu geklonnt (.env + data/ gesichert)"
     else
       err "Re-Clone fehlgeschlagen: $(tail -1 /tmp/git-clone-error.log)"
       [ -d "$INSTALL_DIR" ] && cd "$INSTALL_DIR" && warn "Bestehendes Verzeichnis blieb erhalten"
@@ -450,11 +455,20 @@ if [ -d "$INSTALL_DIR/.git" ]; then
   fi
 else
   cp -f "$INSTALL_DIR/.env" /tmp/librebeatbox-env-backup 2>/dev/null || true
+  # data/ RETTEN (Schritt 5c schreibt Spotify-Konfig VOR dem Klont; Anmeldedaten · Bibliohekk · Einstellungen bleiben)
+  mkdir -p /tmp/lbb-data-keep
+  if [ -d "$INSTALL_DIR/data" ]; then cp -a "$INSTALL_DIR/data/." /tmp/lbb-data-keep/ 2>/dev/null || true; fi
   rm -rf "$INSTALL_DIR"
   git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$INSTALL_DIR" 2> /tmp/git-clone-error.log \
     || { err "Konnte Repository nicht klonen: $REPO_URL"
          err "Grund: $(tail -1 /tmp/git-clone-error.log)"
          exit 1; }
+  mkdir -p "$INSTALL_DIR/data"
+  if [ -d /tmp/lbb-data-keep ] && [ -n "$(ls -A /tmp/lbb-data-keep 2>/dev/null || true)" ]; then
+    cp -a /tmp/lbb-data-keep/. "$INSTALL_DIR/data/" 2>/dev/null || true
+    log "data/ aus der Vor-Klont-Rettungsphase zurückgesichert (Spotify-Kopplung · Einstellungen · Bibliothek)"
+  fi
+  rm -rf /tmp/lbb-data-keep
   cd "$INSTALL_DIR"
   log "Repository geklonnt"
 fi

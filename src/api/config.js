@@ -103,6 +103,8 @@ const GOLR_STATE = () => path.join(__dirname, '..', '..', 'data', 'go-librespot'
 router.get('/connect-status', async (req, res) => {
   let service = false;
   try { service = require('child_process').execSync('systemctl is-active librebeatbox-connect', { timeout: 3000, encoding: 'utf8' }).trim() === 'active'; } catch (e) {}
+  const binaryInstalled = fs.existsSync('/usr/local/bin/go-librespot');
+  const unitInstalled = fs.existsSync('/etc/systemd/system/librebeatbox-connect.service');
   let bound = false, user = '';
   try {
     const st = JSON.parse(fs.readFileSync(GOLR_STATE(), 'utf8'));
@@ -138,6 +140,8 @@ router.get('/connect-status', async (req, res) => {
   res.json({
     status: 'success',
     service,
+    binaryInstalled,
+    unitInstalled,
     bound,
     user,
     code,
