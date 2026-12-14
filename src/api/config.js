@@ -158,7 +158,6 @@ router.get('/connect-status', async (req, res) => {
           : (needsNewCode ? 'Der Kopplungscode ist abgelaufen oder wurde noch nicht angefragt — tappe Neuen-Code-erzeugen.'
             : 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.'))),
   });
-  });
 });
 
 router.post('/connect-restart', (req, res) => {
