@@ -132,7 +132,9 @@ router.get('/connect-status', async (req, res) => {
   let connectLog = null;
   if (!service) {
     try {
-      connectLog = String(require('child_process').execSync('journalctl -u librebeatbox-connect -n 6 --no-pager -o cat', { timeout: 3000, encoding: 'utf8' })).trim().slice(0, 400) || null;
+      const raw = String(require('child_process').execSync('journalctl -u librebeatbox-connect -n 12 --no-pager -o cat', { timeout: 3000, encoding: 'utf8' }));
+      // Zeitstempel-Präfixe (time="…") abshneiden — nur die Aussagen zeigen
+      connectLog = raw.split('\n').map((l) => l.replace('time="[^"]*" ', '').replace(/time=\"[^\"]*\" /g, '').trim()).filter(Boolean).slice(-8).join('\n').slice(0, 900) || null;
     } catch (e) { connectLog = null; }
   }
   const needsInstaller = !binaryInstalled || !unitInstalled;
