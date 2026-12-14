@@ -214,9 +214,16 @@ async function renderSpotify() {
     if (d.approvalUrl) { $('#connect-open').setAttribute('href', d.approvalUrl); $('#connect-open').classList.remove('hidden'); } else { $('#connect-open').classList.add('hidden'); }
     const hint = $('#connect-hint');
     if (hint) {
-      hint.innerHTML = d.needsInstaller
-        ? 'Der Dienst fehlt noch — einmal ausführen: <code>sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code> (Auto-Reboot).'
-        : d.serviceDead
+      if (d.needsInstaller) {
+        $('#connect-code').textContent = 'auto';
+        hint.innerHTML = '<button class="primary" id="btn-connect-install" style="padding:12px 18px">⚙ Spotify-Speaker automatisch einrichten</button><p class="muted" style="margin-top:8px">Die Box erledigt das selbst (kurzer Neustart) — danach steht hier der Kopplungscode.</p>';
+        const ib = document.getElementById('btn-connect-install');
+        if (ib) ib.onclick = async () => {
+          ib.disabled = true; ib.textContent = 'installiere — Box startet kurz neu …';
+          try { await api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); toast('Eingerichtet ✓ — nach dem Neustart kommt hier der Kopplungscode'); setTimeout(() => renderSpotify(), 2000); }
+          catch (err) { toast(err.message, 'err'); ib.disabled = false; }
+        };
+      } else if (d.serviceDead)
         ? '<b style="color:#c33">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; white-space:pre-wrap; font-size:12px">' + esc(String(d.connectLog || '')) + '</code>'
         : (d.hint || '');
     }

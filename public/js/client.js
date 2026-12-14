@@ -175,6 +175,10 @@
     state.socket = io({ transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 2000, timeout: 8000 });
 
     state.socket.on('connect', () => { setConn('connected'); state.socket.emit('client/build', buildKnown); refreshCurrentTrack(); });
+    if (state.connectInstalling) {
+      state.connectInstalling = false;
+      setTimeout(() => { loadConnectStatus(); toast('Spotify-Connect eingerichtet ✓'); }, 2500);
+    }
     if (state.updateRunning) {
       // Der Neustart der Box nach dem Update ist durch → Status schließen + Version frisch
       state.updateRunning = false;
@@ -1119,7 +1123,15 @@
       if (hint) {
         hint.textContent = d.hint || '';
         if (d.needsInstaller) {
-          hint.innerHTML = 'Der Service fehlt noch. Einmal ausführen (dann Auto-Reboot):<br><code style="display:block; margin-top:6px; font-size:13px;">sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code>';
+          hint.innerHTML = '<div style="margin-bottom:10px"><button class="chip chip-primary" id="btn-connect-install">⚙ Spotify-Speaker automatisch einrichten</button></div><span class="rot-hint">Die Box startet kurz neu — danach steht hier der Kopplungscode.</span>';
+          const ib = $('#btn-connect-install');
+          if (ib) ib.addEventListener('click', () => {
+            ib.disabled = true;
+            ib.textContent = 'installiere — Box startet kurz neu …';
+            state.connectInstalling = true;
+            api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+              .catch((e) => toast(String(e.message || e).slice(0, 90), 'err'));
+          });
         } else if (d.serviceDead) {
           hint.innerHTML = '<b style="color:#ff8fa6">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; margin-top:6px; font-size:11.5px; white-space:pre-wrap">' + esc(String(d.connectLog || '')) + '</code>';
         }
