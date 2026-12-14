@@ -109,25 +109,39 @@ router.get('/connect-status', async (req, res) => {
     bound = !!(st.credentials || st.username || st.userId);
     user = st.username || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
   } catch (e) { /* noch nicht gekoppelt */ }
-  let code = null;
+  let code = null, approvalUrl = null;
   if (service && !bound) {
     try {
       const out = await fetch('http://127.0.0.1:3680/auth/code', { signal: AbortSignal.timeout(4000) });
-      const t = String(await out.text()).trim();
-      try { const j = JSON.parse(t); code = j.code || j.loginCode || null; }
-      catch (e2) { code = (t.match(/[A-Z0-9]{4,12}/i) || [])[0] || t.slice(0, 20); }
-      if (out.status === 404) code = null;
+      if (out.status === 200) {
+        const t = String(await out.text()).trim();
+        try {
+          const j = JSON.parse(t);
+          code = j.code || null;
+          approvalUrl = j.url || ('https://www.spotify.com/pair/?code=' + (j.code || ''));
+        } catch (e2) {
+          code = (t.match(/\b[A-Z0-9-]{4,20}\b/) || [])[0] || t.slice(0, 20);
+          approvalUrl = 'https://www.spotify.com/pair/?code=' + code;
+        }
+      } // 204 = kein wartender Flow (Code abgelaufen / noch nicht angefragt) → Neuen Code nötig
     } catch (e) { /* Daemon nicht erreichbar */ }
   }
+  const needsInstaller = !service;
+  const needsNewCode = service && !bound && !code;
   res.json({
     status: 'success',
     service,
     bound,
     user,
     code,
+    approvalUrl: (bound || needsNewCode || needsInstaller) ? null : approvalUrl,
+    needsInstaller,
+    needsNewCode,
     pairingUrl: 'https://www.spotify.com/pair/',
-    hint: bound ? 'Box-Gerät gebunden — Wiedergabe über den HiFiBerry, ohne offene Apps ✓'
-      : (service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : 'Dienst nicht aktiv — Installer mit --spotifyd ausführen.'),
+    hint: bound ? 'Box-Gerät gebunden ✓ — Wiedergabe über den HiFiBerry, ganz ohne offene Apps.'
+      : needsInstaller ? 'Der Spotify-Speaker-Dienst ist NOCH NICHT INSTALLIERT (Installer mit --spotifyd lief bisher nicht). Einmal ausführen, dann Auto-Reboot:'
+      : needsNewCode ? 'Der Kopplungscode ist abgelaufen oder wurde noch nicht angefragt — tappe «Neuen Code erzeugen» und gib dann den neuen Code ein.'
+      : service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : '',
   });
 });
 

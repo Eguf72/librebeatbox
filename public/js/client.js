@@ -1098,17 +1098,25 @@
       const kv = (k, v) => { const el = $('#spd-info'); };
       const info = $('#spd-info');
       if (info) info.innerHTML = [
-        ['Dienst', d.service ? 'läuft ✓' : 'aus — Installer mit --spotifyd'],
-        ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : 'warte auf Code-Eingabe'],
+        ['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'],
+        ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen — Neuen Code erzeugen' : 'warte auf Code-Eingabe')],
       ].map(([k, v]) => '<div class="kv"><span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span></div>').join('');
       const codeEl = $('#connect-code');
       if (codeEl) codeEl.textContent = d.code || (d.bound ? 'gekoppelt' : '—');
       const openBtn = $('#btn-connect-open');
-      if (openBtn) openBtn.classList.toggle('hidden', !!d.bound);
+      if (openBtn) {
+        openBtn.classList.toggle('hidden', !!d.bound || !!d.needsInstaller || !!d.needsNewCode);
+        openBtn.onclick = () => window.open(d.approvalUrl || 'https://www.spotify.com/pair/', '_blank');   // approvalUrl enthält den Code meist gleich mit
+      }
       const hint = $('#connect-hint');
-      if (hint) hint.textContent = d.hint || '';
+      if (hint) {
+        hint.textContent = d.hint || '';
+        if (d.needsInstaller) {
+          hint.innerHTML = 'Der Service fehlt noch. Einmal ausführen (dann Auto-Reboot):<br><code style="display:block; margin-top:6px; font-size:13px;">sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code>';
+        }
+      }
       const rr = $('#btn-connect-restart');
-      if (rr) rr.classList.toggle('hidden', !!d.bound);
+      if (rr) rr.classList.toggle('hidden', !!d.bound || !!d.needsInstaller);
     } catch (e) { /* Status-Runde fehlerhaft → nächstes Öffnen */ }
   }
 

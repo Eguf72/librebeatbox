@@ -162,7 +162,7 @@ async function renderSpotify() {
       <div class="kv" id="kv-spd"></div>
       <div class="row" style="align-items:center">
         <span style="font-size:26px; font-weight:800; letter-spacing:3px" id="connect-code">—</span>
-        <a href="https://www.spotify.com/pair/" target="_blank"><button class="primary">spotify.com/pair öffnen</button></a>
+        <a id="connect-open" href="https://www.spotify.com/pair/" target="_blank"><button class="primary">Bestätigung öffnen (Code ist meist enthalten)</button></a>
         <button id="btn-connect-restart">Neuen Code erzeugen</button>
       </div>
       <p class="muted" id="connect-hint">E-Mail/PC: spotify.com/pair öffnen, CODE eingeben — EINMALIG. Danach läuft die Box dauerhaft als «LibreBeatbox Speaker» (HiFiBerry), ganz ohne offene Apps.</p>
@@ -207,10 +207,17 @@ async function renderSpotify() {
     if (bh) { bh.textContent = d.hint || '✓ Box-Gerät gebunden — Titel laufen über die Box, auch ohne andere Apps.'; bh.className = 'muted'; }
   }).catch(() => {});
   api('/api/config/connect-status', {}, 12000).then((d) => {
-    kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'aus — Installer mit --spotifyd'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : 'warte auf Code-Eingabe']]);
+    kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')]]);
     $('#connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
-    $('#btn-connect-restart').classList.toggle('hidden', !!d.bound);
-    $('#connect-hint').textContent = d.hint || '';
+    $('#btn-connect-restart').classList.toggle('hidden', !!d.bound || !!d.needsInstaller);
+    const openA = $('#connect-open');
+    if (d.approvalUrl) { $('#connect-open').setAttribute('href', d.approvalUrl); $('#connect-open').classList.remove('hidden'); } else { $('#connect-open').classList.add('hidden'); }
+    const hint = $('#connect-hint');
+    if (hint) {
+      hint.innerHTML = d.needsInstaller
+        ? 'Der Dienst fehlt noch — einmal ausführen: <code>sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code> (Auto-Reboot). Danach kommt hier der Kopplungscode.'
+        : (d.hint || '');
+    }
   }).catch(() => {});
   $('#btn-connect-restart').onclick = async () => {
     try { await api('/api/config/connect-restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast('Neuer Code …'); renderSpotify(); }
