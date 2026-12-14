@@ -1,5 +1,10 @@
 #!/bin/bash
-# LibreBeatbox-Update: hol den neuesten Stand (origin/main) und starte den Dienst neu
+# ============================================================================
+#  LibreBeatbox Update-Helper (root, via sudoers): Code + SELBSTHILFE
+#  Zusätzlich zum Code-Zug stellt er fehlende Komponenten NACH — z. B. den
+#  Spotify-Connect-Dienst (go-librespot «LibreBeatbox Speaker»), so dass die
+#  Oberfläche alles ohne manuelles Installer-Lauf einrichten kann.
+# ============================================================================
 set -u
 cd /opt/librebeatbox || exit 1
 echo "── Update von $(git rev-parse --short HEAD 2>/dev/null || echo '?') …"
@@ -8,9 +13,86 @@ LOCAL=$(git rev-parse --short HEAD)
 REMOTE=$(git rev-parse --short origin/main)
 if [ "$LOCAL" = "$REMOTE" ]; then
   echo "Bereits aktuell ($LOCAL)"
-  exit 0
+else
+  git reset --hard origin/main 2>&1 | tail -1 || exit 1
+  echo "── Neuer Stand: $(git rev-parse --short HEAD)"
 fi
-git reset --hard origin/main 2>&1 | tail -1 || exit 1
-echo "── Neuer Stand: $(git rev-parse --short HEAD)"
+
+# ── Komponenten-Nachholgarantie: Spotify Connect (go-librespot) ─────────────
+GOLR_VERSION="v0.10.8"
+GOLR_BIN="/usr/local/bin/go-librespot"
+NEED_GOLR=0
+if [ ! -x "$GOLR_BIN" ]; then NEED_GOLR=1; fi
+SHAPE="$(uname -m)"
+if [ "$SHAPE" = "aarch64" ]; then
+  GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_arm64.tar.gz"
+elif [ "$SHAPE" = "armv7l" ] || [ "$SHAPE" = "armv6l" ]; then
+  GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_armv6_rpi.tar.gz"
+else
+  GOLR_URL=""
+fi
+if [ "$NEED_GOLR" -eq 1 ]; then
+  if [ -n "$GOLR_URL" ]; then
+    echo "── Spotify-Speaker nachinstallieren (go-librespot, $SHAPE) …"
+    TMP="$(mktemp -d)"
+    if curl -fsSL "$GOLR_URL" -o "$TMP/golr.tar.gz" && tar -C "$TMP" -xzf "$TMP/golr.tar.gz" \
+       && [ -n "$(find "$TMP" -type f -name 'go-librespot' | head -1)" ]; then
+      install -m 0755 "$(find "$TMP" -type f -name 'go-librespot' | head -1)" "$GOLR_BIN"
+      rm -rf "$TMP"
+      SVC_USER="$(stat -c '%U' /opt/librebeatbox 2>/dev/null || echo oliver)"
+      CONNECT_CONF="/opt/librebeatbox/data/go-librespot"
+      mkdir -p "$CONNECT_CONF"
+      if [ ! -f "$CONNECT_CONF/config.yml" ]; then
+        cat > "$CONNECT_CONF/config.yml" <<GOLRCONF
+log_level: info
+device_name: "LibreBeatbox Speaker"
+device_type: speaker
+zeroconf_enabled: false
+credentials:
+  type: device_auth              # Kopplung via spotify.com/pair (Code in der Web-UI)
+server:
+  enabled: true                  # lokale API :3680 → /auth/code
+  port: 3680
+audio_backend: alsa
+audio_device: default            # auto: HiFiBerry aktiv → DAC+; sonst Analog/HDMI
+bitrate: 160
+volume_steps: 100
+GOLRCONF
+      fi
+      chown -R "$SVC_USER:$SVC_USER" "$CONNECT_CONF" 2>/dev/null || chown -R "$SVC_USER" "$CONNECT_CONF"
+      if [ ! -f /etc/systemd/system/librebeatbox-connect.service ]; then
+        cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
+[Unit]
+Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
+After=network-online.target librebeatbox.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${SVC_USER}
+SupplementaryGroups=audio
+ExecStart=/usr/local/bin/go-librespot --config_dir ${CONNECT_CONF}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+GOLRUNIT
+      fi
+      systemctl daemon-reload
+      systemctl enable librebeatbox-connect -q 2>/dev/null || true
+      systemctl restart librebeatbox-connect
+      echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
+    else
+      echo "── go-librespot-Download fehlgeschlagen — übersprungen"
+      rm -rf "$TMP"
+    fi
+  else
+    echo "── go-librespot: keine Build für $(uname -m) — übersprungen"
+  fi
+else
+  echo "── Spotify-Speaker: bereits installiert ✓"
+fi
+
 systemctl restart librebeatbox
 echo "UPDATE OK"

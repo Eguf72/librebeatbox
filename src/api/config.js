@@ -162,6 +162,17 @@ router.get('/connect-status', async (req, res) => {
   });
 });
 
+// POST /api/config/connect-install — fehlender Speaker-Dienst wird AUTOMATISCH nachgeholt
+// (über denselben sudoers-Helper librebeatbox-update: Code-Zug + Komponenten-Nachholgarantie)
+router.post('/connect-install', (req, res) => {
+  require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-update', { timeout: 300000 }, (e, so) => {
+    const out = String(so || '').trim().slice(0, 400);
+    console.log('🔊 Spotify-Speaker Selbstinstallation:', out);
+    const ok = /Spotify-Speaker installiert \u2713|Spotify-Speaker: bereits installiert/.test(out);
+    res.json({ status: e ? 'error' : (ok ? 'success' : 'error'), message: e ? String(e.message || e).slice(0, 160) : out });
+  });
+});
+
 router.post('/connect-restart', (req, res) => {
   require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 20000 }, (e, so) => {
     const active = String(so || '').trim() === 'active';
