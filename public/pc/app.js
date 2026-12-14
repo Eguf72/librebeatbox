@@ -407,7 +407,23 @@ async function renderInfo() {
   $('#upstate').className = 'badge ' + (ver && ver.updateAvailable ? 'ok' : 'ok');
   const btn = $('#btn-update');
   btn.disabled = !(ver && ver.updateAvailable);
-  btn.onclick = () => api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => toast('Update läuft — Dienst startet neu, Seite lädt danach')).catch((e) => toast(e.message, 'err'));
+  btn.onclick = () => {
+    const st = $('#upstate');
+    if (st) st.textContent = 'läuft — Box zieht Code und startet neu …';
+    api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }).then(() => {
+      //.poll: bis der Dienstrain wieder antwortet (Neustart-Delle), dann Status schließen
+      let tries = 0;
+      const t = setInterval(() => {
+        tries++;
+        api('/api/config/version', {}, 6000).then((v) => {
+          clearInterval(t);
+          if (st) st.textContent = 'abgeschlossen ✓';
+          toast('Update abgeschlossen ✓ — ' + (v.build || '') + (v.updateAvailable ? ' (weitere Version verfügbar)' : ' (aktuell)'));
+          renderInfo();
+        }).catch(() => { if (tries >= 12) { clearInterval(t); if (st) st.textContent = 'Kein Kontakt — Box neu laden?'; } });
+      }, 3000);
+    }).catch((e) => toast(e.message, 'err'));
+  };
   kvPaint('kv-a', [['Anwendung', (cfg && cfg.app && cfg.app.name) || 'LibreBeatbox'], ['Plattform', (cfg && cfg.app && cfg.app.platform) || '—'], ['Node', (cfg && cfg.server && cfg.server.nodeVersion) || '—']]);
 }
 

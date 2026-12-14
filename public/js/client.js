@@ -174,7 +174,7 @@
 
     state.socket = io({ transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 2000, timeout: 8000 });
 
-    state.socket.on('connect', () => { setConn('connected'); state.socket.emit('player/connect'); refreshCurrentTrack(); });
+    state.socket.on('connect', () => { setConn('connected'); state.socket.emit('client/build', buildKnown); refreshCurrentTrack(); });
     state.socket.on('disconnect', () => setConn('connecting'));
     state.socket.on('connect_error', () => setConn('error'));
     // Build-ID melden (Journal zeigt, welche Version dieses Display laeuft)
@@ -2389,10 +2389,11 @@
     const btnU = $('#btn-update');
     if (btnU) btnU.addEventListener('click', () => {
       const st = $('#update-status');
-      if (st) st.textContent = 'läuft …';
+      if (st) st.textContent = 'läuft — die Box zieht den Code und startet neu …';
+      state.updateRunning = true;
       api('/api/config/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-        .then(() => toast('Update läuft — nach dem Neustart lädt das Display von selbst'))
-        .catch((e) => { toast(String(e.message || e).slice(0, 80), 'err'); if (st) st.textContent = ''; });
+        .then(() => { if (st) st.textContent = 'Code gezogen — Dienst startet neu …'; setTimeout(() => showScreen('settings') && 0, 0); })
+        .catch((e) => { state.updateRunning = false; toast(String(e.message || e).slice(0, 80), 'err'); if (st) st.textContent = 'fehlgeschlagen'; });
     });
 
     // PC-Anzeige (/pc): Maus/Monitor-Layout-Fahne
