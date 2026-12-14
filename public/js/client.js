@@ -1112,7 +1112,7 @@
       if (hint) {
         hint.textContent = d.hint || '';
         if (d.needsInstaller) {
-          hint.innerHTML = 'Der Service fehlt noch. Einmal ausführen (dann Auto-Reboot):<br><code style="display:block; margin-top:6px; font-size:13px;">sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code>';
+          hint.innerHTML = 'Der Service fehlt noch. Einmal ausführen (dann Auto-Reboot):<br><code style="display:block; margin-top:6px; font-size:13px;">sudo bash /tmp/lbb-install.sh --hifiberry --spotifyd</code>' + (d.connectLog ? '<br><b style="color:#ff8fa6">Startgrund</b>: ' + esc(String(d.connectLog).slice(0, 200)) : '');
         }
       }
       const rr = $('#btn-connect-restart');
