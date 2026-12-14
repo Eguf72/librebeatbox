@@ -350,90 +350,73 @@ else
   info "5b/9  Systemrotation nicht angefordert (--rotate N)"
 fi
 
-# ── Schritt 5c: Spotify Connect (spotifyd) — optional ─────────────────────
-# Bewiesene Konfiguration:
-#   - Binary v0.4.2 (aarch64) linkt gegen libssl.so.1.1 → Bullseye-Deb koexistiert
-#     neben OpenSSL 3 (Bookworm/Trixie)
-#   - use_mris=false + dbus-run-session → kopflos-stabil (kein "DBus without DISPLAY")
-#   - Gerätename "LibreBeatbox Speaker" → Web-UI findet ihn automatisch (Auto-Ziel)
+# ── Schritt 5c: Spotify Connect (go-librespot, Spotify-kompatibler Client) ──
+# Bewährtes Muster (SpotOn/Lyrion): ein librespot-Client wird EINMAL über den
+# spotify.com/pair-Code gekoppelt (im Display/PC-UI angezeigt) und bleibt dann
+# dauerhaft als Gerät des Kontos angemeldet — Wiedergabe über den HiFiBerry,
+# ganz ohne offene Spotify-Apps und ohne Passwort-Formular.
+GOLR_VERSION="v0.10.8"
+GOLR_URL="https://github.com/devgianlu/go-librespot/releases/download/${GOLR_VERSION}/go-librespot_linux_arm64.tar.gz"
 if [ "$ENABLE_SPOTIFYD" -eq 1 ]; then
-  step "5c/9  Spotify Connect (spotifyd) installieren"
+  step "5c/9  Spotify Connect (go-librespot — Box wird eigenes Spotify-Gerät)"
   if [ "$(uname -m)" != "aarch64" ]; then
-    warn "spotifyd-Binary nur für aarch64 bereit — übersprungen ($(uname -m))"
+    warn "go-librespot-Binary nur für arm64 bereit — übersprungen ($(uname -m))"
   else
-    # dbus (dbus-run-session) für den kopflosen Dienst
-    command -v dbus-run-session >/dev/null 2>&1 || \
-      { apt-get install -y -qq dbus >/dev/null 2>&1 && log "dbus installiert"; } || \
-      warn "dbus-Install fehlgeschlagen — spotifyd läuft evtl. nicht kopflos"
-
-    # libssl1.1 (spotifyd 0.4.2 → libssl.so.1.1) — koexistiert mit OpenSSL 3
-    if ! ldconfig -p 2>/dev/null | grep -q 'libssl.so.1.1'; then
-      LSSL_URL="http://deb.debian.org/debian/pool/main/o/openssl/libssl1.1_1.1.1w-0+deb11u1_arm64.deb"
-      if curl -fsSL "$LSSL_URL" -o /tmp/libssl1.1.deb 2>/dev/null; then
-        dpkg -i /tmp/libssl1.1.deb >/dev/null 2>&1 || true
-        rm -f /tmp/libssl1.1.deb
-        log "libssl1.1 installiert (Koexistenz mit OpenSSL 3)"
-      else
-        warn "libssl1.1-Deb nicht erreichbar — spotifyd startet sonst mit fehlendem libssl"
-      fi
-    fi
-
-    # Binary laden + installieren
-    SPOTIFYD_URL="https://github.com/Spotifyd/spotifyd/releases/download/v0.4.2/spotifyd-linux-aarch64-default.tar.gz"
-    SPOTIFYD_TMP="$(mktemp -d)"
-    if curl -fsSL "$SPOTIFYD_URL" -o "$SPOTIFYD_TMP/spotifyd.tar.gz" \
-       && tar -C "$SPOTIFYD_TMP" -xzf "$SPOTIFYD_TMP/spotifyd.tar.gz" \
-       && [ -n "$(find "$SPOTIFYD_TMP" -type f -name 'spotifyd' | head -1)" ]; then
-      install -m 0755 "$(find "$SPOTIFYD_TMP" -type f -name 'spotifyd' | head -1)" /usr/local/bin/spotifyd
-      rm -rf "$SPOTIFYD_TMP"
-      log "spotifyd installiert: $(/usr/local/bin/spotifyd --version 2>/dev/null || echo 'ok')"
-
-      # Konfig (ALSA + ohne DBus/Media-Keys = kopflos-sicher)
-      SPOTIFYD_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
-      mkdir -p "$SPOTIFYD_HOME/.config/spotifyd"
-      cat > "$SPOTIFYD_HOME/.config/spotifyd/spotifyd.conf" <<'SPOTIFYDCONF'
-[global]
-backend = "alsa"
-device = "default"
-device_name = "LibreBeatbox Speaker"
-bitrate = 160
-volume_controller = "softvol"
-use_mpris = false
-SPOTIFYDCONF
-      chown -R "$SERVICE_USER":"$SERVICE_USER" "$SPOTIFYD_HOME/.config/spotifyd" 2>/dev/null \
-        || chown -R "$SERVICE_USER" "$SPOTIFYD_HOME/.config/spotifyd"
-
-      # systemd-Unit — ExecStart in privater DBus-Sitzung (kein X11 nötig)
-      cat > /etc/systemd/system/spotifyd.service <<SPOTIFYDUNIT
+    systemctl disable --now spotifyd 2>/dev/null || true
+    GOLR_TMP="$(mktemp -d)"
+    if curl -fsSL "$GOLR_URL" -o "$GOLR_TMP/golr.tar.gz" \
+       && tar -C "$GOLR_TMP" -xzf "$GOLR_TMP/golr.tar.gz" \
+       && [ -n "$(find "$GOLR_TMP" -type f -name 'go-librespot' | head -1)" ]; then
+      install -m 0755 "$(find "$GOLR_TMP" -type f -name 'go-librespot' | head -1)" /usr/local/bin/go-librespot
+      rm -rf "$GOLR_TMP"
+      CONNECT_CONF="/opt/librebeatbox/data/go-librespot"
+      mkdir -p "$CONNECT_CONF"
+      cat > "$CONNECT_CONF/config.yml" <<GOLRCONF
+log_level: info
+device_name: "LibreBeatbox Speaker"
+device_type: speaker
+zeroconf_enabled: false
+credentials:
+  type: device_auth              # Spotify zeigt einen Code → spotify.com/pair (UI zeigt ihn an)
+server:
+  enabled: true                  # lokale API: GET /auth/code liefert den Kopplungscode
+  port: 3680
+  allow_unauthenticated: true
+audio_backend: alsa
+audio_device: default
+bitrate: 160
+volume_steps: 100
+GOLRCONF
+      chown -R "${SERVICE_USER}:${SERVICE_USER}" "$CONNECT_CONF" 2>/dev/null || true
+      cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
 [Unit]
-Description=spotifyd — Spotify Connect (LibreBeatbox Speaker)
-After=network-online.target sound.target
+Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
+After=network-online.target librebeatbox.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=${SERVICE_USER}
 SupplementaryGroups=audio
-ExecStart=/usr/bin/dbus-run-session -- /usr/local/bin/spotifyd --no-daemon
+ExecStart=/usr/local/bin/go-librespot -config_dir ${CONNECT_CONF}
 Restart=on-failure
 RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
-SPOTIFYDUNIT
+GOLRUNIT
       systemctl daemon-reload
-      systemctl enable spotifyd -q 2>/dev/null || true
-      systemctl restart spotifyd
-      sleep 5
-      if systemctl is-active --quiet spotifyd; then
-        log "Spotify Connect aktiv — Gerät \"LibreBeatbox Speaker\" ist in der Spotify-App wählbar"
-        info "   Einrichtung: Web-UI → Spotify → „Mit Spotify verbinden“ (Premium-Konto)"
+      systemctl enable librebeatbox-connect -q 2>/dev/null || true
+      systemctl restart librebeatbox-connect
+      sleep 4
+      if systemctl is-active --quiet librebeatbox-connect; then
+        log "Spotify Connect aktiv — Kopplungscode erscheint in der Web-UI (Einstellungen → Spotify → Spotify-Speaker)"
       else
-        warn "spotifyd noch nicht aktiv — Log: journalctl -u spotifyd -n 20 --no-pager"
+        warn "librebeatbox-connect noch nicht aktiv — Log: journalctl -u librebeatbox-connect -n 20 --no-pager"
       fi
     else
-      rm -rf "$SPOTIFYD_TMP"
-      warn "spotifyd-Download fehlgeschlagen — Spotify Connect übersprungen (manuell laut README)"
+      rm -rf "$GOLR_TMP"
+      warn "go-librespot-Download fehlgeschlagen — Spotify Connect übersprungen"
     fi
   fi
 else
@@ -728,7 +711,8 @@ if [ "${AUTO_REBOOT:-0}" -eq 1 ]; then
   echo -e "  (Kein Neustart gewünscht? Installateur beim nächsten Mal mit --no-reboot.)"
   echo ""
   for i in $(seq 10 -1 1); do
-    echo -ne "  ${i} … "
+    echo -ne "  ${i} … 
+"
     sleep 1
   done
   echo ""
