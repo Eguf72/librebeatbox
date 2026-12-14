@@ -175,6 +175,13 @@
     state.socket = io({ transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 2000, timeout: 8000 });
 
     state.socket.on('connect', () => { setConn('connected'); state.socket.emit('client/build', buildKnown); refreshCurrentTrack(); });
+    if (state.updateRunning) {
+      // Der Neustart der Box nach dem Update ist durch → Status schließen + Version frisch
+      state.updateRunning = false;
+      const ust = $('#update-status');
+      if (ust) ust.textContent = 'abgeschlossen ✓';
+      setTimeout(() => { loadSettings(); toast('Update abgeschlossen ✓'); }, 1500);
+    }
     state.socket.on('disconnect', () => setConn('connecting'));
     state.socket.on('connect_error', () => setConn('error'));
     // Build-ID melden (Journal zeigt, welche Version dieses Display laeuft)
