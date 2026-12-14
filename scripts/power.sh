@@ -26,6 +26,11 @@ case "$ACTION" in
   spotifyd-status)
     systemctl is-active spotifyd || true
     ;;
+  connect-restart)
+    systemctl restart librebeatbox-connect
+    sleep 4
+    systemctl is-active librebeatbox-connect || true
+    ;;
   '')
     echo "USAGE: librebeatbox-power reboot|shutdown|spotifyd-restart|spotifyd-status"
     exit 1

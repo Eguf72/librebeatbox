@@ -97,7 +97,48 @@ router.post('/ui', (req, res) => {
   saveUi(u);
   res.json({ status: 'success', ui: u });
 });
-// ── spotifyd (Spotify-Speaker der Box) ─────────────────────────────
+// ── go-librespot (Spotify-Speaker, KOPPLUNG per spotify.com/pair-Code) ──
+const GOLR_STATE = () => path.join(__dirname, '..', '..', 'data', 'go-librespot', 'state.json');
+
+router.get('/connect-status', async (req, res) => {
+  let service = false;
+  try { service = require('child_process').execSync('systemctl is-active librebeatbox-connect', { timeout: 3000, encoding: 'utf8' }).trim() === 'active'; } catch (e) {}
+  let bound = false, user = '';
+  try {
+    const st = JSON.parse(fs.readFileSync(GOLR_STATE(), 'utf8'));
+    bound = !!(st.credentials || st.username || st.userId);
+    user = st.username || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
+  } catch (e) { /* noch nicht gekoppelt */ }
+  let code = null;
+  if (service && !bound) {
+    try {
+      const out = await fetch('http://127.0.0.1:3680/auth/code', { signal: AbortSignal.timeout(4000) });
+      const t = String(await out.text()).trim();
+      try { const j = JSON.parse(t); code = j.code || j.loginCode || null; }
+      catch (e2) { code = (t.match(/[A-Z0-9]{4,12}/i) || [])[0] || t.slice(0, 20); }
+      if (out.status === 404) code = null;
+    } catch (e) { /* Daemon nicht erreichbar */ }
+  }
+  res.json({
+    status: 'success',
+    service,
+    bound,
+    user,
+    code,
+    pairingUrl: 'https://www.spotify.com/pair/',
+    hint: bound ? 'Box-Gerät gebunden — Wiedergabe über den HiFiBerry, ohne offene Apps ✓'
+      : (service ? 'Code auf spotify.com/pair (Handy/PC) eingeben — EINMALIG, danach dauerhaft angemeldet.' : 'Dienst nicht aktiv — Installer mit --spotifyd ausführen.'),
+  });
+});
+
+router.post('/connect-restart', (req, res) => {
+  require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 20000 }, (e, so) => {
+    const active = String(so || '').trim() === 'active';
+    res.json({ status: active ? 'success' : 'error', message: active ? 'Connect-Dienst neu gestartet ✓' : 'Neustart fehlgeschlagen — journalctl -u librebeatbox-connect -n 20 schicken' });
+  });
+});
+
+// ── spotifyd (alt — bleibt als Fallback-Routen) ────────────────────
 const SPD_CONF = () => path.join(process.env.HOME || '/home/pi', '.config', 'spotifyd', 'spotifyd.conf');
 
 router.get('/spotifyd-status', (req, res) => {

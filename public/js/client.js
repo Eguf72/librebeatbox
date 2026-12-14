@@ -1092,6 +1092,26 @@
 
   // ════════ SPOTIFY ════════
 
+  async function loadConnectStatus() {
+    try {
+      const d = await api('/api/config/connect-status', {}, 12000);
+      const kv = (k, v) => { const el = $('#spd-info'); };
+      const info = $('#spd-info');
+      if (info) info.innerHTML = [
+        ['Dienst', d.service ? 'läuft ✓' : 'aus — Installer mit --spotifyd'],
+        ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : 'warte auf Code-Eingabe'],
+      ].map(([k, v]) => '<div class="kv"><span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span></div>').join('');
+      const codeEl = $('#connect-code');
+      if (codeEl) codeEl.textContent = d.code || (d.bound ? 'gekoppelt' : '—');
+      const openBtn = $('#btn-connect-open');
+      if (openBtn) openBtn.classList.toggle('hidden', !!d.bound);
+      const hint = $('#connect-hint');
+      if (hint) hint.textContent = d.hint || '';
+      const rr = $('#btn-connect-restart');
+      if (rr) rr.classList.toggle('hidden', !!d.bound);
+    } catch (e) { /* Status-Runde fehlerhaft → nächstes Öffnen */ }
+  }
+
   async function loadSpotifyDevices() {
     try {
       const d = await api('/api/streaming/devices', {}, 15000);
@@ -2069,10 +2089,12 @@
     loadSpotifyCreds();
     loadSpdStatus();
     loadSpotifyDevices();
-    const spSave = $('#sp-cred-save');
-    if (spSave) spSave.addEventListener('click', saveSpotifyCreds);
-    const spdSave = $('#spd-save');
-    if (spdSave) spdSave.addEventListener('click', saveSpdCreds);
+    loadConnectStatus();
+    $('#btn-connect-open')?.addEventListener('click', () => window.open('https://www.spotify.com/pair/', '_blank'));
+    $('#btn-connect-restart')?.addEventListener('click', async () => {
+      try { await api('/api/config/connect-restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast('Neuer Code wird erzeugt …'); loadConnectStatus(); }
+      catch (e) { toast(String(e.message || e).slice(0, 80), 'err'); }
+    });
 
     // Über
     api('/api/config').then((data) => {

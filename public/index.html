@@ -470,15 +470,14 @@
             <div class="settings-group">
               <h3 class="settings-heading"><span class="h-ic" data-icon="speaker"></span>Spotify-Speaker (der Box-Lautsprecher)</h3>
               <div class="kv-list" id="spd-info">Lade…</div>
-              <div class="settings-row-inline">
-                <input id="spd-user" type="text" placeholder="Spotify-Benutzer (E-Mail)">
-                <input id="spd-pass" type="password" placeholder="Spotify-Passwort">
+              <div class="settings-group" style="margin-top:10px">
+                <div class="settings-row-inline">
+                  <span class="readout" style="font-size:22px; font-weight:800; letter-spacing:2px" id="connect-code">—</span>
+                  <button id="btn-connect-open" class="chip chip-primary">spotify.com/pair öffnen</button>
+                  <button id="btn-connect-restart" class="chip">Neuen Code</button>
+                </div>
+                <p class="rot-hint" id="connect-hint">Öffne spotify.com/pair auf Handy oder PC und gib den CODE ein — EINMALIG. Danach ist die Box dauerhaft als «LibreBeatbox Speaker» angemeldet (Wiedergabe über den HiFiBerry, ganz ohne offene Apps).</p>
               </div>
-              <div class="settings-row-inline">
-                <button id="spd-save" class="chip chip-primary">Speichern</button>
-                <span class="readout" id="spd-status"></span>
-              </div>
-              <p class="rot-hint">Meldet die Box als <b>«LibreBeatbox Speaker»</b> an (Lautsprecher-Wiedergabe über den HiFiBerry). Einmalig: Benutzer + Passwort des Premium-Kontos.</p>
               <div class="kv-list" id="spotify-devices">Lade…</div>
               <p class="rot-hint" id="spotify-bind-hint"></p>
             </div>

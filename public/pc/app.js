@@ -158,12 +158,14 @@ async function renderSpotify() {
         <li>Unten „Manuelle Vollendung" einfügen → „Vollenden" → verbunden ✓</li>
       </ol>
     </div>
-    <div class="card"><h3>Spotify-Speaker der Box (Lautsprecher-Wiedergabe über HiFiBerry)</h3>
+    <div class="card"><h3>Spotify-Speaker der Box — Kopplung per Code</h3>
       <div class="kv" id="kv-spd"></div>
-      <div class="row"><label>Spotify-Benutzer</label><input type="text" id="spd-user" placeholder="E-Mail"></div>
-      <div class="row"><label>Passwort</label><input type="password" id="spd-pass"></div>
-      <button id="btn-spd-save" class="primary">Verbinden &amp; speichern</button>
-      <p class="muted" style="margin-top:6px">Meldet die Box als eigenes Gerät «LibreBeatbox Speaker» an — danach laufen Titel vom Display/PC-Seite über Lautsprecher der Box.</p>
+      <div class="row" style="align-items:center">
+        <span style="font-size:26px; font-weight:800; letter-spacing:3px" id="connect-code">—</span>
+        <a href="https://www.spotify.com/pair/" target="_blank"><button class="primary">spotify.com/pair öffnen</button></a>
+        <button id="btn-connect-restart">Neuen Code erzeugen</button>
+      </div>
+      <p class="muted" id="connect-hint">E-Mail/PC: spotify.com/pair öffnen, CODE eingeben — EINMALIG. Danach läuft die Box dauerhaft als «LibreBeatbox Speaker» (HiFiBerry), ganz ohne offene Apps.</p>
       <div class="kv" id="kv-dev" style="margin-top:10px"></div>
       <p class="muted" id="bind-hint">Sichtbare Geräte: Spotify-App einmal öffnen → Geräte → «LibreBeatbox Speaker» antippen → danach ist sie dauerhaft gebunden.</p>
     </div>
@@ -204,15 +206,15 @@ async function renderSpotify() {
     const bh = $('#bind-hint');
     if (bh) { bh.textContent = d.hint || '✓ Box-Gerät gebunden — Titel laufen über die Box, auch ohne andere Apps.'; bh.className = 'muted'; }
   }).catch(() => {});
-  api('/api/config/spotifyd-status').then((d) => {
-    kvPaint('kv-spd', [['Installiert', d.installed ? 'ja ✓' : 'fehlt — Installer mit --spotifyd'], ['Dienst', d.active ? 'läuft ✓' : 'aus'], ['Anmeldung', d.creds ? 'hinterlegt ✓' : 'fehlt']]);
+  api('/api/config/connect-status', {}, 12000).then((d) => {
+    kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'aus — Installer mit --spotifyd'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : 'warte auf Code-Eingabe']]);
+    $('#connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
+    $('#btn-connect-restart').classList.toggle('hidden', !!d.bound);
+    $('#connect-hint').textContent = d.hint || '';
   }).catch(() => {});
-  $('#btn-spd-save').onclick = async () => {
-    try {
-      const r = await api('/api/config/spotifyd-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#spd-user').value.trim(), password: $('#spd-pass').value }) });
-      toast(r.message || 'verbunden ✓');
-      renderSpotify();
-    } catch (e) { toast(e.message, 'err'); }
+  $('#btn-connect-restart').onclick = async () => {
+    try { await api('/api/config/connect-restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast('Neuer Code …'); renderSpotify(); }
+    catch (e) { toast(e.message, 'err'); }
   };
   $('#manual-go').onclick = async () => {
     const url = $('#manual-url').value.trim();
