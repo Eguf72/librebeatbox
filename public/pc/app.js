@@ -34,6 +34,7 @@ const SECTIONS = {
   ueber: { title: 'Übersicht', render: renderMain },
   wiedergabe: { title: 'Wiedergabe', render: renderPlayback },
   radio: { title: 'Radio', hint: 'Stationen aus RadioBrowser — tippen spielt auf der Box', render: renderRadio },
+  musik: { title: 'Musik-Bibliothek', hint: 'Interpreten → Alben → Titel · Genres · Jahre · Playlists — tippen spielt auf der Box', render: renderMusik },
   spotify: { title: 'Spotify', render: renderSpotify },
   einstellungen: { title: 'Einstellungen', render: renderSettings },
   speicher: { title: 'Speicher & Bibliothek', render: renderStorage },
@@ -141,6 +142,154 @@ async function renderPlayback() {
       <span class="k">Premium</span><span>${sp.premium ? 'ja ✓' : 'unbestätigt'}</span>`;
   }
 }
+
+/* ── Musik-Bibliothek: Kategorien · Interpreten/Alben/Titel · Genres · Jahre · Playlists ── */
+let musikCat = 'kategorien';
+
+async function musikPlay(path, quelle) {
+  try {
+    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }, 20000);
+    toast('▶ ' + (quelle || 'Titel') + ' — läuft auf der Box');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function musikRows(items, onClick, rightLabel) {
+  $('#musik-list').innerHTML = items.length
+    ? items.map((x) => `
+      <div class="li" style="cursor:pointer">
+        <div><b>${esc(x._titel)}</b><div class="muted">${esc(x._unter || '')}</div></div>
+        <div class="btns">
+          <button data-mopen="${esc(x._key)}">${esc(x._oeff || '▸')}</button>
+          ${x._play ? `<button class="primary" data-mplay="${esc(x._key || '')}" data-mpath="${esc(x._play || '')}">▶</button>` : ''}
+        </div>
+      </div>`).join('')
+    : '<div class="muted">Nichts gefunden.</div>';
+  $('#musik-list').querySelectorAll('[data-mopen]').forEach((b) => b.addEventListener('click', () => onClick(b.dataset.mopen)));
+  $('#musik-list').querySelectorAll('[data-mplay]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    musikPlay(e.target.closest('[data-mpath]').dataset.mpath, b._quelle || '');
+  }));
+}
+
+async function renderMusik() {
+  $('#area').innerHTML = `
+    <div class="card"><h3>Kategorien</h3>
+      <div class="btns">
+        <button data-mcat="kategorien">Kategorien</button>
+        <button data-mcat="artists">Interpreten</button>
+        <button data-mcat="albums">Alben</button>
+        <button data-mcat="genres">Genres</button>
+        <button data-mcat="decades">Jahre</button>
+        <button data-mcat="playlists">Playlists</button>
+        <button data-mcat="all">Bibliothek</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="m-q" placeholder="Suche in Titeln/Interpreten/Alben …" style="flex:1">
+        <button class="primary" id="m-go">Suchen</button>
+      </div>
+    </div>
+    <div class="card"><h3 id="musik-h3">—</h3><div class="list" id="musik-list"></div></div>`;
+  document.querySelectorAll('[data-mcat]').forEach((b) => b.addEventListener('click', () => { musikCat = b.dataset.mcat; renderMusik(); }));
+  $('#m-go').onclick = async () => {
+    const q = $('#m-q').value.trim();
+    if (!q) return;
+    musikCat = 'suche';
+    renderMusikList('Suche: ' + q, 'suche', q);
+  };
+  await renderMusikList();
+}
+
+async function renderMusikList(titel, cat, arg) {
+  const h = $('#musik-h3');
+  if (h) h.textContent = titel || catLabel();
+  const list = $('#musik-list');
+  if (!list) return;
+  list.innerHTML = '<div class="muted">Lade …</div>';
+
+  if (cat === 'kategorien' || (!cat && musikCat === 'kategorien')) {
+    const stats = await api('/api/library/status', {}, 10000).catch(() => ({ tracks: 0 }));
+    musikRows([
+      { _titel: 'Interpreten', _unter: 'nach Interpreten stöbern', _key: 'artists', _oeff: '▸' },
+      { _titel: 'Alben', _unter: 'alle Alben', _key: 'albums', _oeff: '▸' },
+      { _titel: 'Genres', _unter: 'Genres aus Tags + Spotify', _key: 'genres', _oeff: '▸' },
+      { _titel: 'Jahre', _unter: 'Jahrzehnte', _key: 'decades', _oeff: '▸' },
+      { _titel: 'Playlists', _unter: '.m3u/.pls/.xspf', _key: 'playlists', _oeff: '▸' },
+      { _titel: 'Bibliothek', _unter: (stats.tracks || 0) + ' Titel · ' + (stats.genres || 0) + ' Genres', _key: 'all', _oeff: '▸' },
+    ], (k) => { musikCat = k; renderMusikList(catLabel(k), k); });
+    return;
+  }
+
+  let rows = [];
+  if (cat === 'artists') {
+    const d = await api('/api/library/artists', {}, 12000).catch(() => null);
+    rows = (d && d.artists || []).slice(0, 300).map((a) => ({ _titel: a.name, _unter: a.count + ' Titel', _key: a.name, _oeff: 'Alben ▸' }));
+    musikRows(rows, (name) => {
+      renderMusikList('Alben: ' + name, 'artist-albums', name);
+    });
+  } else if (cat === 'artist-albums') {
+    const d = await api('/api/library/albums', {}, 12000).catch(() => null);
+    const mine = (d && d.albums || []).filter((a) => (a.artist || '').toLowerCase() === String(arg).toLowerCase());
+    rows = mine.map((a) => ({ _titel: a.album, _unter: a.artist + (a.year ? ' · ' + a.year : '') + ' · ' + a.count + ' Titel', _key: a.artist + ' — ' + a.album, _oeff: 'Titel ▸' }));
+    musikRows(rows, (key) => {
+      const parts = key.split(' — ');
+      renderMusikList('Album: ' + parts[1], 'tracks', 'artist=' + encodeURIComponent(parts[0]) + '&album=' + encodeURIComponent(parts[1]));
+    });
+  } else if (cat === 'tracks' || cat === 'artist-albums-tracks') {
+    const d = await api('/api/library/tracks?' + arg + '&limit=500', {}, 12000).catch(() => null);
+    forListTracks(d, titel);
+  } else if (cat === 'albums') {
+    const d = await api('/api/library/albums', {}, 12000).catch(() => null);
+    rows = (d && d.albums || []).slice(0, 400).map((a) => ({ _titel: a.album, _unter: a.artist + (a.year ? ' · ' + a.year : ''), _key: a.artist + ' — ' + a.album, _oeff: 'Titel ▸' }));
+    musikRows(rows, (key) => {
+      const parts = key.split(' — ');
+      renderMusikList('Album: ' + parts[1], 'tracks', 'artist=' + encodeURIComponent(parts[0]) + '&album=' + encodeURIComponent(parts[1]));
+    });
+  } else if (cat === 'genres') {
+    const d = await api('/api/library/genres', {}, 12000).catch(() => null);
+    rows = (d && d.genres || []).map((g) => ({ _titel: g.name, _unter: g.count + ' Titel', _key: g.name, _oeff: 'Titel ▸' }));
+    musikRows(rows, (name) => renderMusikList('Genre: ' + name, 'tracks', 'genre=' + encodeURIComponent(name)));
+  } else if (cat === 'decades') {
+    const d = await api('/api/library/decades', {}, 12000).catch(() => null);
+    const dec = (d && d.decades || []).map((x) => ({ _titel: x.name, _unter: x.count + ' Titel', _key: parseInt(x.name, 10), _oeff: 'Titel ▸' }));
+    musikRows(dec, (dnum) => renderMusikList(dnum + 'er', 'tracks', 'decade=' + dnum));
+  } else if (cat === 'playlists') {
+    const d = await api('/api/library/playlists', {}, 12000).catch(() => null);
+    rows = (d && d.playlists || []).map((pl) => ({ _titel: pl.name, _unter: pl.count + ' Titel', _key: pl.file, _oeff: 'Titel ▸' }));
+    musikRows(rows, (file) => renderMusikList('Playlist: ' + file, 'plist', file));
+  } else if (cat === 'plist') {
+    const d = await api('/api/library/playlist?file=' + encodeURIComponent(arg), {}, 20000).catch(() => null);
+    forListTracks({ tracks: (d && d.tracks) || [] }, titel);
+  } else if (cat === 'suche') {
+    const d = await api('/api/library/search?q=' + encodeURIComponent(arg) + '&limit=300', {}, 15000).catch(() => null);
+    forListTracks(d, titel);
+  } else {
+    const d = await api('/api/library/tracks?limit=500', {}, 12000).catch(() => null);
+    forListTracks(d, 'Bibliothek');
+  }
+}
+
+async function forListTracks(d, titel) {
+  const tracks = (d && d.tracks) || [];
+  $$2('#musik-h3').textContent = (titel || '') + ' · ' + (d && d.total ? d.total + ' Titel' : tracks.length) + (tracks.length ? ' — ▶ spielt den Titel' : '');
+  const rows = tracks.map((t) => ({
+    _titel: t.name || t.title || t.path.split('/').pop(),
+    _unter: (t.artist || '') + (t.album ? ' · ' + t.album : '') + (t.year ? ' · ' + t.year : ''),
+    _play: t.path, _key: t.path,
+  }));
+  const list = $('#musik-list');
+  list.innerHTML = rows.length
+    ? rows.map((x) => `
+      <div class="li" style="cursor:pointer">
+        <div><b>${escSafe(x._titel)}</b><div class="muted">${escSafe(x._unter)}</div></div>
+        <button class="primary" data-tplay="${escSafe(x._play)}" data-tname="${escSafe(x._titel)}">▶</button>
+      </div>`).join('')
+    : '<div class="muted">Nichts gefunden.</div>';
+  list.querySelectorAll('[data-tplay]').forEach((b) => b.addEventListener('click', () => musikPlay(b.dataset.tplay, b.dataset.tname)));
+}
+
+function catLabel() { return 'Musik-Bibliothek'; }
+function escSafe(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function $$2(sel) { return document.querySelector(sel); }
 
 /* ── Radio: Stationen (Suche über Name/Genre) + play + GEMEINSAME Favoriten ── */
 async function renderRadio() {
