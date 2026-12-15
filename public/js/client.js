@@ -2384,11 +2384,10 @@
     const radioRowClick = (e) => {
       const unfav = e.target.closest('[data-unfav]');
       if (unfav) {
-        const idx = state.favs.findIndex((f) => f.id === unfav.dataset.unfav);
-        if (idx >= 0) state.favs.splice(idx, 1);
-        saveFavs();
-        renderRadio(state.radioItems || state.stations);
-        renderFavs();
+        // Favorit über die GEMEINSAME Box-Liste entfernen (Display + PC teilen sie)
+        api('/api/radio/favs/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: unfav.dataset.unfav }) })
+          .then((d) => { state.favs = d.favs || []; cacheFavsLocal(); renderFavs(); })
+          .catch((e) => toast(String(e.message || e).slice(0, 80), 'err'));
         return;
       }
       const star = e.target.closest('[data-fav]');
