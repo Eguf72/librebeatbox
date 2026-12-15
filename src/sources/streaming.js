@@ -614,8 +614,25 @@ class StreamingSource extends EventEmitter {
       if (!context && positionMs > 0) playBody.position = positionMs;
       await this._goApi('/player/play', playBody, 5000);
       this._markProvenPremium();
+      this._pauseOthersIfPlaying();   // Spotify-Semantik: nur EINE Box plays — andere aktive Geräte pausieren
       return true;
     } catch (e) { /* Box-Speaker nicht erreichbar → Web-API-Kaskade (Stufe 2) */ }
+
+  /** Andere AKTIVE Connect-Geräte des Kontos anhalten — die eigene Box spielt, sonst niemand. */
+  async _pauseOthersIfPlaying() {
+    try {
+      let ownId = null;
+      try { ownId = (await this._goApi('/status', undefined, 4000)).device_id || null; } catch (e) {}
+      const data = await this._api('/me/player/devices', { timeout: 8000 });
+      const others = (data.devices || []).filter((d) => d.is_active && d.id !== ownId);
+      for (const d of others) {
+        try {
+          await this._api('/me/player/pause?device_id=' + encodeURIComponent(d.id), { method: 'PUT' });
+          console.log('⏸️ Anderes Spotify-Gerät pausiert: ' + (d.name || d.id));
+        } catch (e) { /* Gerät evtl. schon weg */ }
+      }
+    } catch (e) { /* Web-API nicht verbunden — egal, lokale Wiedergabe läuft */ }
+  }
 
     // Web-API braucht es nur noch für Ausgabe auf ANDERE Geräte
     this.requireConn();
