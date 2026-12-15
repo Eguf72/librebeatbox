@@ -326,9 +326,14 @@ async function renderRadio() {
 
   async function refreshFavs() {
     try { favs = (await api('/api/radio/favs', {}, 12000)).favs || []; } catch (e) { favs = []; }
-    kvPaint('kv-favs', favs.length
-      ? favs.map((f) => [f.name, `<button data-favgone="${esc(f.id)}" style="padding:4px 12px">Entfernen</button>`])
-      : [['Favoriten', 'noch keine — ☆ in den Suchergebnissen']]);
+    const el = $('#kv-favs');
+    if (el) el.innerHTML = favs.length
+      ? favs.map((f) => `
+        <div class="li" style="display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:8px">
+          <div><b>${esc(f.name)}</b><div class="muted">${esc(String(f.tags || f.tag || '').split(',').slice(0, 2).join(' · '))}</div></div>
+          <button class="warn" data-favgone="${esc(f.id)}" style="padding:4px 12px">Entfernen</button>
+        </div>`).join('')
+      : '<div class="muted">Noch keine Favoriten — ☆ in den Suchergebnissen.</div>';
     document.querySelectorAll('[data-favgone]').forEach((b) => b.addEventListener('click', async () => {
       try { await api('/api/radio/favs/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.favgone }) }); renderRadio(); }
       catch (e) { toast(e.message, 'err'); }
@@ -349,7 +354,7 @@ async function renderRadio() {
     $('#r-list').innerHTML = stations.length
       ? stations.map((x) => `
         <div class="li" data-rplay="${esc(x.id)}" data-rname="${esc(x.name || '')}">
-          <div><b>${esc(x.name || 'Station')}</b><div class="muted">${esc((x.tag || '').split(',').slice(0, 2).join(' · '))}${x.bitrate ? ' · ' + esc(x.bitrate) + ' kbps' : ''}</div></div>
+          <div><b>${esc(x.name || 'Station')}</b><div class="muted">${esc(String(x.tags || x.tag || '').split(',').slice(0, 2).join(' · '))}${x.bitrate ? ' · ' + esc(x.bitrate) + ' kbps' : ''}</div></div>
           <div class="btns">
             <button data-rfav="${esc(x.id)}" title="Favorit">${favIds.has(String(x.id)) ? '★' : '☆'}</button>
             <button>▸ Spielen</button>
