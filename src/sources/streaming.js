@@ -581,7 +581,7 @@ class StreamingSource extends EventEmitter {
 
   /** go-librespot (Box-Speaker) — lokale API :3680. Direkt auf der Box abspielen:
    *  keine Web-API-Geräteliste, keine offenen Spotify-Apps. */
-  _goUrl(p) { return 'http://127.0.0.1:3680' + p; }
+  _goUrl(p) { return 'http://localhost:3680' + p; }   // dual-stack-sicher (go-librespot bindet 'localhost')
   async _goApi(p, body, ms) {
     const r = await fetch(this._goUrl(p), {
       method: body === undefined ? 'GET' : 'POST',
@@ -634,7 +634,7 @@ class StreamingSource extends EventEmitter {
         target = await this._resolveTarget();
         if (!target) {
           if (attempt === 4) {
-            throw new Error('Kein Spotify-Gerät verfügbar — Spotify-App am Handy/PC öffnen (dann erneut antippen) oder auf der Box spotifyd installieren: sudo bash /tmp/lbb-install.sh --spotifyd');
+            throw new Error('Kein Ausgabegerät: Spotify-Speaker-Dienst der Box nicht erreichbar (Einstellungen → Spotify, dort automatisch einrichten lassen) — oder Spotify-App am Handy/PC öffnen (dann erneut antippen).');
           }
           await sleep(600);
           continue;
