@@ -777,6 +777,12 @@ async function renderInfo() {
   kvPaint('kv-a', [['Anwendung', (cfg && cfg.app && cfg.app.name) || 'LibreBeatbox'], ['Plattform', (cfg && cfg.app && cfg.app.platform) || '—'], ['Node', (cfg && cfg.server && cfg.server.nodeVersion) || '—']]);
 }
 
+/* ── Stand-Anzeige in der Sidebar (welcher Build lebt) ── */
+api('/api/config/version', {}, 15000).then((v) => {
+  const el = $('#pc-build');
+  if (el) el.textContent = 'Stand: ' + (v.build || '?') + (v.updateAvailable ? ' · Update bereit' : '');
+}).catch(() => {});
+
 /* ── Gesundheit in der Sidebar ── */
 setInterval(() => {
   api('/api/health', {}, 4000).then(() => { $('#healthDot').style.background = '#1c9b57'; }).catch(() => { $('#healthDot').style.background = '#d3374b'; });
