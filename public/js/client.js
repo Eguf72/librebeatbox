@@ -1127,10 +1127,23 @@
           const ib = $('#btn-connect-install');
           if (ib) ib.addEventListener('click', () => {
             ib.disabled = true;
-            ib.textContent = 'installiere — Box startet kurz neu …';
-            state.connectInstalling = true;
-            api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-              .catch((e) => toast(String(e.message || e).slice(0, 90), 'err'));
+            ib.textContent = 'installiere — bis zu 2 Min …';
+            api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((e) => toast(String(e.message || e).slice(0, 90), 'err'));
+            let n = 0;
+            const poll = setInterval(() => {
+              n++;
+              api('/api/config/connect-status', {}, 10000).then((d) => {
+                if (d.service) {
+                  clearInterval(poll);
+                  loadConnectStatus();
+                  toast('Spotify-Connect installiert ✓');
+                } else if (n > 30) {
+                  clearInterval(poll);
+                  ib.disabled = false; ib.textContent = '⚙ Spotify-Speaker automatisch einrichten';
+                  loadConnectStatus();
+                }
+              }).catch(() => {});
+            }, 5000);
           });
         } else if (d.serviceDead) {
           hint.innerHTML = '<b style="color:#ff8fa6">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; margin-top:6px; font-size:11.5px; white-space:pre-wrap">' + esc(String(d.connectLog || '')) + '</code>';
@@ -1138,6 +1151,22 @@
       }
       const rr = $('#btn-connect-restart');
       if (rr) rr.classList.toggle('hidden', !!d.bound || !!d.needsInstaller);
+      api('/api/config/connect-settings', {}, 8000).then((cs) => {
+        const cn = $('#connect-name'); if (cn && !cn.value) cn.value = cs.name || '';
+        const cb = $('#connect-bitrate'); if (cb) cb.value = cs.bitrate || 'auto';
+      }).catch(() => {});
+      const csBtn = $('#btn-connect-settings');
+      if (csBtn && !csBtn.dataset.wired) {
+        csBtn.dataset.wired = '1';
+        csBtn.addEventListener('click', () => {
+          const nm = ($('#connect-name') || {}).value || '';
+          const br = ($('#connect-bitrate') || {}).value || 'auto';
+          if (!nm.trim()) { toast('Geräte-Name eintragen', 'err'); return; }
+          api('/api/config/connect-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm.trim(), bitrate: br }) }, 20000)
+            .then(() => toast('Name/Bitrate übernommen ✓ (Dienst neu gestartet)'))
+            .catch((e) => toast(String(e.message || e).slice(0, 80), 'err'));
+        });
+      }
     } catch (e) { /* Status-Runde fehlerhaft → nächstes Öffnen */ }
   }
 

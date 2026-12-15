@@ -165,11 +165,42 @@ router.get('/connect-status', async (req, res) => {
 // POST /api/config/connect-install — fehlender Speaker-Dienst wird AUTOMATISCH nachgeholt
 // (über denselben sudoers-Helper librebeatbox-update: Code-Zug + Komponenten-Nachholgarantie)
 router.post('/connect-install', (req, res) => {
+  // SOFORT antworten — der Helfer läuft im Hintergrund (git fetch + Download + Unit + Neustart)
   require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-update', { timeout: 300000 }, (e, so) => {
-    const out = String(so || '').trim().slice(0, 400);
-    console.log('🔊 Spotify-Speaker Selbstinstallation:', out);
-    const ok = /Spotify-Speaker installiert \u2713|Spotify-Speaker: bereits installiert/.test(out);
-    res.json({ status: e ? 'error' : (ok ? 'success' : 'error'), message: e ? String(e.message || e).slice(0, 160) : out });
+    console.log('🔊 Spotify-Speaker Selbstinstall:', String(so || '').trim().slice(0, 300));
+  });
+  res.json({ status: 'success', message: 'Selbstinstallation läuft — Status folgt automatisch (bis zu 2 Min).' });
+});
+
+// ── go-librespot: Geräte-Namen + Bitrate einstellen ──
+const GOLR_CONF = () => path.join(__dirname, '..', '..', 'data', 'go-librespot', 'config.yml');
+
+router.get('/connect-settings', (req, res) => {
+  let name = 'LibreBeatbox Speaker', bitrate = 'auto';
+  try {
+    const c = fs.readFileSync(GOLR_CONF(), 'utf8');
+    const n = c.match(/^device_name:\s*"?([^"\n]*)"?.*$/m); if (n) name = n[1].trim();
+    const b = c.match(/^bitrate:\s*(\d+)/m); if (b) bitrate = b[1];
+  } catch (e) { /* noch nicht installiert */ }
+  res.json({ status: 'success', name, bitrate });
+});
+
+router.post('/connect-settings', (req, res) => {
+  const name = String(req.body.name || '').replace(/[\r\n"\\]/g, '').trim().slice(0, 48);
+  const bitrate = String(req.body.bitrate || 'auto').trim();
+  if (!name) return res.status(400).json({ status: 'error', message: 'Name fehlt' });
+  try {
+    let c = '';
+    try { c = fs.readFileSync(GOLR_CONF(), 'utf8'); } catch (e) { c = ''; }
+    if (!c) c = 'log_level: info\ndevice_name: "LibreBeatbox Speaker"\nzeroconf_enabled: false\ncredentials:\n  type: device_auth\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\n';
+    c = c.split('\n').filter((l) => !/^\s*device_name:/.test(l) && !/^\s*bitrate:/.test(l)).join('\n');
+    c = 'device_name: "' + name + '"\n' + c;
+    if (bitrate !== 'auto' && ['96', '160', '320'].includes(bitrate)) c = c.replace(/^(\s*audio_device:.*)$/m, '$1\nbitrate: ' + bitrate);
+    fs.writeFileSync(GOLR_CONF(), c.endsWith('\n') ? c : c + '\n');
+  } catch (e) { return res.status(500).json({ status: 'error', message: 'Konfig nicht schreibbar: ' + e.message }); }
+  require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 20000 }, (e, so) => {
+    const active = String(so || '').trim() === 'active';
+    res.json({ status: active ? 'success' : 'error', message: active ? 'Name/Bitrate übernommen ✓ (Dienst neu gestartet)' : 'Dienst neustart fehlgeschlagen — Zeilenspeicher: journalctl -u librebeatbox-connect' });
   });
 });
 

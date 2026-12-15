@@ -579,9 +579,22 @@ class StreamingSource extends EventEmitter {
     };
   }
 
-  async play({ uri, playlistId, albumId, contextUri, deviceId, positionMs = 0 } = {}) {
-    this.requireConn();
+  /** go-librespot (Box-Speaker) — lokale API :3680. Direkt auf der Box abspielen:
+   *  keine Web-API-Geräteliste, keine offenen Spotify-Apps. */
+  _goUrl(p) { return 'http://127.0.0.1:3680' + p; }
+  async _goApi(p, body, ms) {
+    const r = await fetch(this._goUrl(p), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(ms || 6000),
+    });
+    if (!r.ok) throw new Error('go-librespot ' + r.status);
+    if (r.status === 204) return {};
+    return r.json().catch(() => ({}));
+  }
 
+  async play({ uri, playlistId, albumId, contextUri, deviceId, positionMs = 0 } = {}) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // Kontext-Playback (Album/Playlist direkt) hat Vorrang vor Einzel-URI
     const context = contextUri
@@ -594,6 +607,18 @@ class StreamingSource extends EventEmitter {
         if (positionMs > 0) b.position_ms = positionMs; // position_ms:0 weglassen
         return b;
       })();
+
+    // ── 1) BOX-SPEAKER DIREKT — Titel laufen IMMER auf der Box (Stufe 1) ──
+    try {
+      const playBody = context ? { uri: context } : { uri };
+      if (!context && positionMs > 0) playBody.position = positionMs;
+      await this._goApi('/player/play', playBody, 5000);
+      this._markProvenPremium();
+      return true;
+    } catch (e) { /* Box-Speaker nicht erreichbar → Web-API-Kaskade (Stufe 2) */ }
+
+    // Web-API braucht es nur noch für Ausgabe auf ANDERE Geräte
+    this.requireConn();
 
     /** Bewährte Muster beispotifyd/Connect-Geräten (Restriction violated umgehen):
      *  A: Direkt-Play mit device_id (Geräte-Sync-Zufall)
@@ -657,6 +682,15 @@ class StreamingSource extends EventEmitter {
 
   /** Steuerbefehl → wirft bei 404 (kein aktives Gerät) einmalig mit Auto-Ziel nachgeschickt */
   async _ctrl(p, { method = 'PUT' } = {}) {
+    // 1) Box-Speaker lokal (go-librespot) — Steuerung ohne Web-API
+    if (p === '/me/player/pause')    { try { await this._goApi('/player/pause', null, 5000); return true; } catch (e) {} }
+    if (p === '/me/player/play')     { try { await this._goApi('/player/resume', null, 5000); return true; } catch (e) {} }
+    if (p === '/me/player/next')     { try { await this._goApi('/player/next', null, 5000); return true; } catch (e) {} }
+    if (p === '/me/player/previous') { try { await this._goApi('/player/prev', null, 5000); return true; } catch (e) {} }
+    if (p.startsWith('/me/player/seek')) {
+      const msn = Math.round(parseInt(p.split('position_ms=')[1], 10) || 0);
+      try { await this._goApi('/player/seek', { position: msn }, 5000); return true; } catch (e) {}
+    }
     this.requireConn();
     try {
       await this._api(p, { method });
@@ -677,8 +711,9 @@ class StreamingSource extends EventEmitter {
   async previous() { await this._ctrl('/me/player/previous', { method: 'POST' }); return true; }
   async seek(ms) { await this._ctrl(`/me/player/seek?position_ms=${Math.round(ms)}`); return true; }
   async volume(v) {
-    this.requireConn();
-    await this._ctrl(`/me/player/volume?volume_percent=${Math.round(Math.max(0, Math.min(100, v)))}`);
+    const pct = Math.round(Math.max(0, Math.min(100, v)));
+    try { await this._goApi('/player/volume', { volume: pct }, 5000); return true; } catch (e) { /* lokal nicht da */ }
+    await this._ctrl(`/me/player/volume?volume_percent=${pct}`);
     return true;
   }
 

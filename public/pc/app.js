@@ -160,6 +160,15 @@ async function renderSpotify() {
     </div>
     <div class="card"><h3>Spotify-Speaker der Box — Kopplung per Code</h3>
       <div class="kv" id="kv-spd"></div>
+      <div class="row">
+        <label style="min-width:110px">Geräte-Name</label><input type="text" id="connect-name">
+        <label style="min-width:70px">Bitrate</label>
+        <select id="connect-bitrate">
+          <option value="auto">Auto</option><option value="96">96 kbps</option>
+          <option value="160">160 kbps</option><option value="320">320 kbps</option>
+        </select>
+        <button id="btn-connect-settings" class="primary">Übernehmen</button>
+      </div>
       <div class="row" style="align-items:center">
         <span style="font-size:26px; font-weight:800; letter-spacing:3px" id="connect-code">—</span>
         <a id="connect-open" href="https://www.spotify.com/pair/" target="_blank"><button class="primary">Bestätigung öffnen (Code ist meist enthalten)</button></a>
@@ -209,6 +218,17 @@ async function renderSpotify() {
   api('/api/config/connect-status', {}, 12000).then((d) => {
     kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')]]);
     $('#connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
+    api('/api/config/connect-settings', {}, 8000).then((cs) => {
+      const cn = $('#connect-name'); if (cn && !cn.value) cn.value = cs.name || '';
+      const cb = $('#connect-bitrate'); if (cb) cb.value = cs.bitrate || 'auto';
+    }).catch(() => {});
+    const csBtn = $('#btn-connect-settings');
+    if (csBtn) csBtn.onclick = async () => {
+      try {
+        await api('/api/config/connect-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#connect-name').value.trim(), bitrate: $('#connect-bitrate').value }) }, 20000);
+        toast('Name/Bitrate übernommen ✓ (Dienst neu gestartet)');
+      } catch (err) { toast(err.message, 'err'); }
+    };
     $('#btn-connect-restart').classList.toggle('hidden', !!d.bound || !!d.needsInstaller);
     const openA = $('#connect-open');
     if (d.approvalUrl) { $('#connect-open').setAttribute('href', d.approvalUrl); $('#connect-open').classList.remove('hidden'); } else { $('#connect-open').classList.add('hidden'); }
@@ -220,12 +240,21 @@ async function renderSpotify() {
         const ib = document.getElementById('btn-connect-install');
         if (ib) ib.onclick = async () => {
           ib.disabled = true; ib.textContent = 'installiere — Box startet kurz neu …';
-          try { await api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }); toast('Eingerichtet ✓ — nach dem Neustart kommt hier der Kopplungscode'); setTimeout(() => renderSpotify(), 2000); }
-          catch (err) { toast(err.message, 'err'); ib.disabled = false; }
+          await api('/api/config/connect-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }).catch((err) => toast(err.message, 'err'));
+          let n = 0;
+          const t = setInterval(() => {
+            n++;
+            api('/api/config/connect-status', {}, 10000).then((d2) => {
+              if (d2.service) { clearInterval(t); renderSpotify(); toast('Spotify-Connect installiert ✓'); }
+              else if (n > 30) { clearInterval(t); ib.disabled = false; ib.textContent = '⚙ Spotify-Speaker automatisch einrichten'; }
+            }).catch(() => {});
+          }, 5000);
         };
-      } else if (d.serviceDead)
-        ? '<b style="color:#c33">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; white-space:pre-wrap; font-size:12px">' + esc(String(d.connectLog || '')) + '</code>'
-        : (d.hint || '');
+      } else if (d.serviceDead) {
+        hint.innerHTML = '<b style="color:#c33">Dienst startet nicht</b> — Startgrund (Journal):<br><code style="display:block; white-space:pre-wrap; font-size:12px">' + esc(String(d.connectLog || '')) + '</code>';
+      } else {
+        hint.innerHTML = d.hint || '';
+      }
     }
   }).catch(() => {});
   $('#btn-connect-restart').onclick = async () => {

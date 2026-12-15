@@ -472,6 +472,17 @@
               <div class="kv-list" id="spd-info">Lade…</div>
               <div class="settings-group" style="margin-top:10px">
                 <div class="settings-row-inline">
+                  <span>Geräte-Name</span>
+                  <input id="connect-name" type="text" placeholder="LibreBeatbox Speaker">
+                  <select id="connect-bitrate" class="sel">
+                    <option value="auto">Auto</option>
+                    <option value="96">96 kbps</option>
+                    <option value="160">160 kbps</option>
+                    <option value="320">320 kbps</option>
+                  </select>
+                  <button id="btn-connect-settings" class="chip">Übernehmen</button>
+                </div>
+                <div class="settings-row-inline">
                   <span class="readout" style="font-size:22px; font-weight:800; letter-spacing:2px" id="connect-code">—</span>
                   <button id="btn-connect-open" class="chip chip-primary">spotify.com/pair öffnen</button>
                   <button id="btn-connect-restart" class="chip">Neuen Code</button>
