@@ -2658,6 +2658,12 @@
       if (el) el.addEventListener('focusin', () => oskOpen(el));
     });
 
+    // OSK für die NEUEN Eingabefelder (Spotify-Speaker-Name · WLAN-Passwort)
+    ['#connect-name', '#wifi-psk'].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener('focusin', () => oskOpen(el));
+    });
+
     // ── Spotify ──
     $('#sp-login-btn').addEventListener('click', async () => {
       try {
