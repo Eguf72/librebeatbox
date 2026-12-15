@@ -5,6 +5,18 @@
 
 const express = require('express');
 const router = express.Router();
+const fs = require('fs');
+const path = require('path');
+
+// ── Gemeinsame Radio-Favoriten (data/radio-favs.json — Display + PC teilen eine Liste) ──
+const FAVS_PATH = () => path.join(__dirname, '..', '..', 'data', 'radio-favs.json');
+function readFavs() {
+  try { const j = JSON.parse(fs.readFileSync(FAVS_PATH(), 'utf8')); return Array.isArray(j) ? j : []; } catch (e) { return []; }
+}
+function writeFavs(list) {
+  fs.mkdirSync(path.dirname(FAVS_PATH()), { recursive: true });
+  fs.writeFileSync(FAVS_PATH(), JSON.stringify(list, null, 2));
+}
 
 // Singleton SourcesManager instance
 const SourcesManager = require('../sources/sources');
@@ -46,6 +58,52 @@ router.post('/fetch', async (req, res) => {
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }
+});
+
+// GET /api/radio/favs — die gemeinsame Favoritenliste
+router.get('/favs', (req, res) => {
+  res.json({ status: 'success', favs: readFavs() });
+});
+
+// POST /api/radio/favs/add {id,name,url,tag,category,country,bitrate,favicon}
+router.post('/favs/add', (req, res) => {
+  const st = req.body || {};
+  if (!st.id || !st.url) return res.status(400).json({ status: 'error', message: 'Station ohne ID/URL' });
+  const favs = readFavs();
+  if (!favs.some((f) => String(f.id) === String(st.id))) {
+    favs.unshift({
+      id: st.id, name: st.name || 'Station', url: st.url,
+      tag: st.tag, category: st.category, country: st.country, bitrate: st.bitrate, favicon: st.favicon,
+    });
+    writeFavs(favs);
+  }
+  res.json({ status: 'success', favs });
+});
+
+// POST /api/radio/favs/remove {id}
+router.post('/favs/remove', (req, res) => {
+  const id = String((req.body || {}).id || '');
+  const favs = readFavs().filter((f) => String(f.id) !== id);
+  writeFavs(favs);
+  res.json({ status: 'success', favs });
+});
+
+// POST /api/radio/favs/import {stations:[…]} — Migration aus dem Kiosk-Browserspeicher (einmalig)
+router.post('/favs/import', (req, res) => {
+  const incoming = Array.isArray((req.body || {}).stations) ? req.body.stations : [];
+  const favs = readFavs();
+  let added = 0;
+  for (const st of incoming) {
+    if (st && st.id && st.url && !favs.some((f) => String(f.id) === String(st.id))) {
+      favs.push({
+        id: st.id, name: st.name || 'Station', url: st.url,
+        tag: st.tag, category: st.category, country: st.country, bitrate: st.bitrate, favicon: st.favicon,
+      });
+      added++;
+    }
+  }
+  if (added) writeFavs(favs);
+  res.json({ status: 'success', imported: added, favs });
 });
 
 // GET /api/radio/search - Stationen suchen (q = Name, tag = Genre)

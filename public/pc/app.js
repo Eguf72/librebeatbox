@@ -142,9 +142,62 @@ async function renderPlayback() {
   }
 }
 
-/* ── Radio: Stationen (Suche über Name/Genre) + play ── */
+/* ── Radio: Stationen (Suche über Name/Genre) + play + GEMEINSAME Favoriten ── */
 async function renderRadio() {
+  let favs = [];
+  let currentStations = [];
+
+  async function refreshFavs() {
+    try { favs = (await api('/api/radio/favs', {}, 12000)).favs || []; } catch (e) { favs = []; }
+    kvPaint('kv-favs', favs.length
+      ? favs.map((f) => [f.name, `<button data-favgone="${esc(f.id)}" style="padding:4px 12px">Entfernen</button>`])
+      : [['Favoriten', 'noch keine — ☆ in den Suchergebnissen']]);
+    document.querySelectorAll('[data-favgone]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api('/api/radio/favs/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.favgone }) }); renderRadio(); }
+      catch (e) { toast(e.message, 'err'); }
+    }));
+  }
+
+  async function favToggle(st) {
+    const isFavv = favs.some((f) => String(f.id) === String(st.id));
+    const url = isFavv ? '/api/radio/favs/remove' : '/api/radio/favs/add';
+    const body = isFavv ? { id: st.id } : st;
+    try { const d = await api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); favs = d.favs || []; radioList(currentStations); }
+    catch (e) { toast(e.message, 'err'); }
+  }
+
+  function radioList(stations) {
+    const favIds = new Set(favs.map((f) => String(f.id)));
+    $('#r-count').textContent = stations.length + ' Stationen';
+    $('#r-list').innerHTML = stations.length
+      ? stations.map((x) => `
+        <div class="li" data-rplay="${esc(x.id)}" data-rname="${esc(x.name || '')}">
+          <div><b>${esc(x.name || 'Station')}</b><div class="muted">${esc((x.tag || '').split(',').slice(0, 2).join(' · '))}${x.bitrate ? ' · ' + esc(x.bitrate) + ' kbps' : ''}</div></div>
+          <div class="btns">
+            <button data-rfav="${esc(x.id)}" title="Favorit">${favIds.has(String(x.id)) ? '★' : '☆'}</button>
+            <button>▸ Spielen</button>
+          </div>
+        </div>`).join('')
+      : '<div class="muted">Keine Stationen.</div>';
+    $('#r-list').querySelectorAll('.li').forEach((li) => {
+      li.querySelector('[data-rfav]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const st = stations.find((x) => String(x.id) === String(e.target.closest('[data-rfav]').dataset.rfav));
+        if (st) favToggle(st);
+      });
+      li.addEventListener('click', async () => {
+        try {
+          await api('/api/radio/play/' + encodeURIComponent(li.dataset.rplay), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          toast('Radio: ' + (li.dataset.rname || 'Station') + ' — läuft auf der Box');
+        } catch (e) { toast(e.message, 'err'); }
+      });
+    });
+  }
+
   $('#area').innerHTML = `
+    <div class="card"><h3>Favoriten (Display + PC teilen diese Liste)</h3>
+      <div class="kv" id="kv-favs"></div>
+    </div>
     <div class="card"><h3>Radio suchen</h3>
       <div class="row">
         <input type="text" id="r-q" placeholder="Name …" style="min-width:180px">
@@ -158,36 +211,26 @@ async function renderRadio() {
   $('#r-search').onclick = () => radioSearch();
   $('#r-fetch').onclick = async () => {
     $('#r-count').textContent = 'hole …';
-    try { const d = await api('/api/radio/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 45000); radioList(d.stations || []); }
+    try { const d = await api('/api/radio/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 45000); currentStations = d.stations || []; radioList(currentStations); }
     catch (e) { toast(e.message, 'err'); $('#r-count').textContent = ''; }
   };
-  radioSearch();
-}
-
-function radioList(stations) {
-  $('#r-count').textContent = stations.length + ' Stationen';
-  $('#r-list').innerHTML = stations.length
-    ? stations.map((x) => `
-        <div class="li" data-rplay="${esc(x.id)}" data-rname="${esc(x.name || '')}">
-          <div><b>${esc(x.name || 'Station')}</b><div class="muted">${esc((x.tag || '').split(',').slice(0, 2).join(' · '))}${x.bitrate ? ' · ' + esc(x.bitrate) + ' kbps' : ''}</div></div>
-          <button>▸ Spielen</button>
-        </div>`).join('')
-    : '<div class="muted">Keine Stationen.</div>';
-  $('#r-list').querySelectorAll('.li').forEach((li) => li.addEventListener('click', async () => {
-    try {
-      await api('/api/radio/play/' + encodeURIComponent(li.dataset.rplay), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      toast('Radio: ' + (li.dataset.rname || 'Station') + ' — läuft auf der Box');
-    } catch (e) { toast(e.message, 'err'); }
-  }));
+  await refreshFavs();
+  await radioSearch();
 }
 
 async function radioSearch() {
   const q = $('#r-q').value.trim(), tag = $('#r-tag').value.trim();
-  if (!q && !tag) { radioList((await api('/api/radio/stations', {}, 12000)).stations || []); return; }
+  if (!q && !tag) {
+    const src = await api('/api/radio/stations', {}, 12000).catch(() => null);
+    currentStations = (src && src.stations) || [];
+    radioList(currentStations);
+    return;
+  }
   $('#r-count').textContent = 'suche …';
   try {
     const d = await api('/api/radio/search?q=' + encodeURIComponent(q) + '&tag=' + encodeURIComponent(tag) + '&limit=80', {}, 30000);
-    radioList(d.stations || []);
+    currentStations = d.stations || [];
+    radioList(currentStations);
   } catch (e) { toast(e.message, 'err'); $('#r-count').textContent = ''; }
 }
 

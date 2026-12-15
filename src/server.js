@@ -186,6 +186,7 @@ if (require.main === module) {
               uri: d.uri,
               durationMs: d.duration || 0,
               format: d.format || '',
+              position: d.position || 0,
               source: 'spotify',
             } : null;
             switch (ev.type) {
@@ -194,6 +195,7 @@ if (require.main === module) {
               case 'paused':  io.emit('trackPaused', { source: 'spotify' }); break;
               case 'stopped': io.emit('trackPaused', { source: 'spotify', stopped: true }); break;
               case 'volume': if ((d.max || 0) > 0) io.emit('volumeChanged', { volume: Math.round(d.value / d.max * 100) }); break;
+              case 'seek': io.emit('spPosition', { position: d.position || 0, duration: d.duration || 0 }); break;
             }
           };
           this.ws.onclose = () => { this.ws = null; setTimeout(() => this.start(), 15000); };   // Daemon-Neustart → neu verbinden
@@ -325,6 +327,7 @@ if (require.main === module) {
   // Home Assistant integration (MQTT) - optional, fails gracefully
   let ha = null;
   try {
+    console.log('BOOT: vor Home-Assistant');
     const HomeAssistantIntegration = require('./homeassistant/index');
     if (typeof HomeAssistantIntegration === 'function') {
       ha = new HomeAssistantIntegration({
@@ -347,6 +350,7 @@ if (require.main === module) {
     console.warn('⚠️ Quellen-Initialisierung fehlgeschlagen:', e.message);
   }
 
+  console.log('BOOT: vor server.listen');
   server.listen(PORT, () => {
     console.log('');
     console.log('🎵 LibreBeatbox v1.0.0');

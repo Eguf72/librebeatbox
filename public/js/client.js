@@ -216,13 +216,22 @@
       state.playStartAt = Date.now();
       // Merge statt Overwrite: {url}-Events vom Server killen nicht die
       // Titel-Info, die die Liste schon gesetzt hat
-      if (msg && msg.track) state.track = Object.assign({}, state.track || {}, msg.track);
+      if (msg && msg.track) {
+        state.track = Object.assign({}, state.track || {}, msg.track);
+        if (typeof msg.track.position === 'number' && state.isPlaying) state.playStartAt = Date.now() - msg.track.position;
+      }
       if (msg && msg.source) state.activeSource = msg.source;
       renderTrackUI();
       if (state.screen === 'player') { renderPlayer(); window._meter && window._meter.setActive(true); }
       updateNPB();
     });
 
+    state.socket.on('spPosition', (p) => {
+      // Box-Speaker-Position: den Laufzeitsollwert auf die echte Position ziehen (Seek-sicher)
+      if (state.track && state.track.source === 'spotify' && state.isPlaying && p) {
+        state.playStartAt = Date.now() - (p.position || 0);
+      }
+    });
     state.socket.on('trackPaused', () => {
       state.isPlaying = false;
       state.playStartAt = null;
@@ -805,36 +814,55 @@
 
   // ════════ INTERNET RADIO ════════
 
-  function loadFavs() {
-    try { const f = JSON.parse(localStorage.getItem('lb.radioFavs') || '[]'); return Array.isArray(f) ? f : []; }
-    catch (e) { return []; }
-  }
-  function saveFavs() {
+  function loadFavs() { return state.favs || []; }                       // Cache — Wahrheit ist die Box (API)
+  function cacheFavsLocal() {
     try { localStorage.setItem('lb.radioFavs', JSON.stringify(state.favs)); } catch (e) {}
   }
   function isFav(id) { return state.favs.some((f) => f.id === id); }
 
+  async function radioFavsSync() {
+    try {
+      let migrated = false;
+      try { migrated = localStorage.getItem('lb.radioFavsMigrated') === '1'; } catch (e) {}
+      if (!migrated) {
+        // Einmal-Migration: Favoriten aus dem Browserspeicher auf die Box bringen
+        const localFavs = (() => { try { return JSON.parse(localStorage.getItem('lb.radioFavs') || '[]'); } catch (e) { return []; } })();
+        if (localFavs.length) {
+          const d = await api('/api/radio/favs/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stations: localFavs }) }, 15000);
+          if (d.imported) toast(d.imported + ' Favoriten auf die Box übernommen ✓');
+        }
+        try { localStorage.setItem('lb.radioFavsMigrated', '1'); } catch (e) {}
+      }
+      const d = await api('/api/radio/favs', {}, 12000);
+      state.favs = d.favs || [];
+      cacheFavsLocal();
+      if (state.radioCat === 'fav') renderFavs();
+    } catch (e) { /* Box nicht erreichbar — Cache bleibt */ }
+  }
+
   function toggleFav(item) {
     const idx = state.favs.findIndex((f) => f.id === item.id);
-    if (idx >= 0) {
-      state.favs.splice(idx, 1);
-      toast('Favorit entfernt');
-    } else {
-      state.favs.unshift({
-        id: item.id, name: item.name, url: item.url,
-        category: item.category, country: item.country, bitrate: item.bitrate,
-      });
-      toast('★ ' + item.name, 'ok');
-    }
-    saveFavs();
-    renderRadio(state.radioItems || state.stations);
-    renderFavs();
+    const payload = idx >= 0 ? { id: item.id } : {
+      id: item.id, name: item.name, url: item.url,
+      tag: item.tag, category: item.category, country: item.country,
+      bitrate: item.bitrate, favicon: item.favicon,
+    };
+    api('/api/radio/favs' + (idx >= 0 ? '/remove' : '/add'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then((d) => {
+        state.favs = d.favs || [];
+        cacheFavsLocal();
+        toast(idx >= 0 ? 'Favorit entfernt' : '★ ' + item.name, 'ok');
+        renderRadio(state.radioItems || state.stations);
+        renderFavs();
+      })
+      .catch((e) => toast(String(e.message || e).slice(0, 80), 'err'));
   }
 
   async function radioOpen() {
     // Kachelmenü ist Start — Inhalte laden erst beim Kachel-Klick
+    radioFavsSync();
     if (state.radioCat !== 'menu') {
-      if (state.radioCat === 'fav') renderFavs();
+      if (state.radioCat === 'fav') { radioFavsSync().then(() => renderFavs()); }
       else if (state.radioCat === 'de') radioCountrySearch();
       else radioSearchTag(state.radioCat);
       return;
@@ -946,7 +974,7 @@
     if (isSearch) {
       $('#radio-list').innerHTML = '<div class="list-hint">Tippe in die Suchbox…</div>';
     } else if (cat === 'fav') {
-      renderFavs();
+      radioFavsSync().then(() => renderFavs());
     } else if (cat === 'de') {
       radioCountrySearch();
     } else {
