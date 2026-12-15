@@ -40,7 +40,7 @@
     localCat: 'menu',    // Lokal-Kachelmenü: 'menu' | all | playlists | genres | folders | search
     setCat: 'menu',      // Einstellungs-Kachelmenü: 'menu' | allgemein | system | netzwerk | spotify | ha | info
     radioQuery: '',      // aktueller Suchtext
-    favs: loadFavs(),    // Favoriten (persistiert)
+    favs: (() => { try { return JSON.parse(localStorage.getItem('lb.radioFavs') || '[]'); } catch (e) { return []; } })(),   // Cache — Wahrheit ist die Box (API)
     sp: { tab: 'menu', viewKey: null, views: {}, playing: false, cur: null },  // Spotify-Mini-State (viewKey = aktueller Ansichtsspeicher)
   };
 
