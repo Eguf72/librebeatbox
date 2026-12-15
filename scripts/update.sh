@@ -103,4 +103,11 @@ else
 fi
 
 systemctl restart librebeatbox
+
+# ── Helfer-Kopien aktualisieren (war sonst vom letzten INSTALLER-Stand) ─────
+# am Ende ausgeführt — der gerade laufende Prozess wird dadurch nicht verändert.
+install -m 0755 /opt/librebeatbox/scripts/update.sh /usr/local/bin/librebeatbox-update 2>/dev/null || true
+install -m 0755 /opt/librebeatbox/scripts/power.sh  /usr/local/bin/librebeatbox-power  2>/dev/null || true
+install -m 0755 /opt/librebeatbox/scripts/wifi.sh   /usr/local/bin/librebeatbox-wifi   2>/dev/null || true
+
 echo "UPDATE OK"
