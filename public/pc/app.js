@@ -39,6 +39,8 @@ const SECTIONS = {
   speicher: { title: 'Speicher & Bibliothek', render: renderStorage },
   netzwerk: { title: 'Netzwerk', render: renderNet },
   info: { title: 'Info & Update', render: renderInfo },
+  gpio: { title: 'GPIO-Taster', hint: 'Taster verdrahten: GPIO-Pin ↔ GND (interne Pull-ups aktiv)', render: renderGpio },
+  ha: { title: 'Home Assistant', hint: 'MQTT-Discovery als media_player', render: renderHa },
 };
 
 function show(sec) {
@@ -187,6 +189,43 @@ async function radioSearch() {
     const d = await api('/api/radio/search?q=' + encodeURIComponent(q) + '&tag=' + encodeURIComponent(tag) + '&limit=80', {}, 30000);
     radioList(d.stations || []);
   } catch (e) { toast(e.message, 'err'); $('#r-count').textContent = ''; }
+}
+
+/* ── GPIO: Taster-Belegung lesen/schreiben (gleiches API wie das Display) ── */
+async function renderGpio() {
+  let d = null;
+  try { d = await api('/api/gpio/config', {}, 10000); } catch (e) { $('#area').innerHTML = '<div class="card"><div class="muted">GPIO-Dienst: ' + esc(e.message || e) + '</div></div>'; return; }
+  const rows = (d.buttons || []).map((b, i) => `
+    <div class="row">
+      <label>GPIO ${esc(b.pin != null ? b.pin : '—')}</label>
+      <select data-gpio-act="${i}">${(d.actions || []).map(([id, label]) => `<option value="${esc(id)}" ${b.action === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
+    </div>`).join('');
+  $('#area').innerHTML = `
+    <div class="card"><h3>Taster-Belegung</h3>
+      <div id="gpio-rows">${rows}</div>
+      <div class="btns" style="margin-top:12px"><button class="primary" id="gpio-save">Speichern</button></div>
+      <p class="muted" style="margin-top:8px">Änderungen übernimmt der GPIO-Dienst automatisch (≤ 2 s).</p>
+    </div>`;
+  $('#gpio-save').onclick = async () => {
+    try {
+      const buttons = (d.buttons || []).map((b, i) => {
+        const sel = $(`[data-gpio-act="${i}"]`);
+        return Object.assign({}, b, { action: sel ? sel.value : b.action });
+      });
+      await api('/api/gpio/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ buttons }) });
+      toast('GPIO-Belegung gespeichert ✓');
+      renderGpio();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+/* ── Home Assistant: Status-Karte ── */
+async function renderHa() {
+  $('#area').innerHTML = '<div class="card"><h3>Home Assistant</h3><div class="kv" id="kv-ha">Lade…</div></div>';
+  try {
+    const d = await api('/api/ha', {}, 10000);
+    kvPaint('kv-ha', [['Verbunden', d.connected ? 'ja ✓' : 'nein'], ['Hinweis', d.note || (d.entityId ? 'Entity: ' + d.entityId : '')]]);
+  } catch (e) { kvPaint('kv-ha', [['Status', 'nicht verfügbar']]); }
 }
 
 /* ── Spotify: Zugangsdaten + Login am Display + manuelle Vollendung ── */
