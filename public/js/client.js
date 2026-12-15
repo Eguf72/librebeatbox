@@ -845,8 +845,9 @@
     const idx = state.favs.findIndex((f) => f.id === item.id);
     const payload = idx >= 0 ? { id: item.id } : {
       id: item.id, name: item.name, url: item.url,
-      tag: item.tag, category: item.category, country: item.country,
-      bitrate: item.bitrate, favicon: item.favicon,
+      tags: item.tags || item.tag || item.category || '',
+      category: item.category || (item.tags || '').split(',')[0] || '',
+      country: item.country, bitrate: item.bitrate, favicon: item.favicon,
     };
     api('/api/radio/favs' + (idx >= 0 ? '/remove' : '/add'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then((d) => {
