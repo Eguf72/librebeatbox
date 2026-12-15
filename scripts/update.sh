@@ -60,8 +60,8 @@ volume_steps: 100
 GOLRCONF
       fi
       chown -R "$SVC_USER:$SVC_USER" "$CONNECT_CONF" 2>/dev/null || chown -R "$SVC_USER" "$CONNECT_CONF"
-      sed -i "s/^device_name:.*/device_name: \"LibreBeatbox Speaker \u00b7 \$(hostname -s)\"/" "$CONNECT_CONF/config.yml" 2>/dev/null
-      if [ -f "$CONNECT_CONF/config.yml" ] && grep -q '^device_name: "LibreBeatbox Speaker"$' "$CONNECT_CONF/config.yml"; then
+
+      if [ -f "$CONNECT_CONF/config.yml" ] && grep -q '^device_name:.*LibreBeatbox Speaker' "$CONNECT_CONF/config.yml" && ! grep -q "·" "$CONNECT_CONF/config.yml"; then
         sed -i "s/^device_name:.*/device_name: \"LibreBeatbox Speaker · $(hostname -s)\"/" "$CONNECT_CONF/config.yml"
       fi
       if [ ! -f /etc/systemd/system/librebeatbox-connect.service ]; then

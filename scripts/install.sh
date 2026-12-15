@@ -406,7 +406,8 @@ bitrate: 160
 volume_steps: 100
 GOLRCONF
       chown -R "${SERVICE_USER}:${SERVICE_USER}" "$CONNECT_CONF" 2>/dev/null || true
-      sed -i "s/^device_name:.*/device_name: \"LibreBeatbox Speaker \$(hostname -s)\"/" "$CONNECT_CONF/config.yml" 2>/dev/null
+      DEVICE_N="LibreBeatbox Speaker $(hostname -s)"
+      sed -i "s/^device_name:.*/device_name: \"$DEVICE_N\"/" "$CONNECT_CONF/config.yml" 2>/dev/null
       cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
 [Unit]
 Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
