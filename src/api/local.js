@@ -73,6 +73,13 @@ router.post('/play-file', async (req, res) => {
     }
     const success = await getSources().setSource('local');
     const result = await getSources().playFromLocal(req.body.path);
+    // Metadaten-Anmerkung (Titel/Interpret/Album) für die Wiedergabe-Anzeige
+    const loc = getSources().sources.local;
+    if (loc && loc.currentTrack && req.body.title) {
+      loc.currentTrack.title = String(req.body.title).slice(0, 120);
+      if (req.body.artist) loc.currentTrack.artist = String(req.body.artist).slice(0, 120);
+      if (req.body.album) loc.currentTrack.album = String(req.body.album).slice(0, 120);
+    }
     res.json({ status: 'success', playing: !!result });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });

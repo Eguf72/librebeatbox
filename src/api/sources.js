@@ -97,6 +97,23 @@ router.post('/seek', async (req, res) => {
   }
 });
 
+// GET /api/sources/status — der VOLLSTÄNDIGE Zustand (PC-Steuerungs-Anzeige)
+router.get('/status', async (req, res) => {
+  try {
+    await getSourcesReady();
+    const sm = getSources();
+    res.json({
+      status: 'success',
+      activeSource: sm.activeSourceId || null,
+      isPlaying: !!sm.isPlaying,
+      currentTrack: sm.currentTrack || null,
+      sources: Object.entries(sm.sources || {}).map(([id, src]) => ({ id, name: src.name, status: (typeof src.isConnected === 'function' ? src.isConnected() : src.isConnected) ? 'bereit ✓' : 'nicht verbunden' })),
+    });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
 // GET /api/sources/current-track
 router.get('/current-track', (req, res) => {
   res.json({ status: 'success', track: getSources().getCurrentTrack() });

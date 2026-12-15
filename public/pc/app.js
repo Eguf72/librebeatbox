@@ -94,6 +94,12 @@ async function renderMain() {
   if (vol) vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
   // KVs
   const kv = (id, rows) => { const el = $('#' + id); if (el) el.innerHTML = rows.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join(''); };
+  const npT = $('#np-title'), npA = $('#np-artist'), npC = $('#np-cover');
+  if (src && src.currentTrack) {
+    const ct = src.currentTrack;
+    if (npT) npT.textContent = ct.title || ct.name || '—';
+    if (npA) npA.textContent = ct.artist || '';
+  }
   if (src) {
     const active = (src.activeSource || '').toUpperCase();
     kv('kv-src', [
@@ -111,8 +117,20 @@ async function renderPlayback() {
   const src = await api('/api/sources/status').catch(() => null);
   const sp = await api('/api/streaming').catch(() => null);
   const active = src ? (src.activeSource || '') : '';
+  const ct = (src && src.currentTrack) || null;
+  const nowTitle = (ct && (ct.title || ct.name)) || '—';
+  const nowArtist = (ct && (ct.artist || (ct.artist_names || []).join(', '))) || '';
   $('#area').innerHTML = `
-    <div class="card"><h3>Steuerung (aktive Quelle: ${esc(active || '—')}</h3>
+    <div class="card"><h3>Gerade läuft (Quelle: ${esc(active || '—')})</h3>
+      <div class="np">
+        <div class="meta" style="flex:1">
+          <div class="t" id="np-title">${esc(nowTitle)}</div>
+          <div class="a" id="np-artist">${esc(nowArtist)}</div>
+          <span class="state ${src && src.isPlaying ? 'playing' : ''}">${src && src.isPlaying ? 'läuft' : 'pausiert/stopp'} ${(ct && (ct.format || '')) ? '· ' + esc(ct.format.toUpperCase()) : ''}</span>
+        </div>
+      </div>
+    </div>
+    <div class="card"><h3>Steuerung</h3>
       <div class="btns">
         <button id="btn-play">▶ Wiedergabe</button>
         <button id="btn-pause">⏸ Pause</button>
@@ -146,10 +164,10 @@ async function renderPlayback() {
 /* ── Musik-Bibliothek: Kategorien · Interpreten/Alben/Titel · Genres · Jahre · Playlists ── */
 let musikCat = 'kategorien';
 
-async function musikPlay(path, quelle) {
+async function musikPlay(path, titel, artist, album) {
   try {
-    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }, 20000);
-    toast('▶ ' + (quelle || 'Titel') + ' — läuft auf der Box');
+    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album }) }, 20000);
+    toast('▶ ' + (titel || 'Titel') + ' — läuft auf der Box');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -167,8 +185,8 @@ function musikRows(items, onClick, rightLabel) {
   lis.forEach((li, i) => {
     const x = items[i];
     li.addEventListener('click', () => {
-      if (x._play) musikPlay(x._play, x._titel);        // Titelzeile: ganze Zeile spielt
-      else onClick(x._key);                              // Kategorienzeile: öffnet die nächste Ebene
+      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album);   // Titelzeile: ganze Zeile spielt
+      else onClick(x._key);                                              // Kategorienzeile: öffnet die nächste Ebene
     });
   });
 }
@@ -276,7 +294,7 @@ async function forListTracks(d, titel) {
   const rows = tracks.map((t) => ({
     _titel: t.name || t.title || t.path.split('/').pop(),
     _unter: (t.artist || '') + (t.album ? ' · ' + t.album : '') + (t.year ? ' · ' + t.year : ''),
-    _play: t.path, _key: t.path,
+    _play: t.path, _key: t.path, _artist: t.artist, _album: t.album,
   }));
   const list = $('#musik-list');
   list.innerHTML = rows.length
