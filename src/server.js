@@ -164,6 +164,45 @@ if (require.main === module) {
     setTimeout(() => library.enrichArtistGenres().catch((e) => console.warn('Genre-Anreicherung (Boot):', e.message)), 40000);
 
     // ─── Socket.IO ↔ SourcesManager/AudioOutput Event-Bridge ───
+    // ── go-librespot (Spotify-Speaker) Ereignisse → Socket.IO (Echtzeit, Phase 2) ──
+    // Der Box-Speaker streamt seine Ereignisse als WebSocket auf :3680 — wir spiegeln
+    // sie in die bestehende Display-Sprache (trackPlaying/trackPaused/volumeChanged).
+    const spBridge = {
+      ws: null,
+      closed: false,
+      start() {
+        if (this.ws) return;
+        try {
+          this.ws = new WebSocket('ws://localhost:3680/events');
+          this.ws.onmessage = (m) => {
+            let ev; try { ev = JSON.parse(m.data); } catch (e) { return; }
+            const d = ev.data || {};
+            const track = d.name ? {
+              title: d.name,
+              artist: (d.artist_names || []).join(', '),
+              album: d.album_name || '',
+              cover: d.album_cover_url || null,
+              uri: d.uri,
+              durationMs: d.duration || 0,
+              format: d.format || '',
+              source: 'spotify',
+            } : null;
+            switch (ev.type) {
+              case 'metadata': if (track) io.emit('trackPlaying', { track, source: 'spotify' }); break;
+              case 'playing':  io.emit('trackPlaying', { source: 'spotify' }); break;
+              case 'paused':  io.emit('trackPaused', { source: 'spotify' }); break;
+              case 'stopped': io.emit('trackPaused', { source: 'spotify', stopped: true }); break;
+              case 'volume': if ((d.max || 0) > 0) io.emit('volumeChanged', { volume: Math.round(d.value / d.max * 100) }); break;
+            }
+          };
+          this.ws.onclose = () => { this.ws = null; setTimeout(() => this.start(), 15000); };   // Daemon-Neustart → neu verbinden
+          this.ws.onerror = () => { try { this.ws.close(); } catch (e) {} };
+          console.log('📡 go-librespot Ereignisbrücke verbunden (Spotify-Speaker: Echtzeit-Anzeige)');
+        } catch (e) { setTimeout(() => this.start(), 15000); }   // Speaker-Dienst noch nicht da → später
+      },
+    };
+    spBridge.start();
+
     // SourcesManager singleton eager-load
     const SourcesManager = require('./sources/sources');
     const sourcesManager = SourcesManager.getInstance();
