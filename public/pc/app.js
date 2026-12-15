@@ -123,6 +123,9 @@ async function renderPlayback() {
   $('#area').innerHTML = `
     <div class="card"><h3>Gerade läuft (Quelle: ${esc(active || '—')})</h3>
       <div class="np">
+        ${((ct && (ct.cover || null)) ? `<img id="np-cover" class="cover" src="${esc(ct.cover)}" alt="">
+          ` : `<img id="np-cover" class="cover" style="opacity:.25" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
+          `)}
         <div class="meta" style="flex:1">
           <div class="t" id="np-title">${esc(nowTitle)}</div>
           <div class="a" id="np-artist">${esc(nowArtist)}</div>
@@ -164,9 +167,9 @@ async function renderPlayback() {
 /* ── Musik-Bibliothek: Kategorien · Interpreten/Alben/Titel · Genres · Jahre · Playlists ── */
 let musikCat = 'kategorien';
 
-async function musikPlay(path, titel, artist, album) {
+async function musikPlay(path, titel, artist, album, cover) {
   try {
-    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album }) }, 20000);
+    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album, cover }) }, 20000);
     toast('▶ ' + (titel || 'Titel') + ' — läuft auf der Box');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -185,8 +188,8 @@ function musikRows(items, onClick, rightLabel) {
   lis.forEach((li, i) => {
     const x = items[i];
     li.addEventListener('click', () => {
-      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album);   // Titelzeile: ganze Zeile spielt
-      else onClick(x._key);                                              // Kategorienzeile: öffnet die nächste Ebene
+      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album, x._cover);   // Titelzeile: ganze Zeile spielt
+      else onClick(x._key);                                                        // Kategorienzeile: öffnet die nächste Ebene
     });
   });
 }
@@ -294,7 +297,7 @@ async function forListTracks(d, titel) {
   const rows = tracks.map((t) => ({
     _titel: t.name || t.title || t.path.split('/').pop(),
     _unter: (t.artist || '') + (t.album ? ' · ' + t.album : '') + (t.year ? ' · ' + t.year : ''),
-    _play: t.path, _key: t.path, _artist: t.artist, _album: t.album,
+    _play: t.path, _key: t.path, _artist: t.artist, _album: t.album, _cover: t.cover,
   }));
   const list = $('#musik-list');
   list.innerHTML = rows.length

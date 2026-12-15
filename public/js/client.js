@@ -359,13 +359,14 @@
   async function playLocalFile(path, ctx, index) {
     try {
       if (ctx) state.listContext = ctx;
+      // Metadaten direkt mitschicken (Titel/Interpret/Album/Cover) — sonst leitet die Box nur den Dateinamen
+      const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
+      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null } : {};
       const res = await api('/api/local/play-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path }),
+        body: JSON.stringify(Object.assign({ path }, meta)),
       });
-      // Track direkt aus Liste setzen (Event folgt ebenso) – inkl. Format/Cover
-      const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
       if (item) {
         state.track = {
           title: item.title,
