@@ -1111,6 +1111,7 @@
       if (info) info.innerHTML = [
         ['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'],
         ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen — Neuen Code erzeugen' : 'warte auf Code-Eingabe')],
+        ['Speaker-API', d.apiReachable ? ('erreichbar ✓' + (d.playbackReady ? ' · spiele-bereit' : ' · gekoppelt, wartet')) : 'NICHT erreichbar — Grund im Journal'],
       ].map(([k, v]) => '<div class="kv"><span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span></div>').join('');
       const codeEl = $('#connect-code');
       if (codeEl) codeEl.textContent = d.code || (d.bound ? 'gekoppelt' : '—');

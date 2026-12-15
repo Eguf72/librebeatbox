@@ -111,6 +111,17 @@ router.get('/connect-status', async (req, res) => {
     bound = !!(st.credentials || st.username || st.userId);
     user = st.username || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
   } catch (e) { /* noch nicht gekoppelt */ }
+  // Speaker-API erreichbar? (GET / → playback_ready) — der entscheidende Blick
+  let apiReachable = false;
+  if (service) {
+    try {
+      const r = await fetch('http://localhost:3680/', { signal: AbortSignal.timeout(3000) });
+      const j = await r.json().catch(() => ({}));
+      apiReachable = r.status === 200;
+      apiRoot = j;
+    } catch (e) { apiReachable = false; }
+  }
+  var apiRoot = apiRoot || null;
   let code = null, approvalUrl = null;
   if (service && !bound) {
     try {
@@ -152,6 +163,8 @@ router.get('/connect-status', async (req, res) => {
     needsInstaller,
     serviceDead,
     needsNewCode,
+    apiReachable,
+    playbackReady: !!(apiRoot && apiRoot.playback_ready),
     connectLog,
     pairingUrl: 'https://www.spotify.com/pair/',
     hint: bound ? 'Box-Gerät gebunden ✓ — Wiedergabe über den HiFiBerry, ganz ohne offene Apps.'

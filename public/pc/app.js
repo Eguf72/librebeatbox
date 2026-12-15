@@ -216,7 +216,7 @@ async function renderSpotify() {
     if (bh) { bh.textContent = d.hint || '✓ Box-Gerät gebunden — Titel laufen über die Box, auch ohne andere Apps.'; bh.className = 'muted'; }
   }).catch(() => {});
   api('/api/config/connect-status', {}, 12000).then((d) => {
-    kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')]]);
+    kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')], ['Speaker-API', d.apiReachable ? ('erreichbar ✓' + (d.playbackReady ? ' · spiele-bereit' : '')) : 'NICHT erreichbar']]);
     $('#connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
     api('/api/config/connect-settings', {}, 8000).then((cs) => {
       const cn = $('#connect-name'); if (cn && !cn.value) cn.value = cs.name || '';
