@@ -167,12 +167,20 @@ router.post('/play/:stationId', async (req, res) => {
     let success = false;
     try {
       success = await getSources().sources.radio.playStation(req.params.stationId);
-    } catch (e) { /* ID nicht in der Liste — URL-Body-Fallback */ }
+      console.log('📻 Radio-Play per ID ' + req.params.stationId + ' → ' + (success ? 'OK' : 'nicht gefunden'));
+    } catch (e) {
+      console.log('📻 Radio-Play per ID fehlgeschlagen (' + String(e.message || e).slice(0, 80) + ') — URL-Fallback …');
+    }
     if (!success && req.body && req.body.url) {
       // Favoriten-URL direkt (auch wenn die Station nicht mehr unter den Top-250 ist)
       success = await getSources().sources.radio.play({ url: req.body.url, name: req.body.name || 'Favorit' });
+      console.log('📻 Radio-Play per URL-Fallback → ' + (success ? 'OK' : 'fehlgeschlagen'));
     }
-    res.json({ status: success ? 'success' : 'error', playing: !!success, message: success ? '' : 'Station nicht gefunden — URL-Body fehlt' });
+    res.status(success ? 200 : 400).json({
+      status: success ? 'success' : 'error',
+      playing: !!success,
+      message: success ? '' : 'Station nicht spielbar — Journal zeigt den Grund',
+    });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }
