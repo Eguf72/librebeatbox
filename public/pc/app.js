@@ -33,6 +33,7 @@ async function api(path, opts, timeoutMs) {
 const SECTIONS = {
   ueber: { title: 'Übersicht', render: renderMain },
   wiedergabe: { title: 'Wiedergabe', render: renderPlayback },
+  radio: { title: 'Radio', hint: 'Stationen aus RadioBrowser — tippen spielt auf der Box', render: renderRadio },
   spotify: { title: 'Spotify', render: renderSpotify },
   einstellungen: { title: 'Einstellungen', render: renderSettings },
   speicher: { title: 'Speicher & Bibliothek', render: renderStorage },
@@ -137,6 +138,55 @@ async function renderPlayback() {
     $('#kv-sp').innerHTML = `<span class="k">Konto</span><span>${esc((sp.connected && sp.user && sp.user.name) || 'nicht verbunden')}</span>
       <span class="k">Premium</span><span>${sp.premium ? 'ja ✓' : 'unbestätigt'}</span>`;
   }
+}
+
+/* ── Radio: Stationen (Suche über Name/Genre) + play ── */
+async function renderRadio() {
+  $('#area').innerHTML = `
+    <div class="card"><h3>Radio suchen</h3>
+      <div class="row">
+        <input type="text" id="r-q" placeholder="Name …" style="min-width:180px">
+        <input type="text" id="r-tag" placeholder="Genre (z. B. jazz, pop …)" style="min-width:170px">
+        <button class="primary" id="r-search">Suchen</button>
+        <button id="r-fetch">Top-Stationen holen</button>
+        <span class="badge" id="r-count"></span>
+      </div>
+      <div class="list" id="r-list"><div class="muted">Suche oder „Top-Stationen holen“ …</div></div>
+    </div>`;
+  $('#r-search').onclick = () => radioSearch();
+  $('#r-fetch').onclick = async () => {
+    $('#r-count').textContent = 'hole …';
+    try { const d = await api('/api/radio/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 45000); radioList(d.stations || []); }
+    catch (e) { toast(e.message, 'err'); $('#r-count').textContent = ''; }
+  };
+  radioSearch();
+}
+
+function radioList(stations) {
+  $('#r-count').textContent = stations.length + ' Stationen';
+  $('#r-list').innerHTML = stations.length
+    ? stations.map((x) => `
+        <div class="li" data-rplay="${esc(x.id)}" data-rname="${esc(x.name || '')}">
+          <div><b>${esc(x.name || 'Station')}</b><div class="muted">${esc((x.tag || '').split(',').slice(0, 2).join(' · '))}${x.bitrate ? ' · ' + esc(x.bitrate) + ' kbps' : ''}</div></div>
+          <button>▸ Spielen</button>
+        </div>`).join('')
+    : '<div class="muted">Keine Stationen.</div>';
+  $('#r-list').querySelectorAll('.li').forEach((li) => li.addEventListener('click', async () => {
+    try {
+      await api('/api/radio/play/' + encodeURIComponent(li.dataset.rplay), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast('Radio: ' + (li.dataset.rname || 'Station') + ' — läuft auf der Box');
+    } catch (e) { toast(e.message, 'err'); }
+  }));
+}
+
+async function radioSearch() {
+  const q = $('#r-q').value.trim(), tag = $('#r-tag').value.trim();
+  if (!q && !tag) { radioList((await api('/api/radio/stations', {}, 12000)).stations || []); return; }
+  $('#r-count').textContent = 'suche …';
+  try {
+    const d = await api('/api/radio/search?q=' + encodeURIComponent(q) + '&tag=' + encodeURIComponent(tag) + '&limit=80', {}, 30000);
+    radioList(d.stations || []);
+  } catch (e) { toast(e.message, 'err'); $('#r-count').textContent = ''; }
 }
 
 /* ── Spotify: Zugangsdaten + Login am Display + manuelle Vollendung ── */
