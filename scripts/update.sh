@@ -60,6 +60,10 @@ volume_steps: 100
 GOLRCONF
       fi
       chown -R "$SVC_USER:$SVC_USER" "$CONNECT_CONF" 2>/dev/null || chown -R "$SVC_USER" "$CONNECT_CONF"
+      # server.port: 3680 GARANTIEREN (fehlt, bindet der Daemon einen Zufallsport)
+      if [ -f "$CONNECT_CONF/config.yml" ] && ! grep -q '^  port: 3680' "$CONNECT_CONF/config.yml"; then
+        sed -i '/^  enabled: true/a\  port: 3680' "$CONNECT_CONF/config.yml"
+      fi
 
       if [ -f "$CONNECT_CONF/config.yml" ] && grep -q '^device_name:.*LibreBeatbox Speaker' "$CONNECT_CONF/config.yml" && ! grep -q "·" "$CONNECT_CONF/config.yml"; then
         sed -i "s/^device_name:.*/device_name: \"LibreBeatbox Speaker · $(hostname -s)\"/" "$CONNECT_CONF/config.yml"
