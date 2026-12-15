@@ -389,7 +389,9 @@
   async function playRadioStation(stationId, ctx, index) {
     try {
       if (ctx) state.listContext = ctx;
-      const res = await api(`/api/radio/play/${encodeURIComponent(stationId)}`, { method: 'POST' });
+      const fav = state.favs && state.favs.find((f) => f.id === stationId);
+      const body = fav ? JSON.stringify({ url: fav.url, name: fav.name }) : '{}';
+      const res = await api(`/api/radio/play/${encodeURIComponent(stationId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const st = state.stations.find((s) => s.id === stationId) || null;
       if (st) {
         state.track = {

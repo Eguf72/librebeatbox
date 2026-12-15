@@ -289,10 +289,14 @@ class RadioSource extends EventEmitter {
       const isLinux = process.platform === 'linux';
       const cmd = isLinux ? 'ffplay' : 'afplay';
       const args = isLinux
-        ? ['-nodisp', '-autoexit', '-loglevel', 'quiet', url]
+        ? ['-nodisp', '-autoexit', '-loglevel', 'error', url]
         : [url];
+      // stderr ins Journal (Stream-Fehler sichtbar statt quiet-verworfen)
+      const errPipe = require('fs').createWriteStream('/tmp/librebeatbox-radio-stream.log', { flags: 'a' });
 
-      this.playerProcess = spawn(cmd, args, { stdio: 'ignore' });
+      this.playerProcess = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      this.playerProcess.stderr.pipe(errPipe);
+      this.playerProcess.on('exit', (code) => errPipe.end(() => { try { require('fs').unlinkSync('/tmp/librebeatbox-radio-stream.log'); } catch (e) {} }));
       this.isPlaying = true;
       // Station-Infos mitliefern (Name/Kategorie), damit UI Titel zeigt
       const info = {
