@@ -207,6 +207,10 @@ router.post('/connect-settings', (req, res) => {
     try { c = fs.readFileSync(GOLR_CONF(), 'utf8'); } catch (e) { c = ''; }
     if (!c) c = 'log_level: info\ndevice_name: "LibreBeatbox Speaker"\nzeroconf_enabled: false\ncredentials:\n  type: device_auth\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\n';
     c = c.split('\n').filter((l) => !/^\s*device_name:/.test(l) && !/^\s*bitrate:/.test(l)).join('\n');
+    // server.port GARANTIEREN (fehlt er, bindet der Daemon auf einem ZUFALLSPORT → /auth/code + Wiedergabe unerreichbar!)
+    if (!/^\s*port:\s*3680\s*$/m.test(c) && /^\s*enabled:\s*true/m.test(c)) {
+      c = c.replace(/^(\s*enabled:\s*true.*)$/m, '$1\n  port: 3680');
+    }
     c = 'device_name: "' + name + '"\n' + c;
     if (bitrate !== 'auto' && ['96', '160', '320'].includes(bitrate)) c = c.replace(/^(\s*audio_device:.*)$/m, '$1\nbitrate: ' + bitrate);
     fs.writeFileSync(GOLR_CONF(), c.endsWith('\n') ? c : c + '\n');
