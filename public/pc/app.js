@@ -194,9 +194,9 @@ async function renderMusik() {
     const q = $('#m-q').value.trim();
     if (!q) return;
     musikCat = 'suche';
-    renderMusikList('Suche: ' + q, 'suche', q);
+    await renderMusikList('Suche: ' + q, 'suche', q);
   };
-  await renderMusikList();
+  await renderMusikList(catLabel(musikCat), musikCat);
 }
 
 async function renderMusikList(titel, cat, arg) {
@@ -287,7 +287,12 @@ async function forListTracks(d, titel) {
   list.querySelectorAll('[data-tplay]').forEach((b) => b.addEventListener('click', () => musikPlay(b.dataset.tplay, b.dataset.tname)));
 }
 
-function catLabel() { return 'Musik-Bibliothek'; }
+function catLabel(k) {
+  k = k || musikCat;
+  return ({ kategorien: 'Kategorien', artists: 'Interpreten', albums: 'Alben',
+    genres: 'Genres', decades: 'Jahre', playlists: 'Playlists', all: 'Bibliothek',
+    'artist-albums': 'Alben', tracks: 'Titel', plist: 'Playlist', suche: 'Suche' })[k] || 'Musik-Bibliothek';
+}
 function escSafe(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function $$2(sel) { return document.querySelector(sel); }
 
