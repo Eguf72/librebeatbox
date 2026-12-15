@@ -123,6 +123,7 @@ pcApp.use('/api/ha', require('./api/homeassistant'));
 pcApp.use('/api/config', require('./api/config'));
 pcApp.use('/api/gpio', require('./api/gpio'));
 pcApp.use('/api/library', require('./api/library'));
+pcApp.use('/api/radio', require('./api/radio'));
 pcApp.get('/api/health', (req, res) => res.json({ status: 'ok', pc: true, time: Date.now() }));
 pcApp.listen(PC_PORT, '0.0.0.0', () => {
   console.log('🖥️  PC-Weboberfläche bereit: http://<pi-ip>:' + PC_PORT + '  (eigenständige Website, Maus/Monitor)');
