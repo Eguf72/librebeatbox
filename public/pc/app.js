@@ -154,21 +154,23 @@ async function musikPlay(path, quelle) {
 }
 
 function musikRows(items, onClick, rightLabel) {
-  $('#musik-list').innerHTML = items.length
+  const list = $('#musik-list');
+  list.innerHTML = items.length
     ? items.map((x) => `
       <div class="li" style="cursor:pointer">
         <div><b>${esc(x._titel)}</b><div class="muted">${esc(x._unter || '')}</div></div>
-        <div class="btns">
-          <button data-mopen="${esc(x._key)}">${esc(x._oeff || '▸')}</button>
-          ${x._play ? `<button class="primary" data-mplay="${esc(x._key || '')}" data-mpath="${esc(x._play || '')}">▶</button>` : ''}
-        </div>
+        <div class="btns">${x._play ? '<button class="primary">▶</button>' : '<button>▸</button>'}</div>
       </div>`).join('')
     : '<div class="muted">Nichts gefunden.</div>';
-  $('#musik-list').querySelectorAll('[data-mopen]').forEach((b) => b.addEventListener('click', () => onClick(b.dataset.mopen)));
-  $('#musik-list').querySelectorAll('[data-mplay]').forEach((b) => b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    musikPlay(e.target.closest('[data-mpath]').dataset.mpath, b._quelle || '');
-  }));
+  // GANZE ZEILE klickbar — die Knöpfe sind nur Anzeige
+  const lis = list.querySelectorAll('.li');
+  lis.forEach((li, i) => {
+    const x = items[i];
+    li.addEventListener('click', () => {
+      if (x._play) musikPlay(x._play, x._titel);        // Titelzeile: ganze Zeile spielt
+      else onClick(x._key);                              // Kategorienzeile: öffnet die nächste Ebene
+    });
+  });
 }
 
 async function renderMusik() {
