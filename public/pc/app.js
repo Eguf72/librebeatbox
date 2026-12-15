@@ -167,9 +167,9 @@ async function renderPlayback() {
 /* ── Musik-Bibliothek: Kategorien · Interpreten/Alben/Titel · Genres · Jahre · Playlists ── */
 let musikCat = 'kategorien';
 
-async function musikPlay(path, titel, artist, album, cover) {
+async function musikPlay(path, titel, artist, album, cover, durMs) {
   try {
-    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album, cover }) }, 20000);
+    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album, cover, durationMs }) }, 20000);
     toast('▶ ' + (titel || 'Titel') + ' — läuft auf der Box');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -188,8 +188,8 @@ function musikRows(items, onClick, rightLabel) {
   lis.forEach((li, i) => {
     const x = items[i];
     li.addEventListener('click', () => {
-      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album, x._cover);   // Titelzeile: ganze Zeile spielt
-      else onClick(x._key);                                                        // Kategorienzeile: öffnet die nächste Ebene
+      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album, x._cover, x._dur);   // Titelzeile: ganze Zeile spielt
+      else onClick(x._key);                                                                // Kategorienzeile: öffnet die nächste Ebene
     });
   });
 }
@@ -297,7 +297,7 @@ async function forListTracks(d, titel) {
   const rows = tracks.map((t) => ({
     _titel: t.name || t.title || t.path.split('/').pop(),
     _unter: (t.artist || '') + (t.album ? ' · ' + t.album : '') + (t.year ? ' · ' + t.year : ''),
-    _play: t.path, _key: t.path, _artist: t.artist, _album: t.album, _cover: t.cover,
+    _play: t.path, _key: t.path, _artist: t.artist, _album: t.album, _cover: t.cover, _dur: (t.durationSec || 0) * 1000,
   }));
   const list = $('#musik-list');
   list.innerHTML = rows.length

@@ -232,9 +232,10 @@
         state.playStartAt = Date.now() - (p.position || 0);
       }
     });
-    state.socket.on('trackPaused', () => {
+    state.socket.on('trackPaused', (msg) => {
       state.isPlaying = false;
       state.playStartAt = null;
+      if (msg && (msg.stopped || msg.finished)) state.track = null;   // STOP → Now-Playing-Zeile AUS
       renderTrackUI();
       if (state.screen === 'player') window._meter && window._meter.setActive(false);
       updateNPB();
@@ -361,7 +362,7 @@
       if (ctx) state.listContext = ctx;
       // Metadaten direkt mitschicken (Titel/Interpret/Album/Cover) — sonst leitet die Box nur den Dateinamen
       const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
-      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null } : {};
+      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null, durationMs: (item.durationSec || 0) * 1000 } : {};
       const res = await api('/api/local/play-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -472,13 +473,18 @@
     return `${m}:${s}`;
   }
 
-  // Laufzeit-Ticker (nur aktiv, wenn Player sichtbar & läuft)
+  // Laufzeit-Ticker: Sekunden + Fortschritts-Balken am Bildrand
   setInterval(() => {
-    if (state.screen === 'player' && state.isPlaying) {
-      const el = $('#pe-elapsed');
-      if (el) el.textContent = formatElapsed();
+    if (state.screen !== 'player') return;
+    if (state.isPlaying) { const el = $('#pe-elapsed'); if (el) el.textContent = formatElapsed(); }
+    const posMs = state.playStartAt ? (Date.now() - state.playStartAt) : 0;
+    const durMs = (state.track && state.track.durationMs) || 0;
+    const fill = $('#player-progress-fill');
+    if (fill) {
+      const pct = (durMs > 0 && state.isPlaying) ? Math.min(100, Math.max(0, posMs / durMs * 100)) : 0;
+      fill.style.width = pct.toFixed(1) + '%';
     }
-  }, 1000);
+  }, 500);
 
   // ════════ LOKALE DATEIEN ════════
   // ═ LOKALE MUSIK — Kachelmenü (Bibliothek · Playlists · Genres · Ordner · Suche) ═
@@ -1616,7 +1622,7 @@
       state.isPlaying = true;
       state.playStartAt = Date.now();
       renderTrackUI();
-      openPlayer('spotify');
+      // (KEIN openPlayer — bleiben in der Spotify-Ansicht)
       toast('Spotify: ' + name, 'ok');
     } catch (e) {
       toast(e.message || 'Spotify-Playback fehlgeschlagen', 'err');
@@ -2764,7 +2770,7 @@
         state.isPlaying = true;
         state.playStartAt = Date.now();
         renderTrackUI();
-        openPlayer('spotify');
+        // (KEIN openPlayer — wir bleiben in der Spotify-Ansicht)
         toast((opts.name || 'Kontext') + ' – läuft auf dem Speaker', 'ok');
       } catch (e) {
         toast(e.message || 'Playback fehlgeschlagen', 'err');

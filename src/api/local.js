@@ -96,6 +96,7 @@ router.post('/play-file', async (req, res) => {
       if (req.body.artist) loc.currentTrack.artist = String(req.body.artist).slice(0, 120);
       if (req.body.album) loc.currentTrack.album = String(req.body.album).slice(0, 120);
       if (req.body.cover) loc.currentTrack.cover = String(req.body.cover).slice(0, 200);
+      loc.currentTrack.durationMs = parseInt(req.body.durationMs, 10) || 0;
       // den ZENTRALEN Anzeige-Zustand (SourcesManager.currentTrack) mitführen — sonst zeigt die PC-Seite '—'
       const sm = getSources();
       sm.currentTrack = Object.assign({}, sm.currentTrack || {}, {
@@ -103,6 +104,7 @@ router.post('/play-file', async (req, res) => {
         artist: loc.currentTrack.artist || '',
         album: loc.currentTrack.album || '',
         cover: loc.currentTrack.cover || null,
+        durationMs: loc.currentTrack.durationMs || 0,
         source: 'local',
       });
     }
