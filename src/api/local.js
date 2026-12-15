@@ -8,6 +8,7 @@ const router = express.Router();
 
 // Singleton SourcesManager instance
 const SourcesManager = require('../sources/sources');
+const { musicLibrary } = require('../library');
 let sourcesInstance = null;
 
 function getSources() {
@@ -71,6 +72,21 @@ router.post('/play-file', async (req, res) => {
     if (!req.body.path) {
       return res.status(400).json({ status: 'error', message: 'Missing "path" in request body' });
     }
+    // Metadaten AUS DER BIBLIOTHEK selbst anreichern ( egal was der Client sendet — Tags sind die Wahrheit)
+    try {
+      const lib = musicLibrary.db.tracks.find((t) => t.path === req.body.path);
+      if (lib) {
+        req.body.title = req.body.title || lib.name || req.body.title;
+        req.body.artist = req.body.artist || lib.artist || (lib.artists || [])[0] || '';
+        req.body.album = req.body.album || lib.album || '';
+        req.body.cover = req.body.cover || lib.cover || null;
+      } else {
+        req.body.title = req.body.title || path.basename(req.body.path).replace(/\.[^/.]+$/, '');
+      }
+    } catch (e) { /* Bibliothek nicht geladen — Dateiname als Titel */ }
+    console.log('▶ play-file: ' + (req.body.title || req.body.path).slice(0, 60) +
+      (req.body.artist ? ' · ' + String(req.body.artist).slice(0, 40) : '') +
+      (req.body.cover ? ' · Cover ✓' : ' · ohne Cover'));
     const success = await getSources().setSource('local');
     const result = await getSources().playFromLocal(req.body.path);
     // Metadaten-Anmerkung (Titel/Interpret/Album) für die Wiedergabe-Anzeige
