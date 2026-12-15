@@ -123,7 +123,8 @@ class SourcesManager extends EventEmitter {
     
     if (success) {
       this.isPlaying = true;
-      this.currentTrack = track;
+      // Titel-Anzeige aus der Quelle übernehmen (has reiche Metadaten wie Titel/Interpret)
+      this.currentTrack = (typeof source.getTrackInfo === 'function' && source.getTrackInfo()) || track;
       
       // Update Home Assistant
       this.updateHomeAssistant();
