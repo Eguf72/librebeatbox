@@ -33,6 +33,8 @@
      Anzeige 0 · Analoges Nadel-VU-Meter
      ════════════════════════════════════════════════════════════════ */
   class NeedleVU {
+    /** DIGITALER Nadel-VU: dunkles LCD-Panel · LED-Bogenskala (grün→gelb→rot) ·
+     *  leuchtende Cyan-Nadel · Mono-Schrift — statt warmer Analog-Röhrenoptik */
     constructor() { this.dial = null; this.sizeKey = ''; }
 
     render(ctx, W, H, s) {
@@ -42,27 +44,40 @@
       const R = Math.min(W, H) / 2 - 3;
       const pivotX = W / 2, pivotY = H / 2 + R * 0.62;
 
-      // Warmer Backlight-Schein
-      if (s.playing) {
-        const flicker = 0.85 + 0.15 * Math.sin(s.t * 0.6) * Math.random();
-        const glow = ctx.createRadialGradient(W / 2, H / 2 - R * 0.15, R * 0.1, W / 2, H / 2, R);
-        glow.addColorStop(0, `rgba(255,196,96,${0.16 * flicker})`);
-        glow.addColorStop(1, 'rgba(255,170,60,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-      }
-
       // Zeiger: Mittelwert beider Kanäle
       const level = clamp01((s.levelL + s.levelR) / 2);
+
+      // LED-Bogenskala: 21 Punkte leuchten entlang der Skala
+      const nLED = 20, fracSeg = Math.round(level * nLED);
+      for (let i = 0; i <= nLED; i++) {
+        const ang = VU_REST + (i / nLED) * (VU_MAX - VU_REST);
+        const cosA = Math.cos(ang), sinA = Math.sin(ang);
+        const rLED = R * 0.90;
+        const lit = i <= fracSeg && s.playing;
+        ctx.beginPath();
+        ctx.arc(pivotX + sinA * rLED, pivotY - cosA * rLED, lit ? R * 0.017 : R * 0.010, 0, Math.PI * 2);
+        if (lit) {
+          const col = i >= 17 ? '#ff4657' : (i >= 12 ? '#ffd23b' : '#37ff8b');
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = R * 0.03;
+        } else {
+          ctx.fillStyle = 'rgba(110,190,170,0.22)';
+          ctx.shadowBlur = 0;
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Nadel: Cyan, leuchtend
       const ang = VU_REST + level * (VU_MAX - VU_REST);
       ctx.save();
       ctx.translate(pivotX, pivotY);
       ctx.rotate(ang);
-      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowColor = 'rgba(94,255,214,0.65)';
       ctx.shadowBlur = R * 0.05;
-      ctx.shadowOffsetY = R * 0.02;
-      ctx.strokeStyle = '#7d1414';
-      ctx.lineWidth = Math.max(1.6, R / 75);
+      ctx.strokeStyle = '#5ff5d0';
+      ctx.lineWidth = Math.max(1.4, R / 72);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(0, R * 0.06);
@@ -70,10 +85,11 @@
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#2c2c2c';
+      // Pivot
+      ctx.fillStyle = '#16332b';
       ctx.beginPath(); ctx.arc(pivotX, pivotY, R * 0.055, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#6b6b6b';
-      ctx.beginPath(); ctx.arc(pivotX, pivotY, R * 0.03, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5ff5d0';
+      ctx.beginPath(); ctx.arc(pivotX, pivotY, R * 0.022, 0, Math.PI * 2); ctx.fill();
     }
 
     _buildDial(W, H) {
@@ -84,29 +100,47 @@
       const cx = W / 2, cy = H / 2;
       const pivotX = cx, pivotY = cy + R * 0.62;
 
-      const grad = g.createRadialGradient(cx, cy - R * 0.25, R * 0.10, cx, cy, R * 1.05);
-      grad.addColorStop(0, '#faf3e0');
-      grad.addColorStop(0.65, '#f2e6c8');
-      grad.addColorStop(1, '#d8c39a');
+      // Dunkles LCD-Panel
+      const grad = g.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0b221d');
+      grad.addColorStop(1, '#06120f');
       g.fillStyle = grad;
       g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
 
-      g.strokeStyle = 'rgba(60,48,30,0.55)';
-      g.lineWidth = Math.max(1.5, R / 60);
+      // Feines Raster (digital)
+      g.strokeStyle = 'rgba(95,245,208,0.05)';
+      g.lineWidth = 1;
+      for (let y = cy - R; y <= cy + R; y += Math.max(8, R / 16)) {
+        g.beginPath(); g.moveTo(cx - R, y); g.lineTo(cx + R, y); g.stroke();
+      }
+      for (let x = cx - R; x <= cx + R; x += Math.max(8, R / 16)) {
+        g.beginPath(); g.moveTo(x, cy - R); g.lineTo(x, cy + R); g.stroke();
+      }
+
+      // Rahmen
+      g.strokeStyle = 'rgba(95,245,208,0.45)';
+      g.lineWidth = Math.max(1.5, R / 55);
       g.beginPath(); g.arc(cx, cy, R - g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
 
-      const sR = R * 0.84;
-
-      g.strokeStyle = 'rgba(50,40,24,0.85)';
-      g.lineWidth = Math.max(1.5, R / 55);
-      g.beginPath();
-      g.arc(pivotX, pivotY, sR, Math.PI / 2 + VU_REST, Math.PI / 2 + VU_REST + 0.78 * (VU_MAX - VU_REST));
-      g.stroke();
-
-      g.strokeStyle = 'rgba(190,30,30,0.9)';
+      // Eck-Klammmern (digital)
+      const bk = R * 0.16, inset = R * 0.06;
+      g.strokeStyle = 'rgba(95,245,208,0.35)';
+      const corners = [[cx - R + inset, cy - R + inset, 1, 1], [cx + R - inset, cy - R + inset, -1, 1], [cx - R + inset, cy + R - inset, 1, -1], [cx + R - inset, cy + R - inset, -1, -1]];
       g.lineWidth = Math.max(2, R / 40);
+      corners.forEach(([x, y, sx, sy]) => {
+        g.beginPath();
+        g.moveTo(x + bk * sx, y);
+        g.lineTo(x, y);
+        g.lineTo(x, y + bk * sy);
+        g.stroke();
+      });
+
+      // Skalenticks + dB-Zahlen (Mono-Schrift)
+      const sR = R * 0.84;
+      g.strokeStyle = 'rgba(110,190,170,0.55)';
+      g.lineWidth = Math.max(1.2, R / 60);
       g.beginPath();
-      g.arc(pivotX, pivotY, sR, Math.PI / 2 + VU_REST + 0.78 * (VU_MAX - VU_REST), Math.PI / 2 + VU_MAX);
+      g.arc(pivotX, pivotY, sR, Math.PI / 2 + VU_REST, Math.PI / 2 + VU_MAX);
       g.stroke();
 
       g.textAlign = 'center';
@@ -116,7 +150,8 @@
         const ang = VU_REST + f * (VU_MAX - VU_REST);
         const cosA = Math.cos(ang), sinA = Math.sin(ang);
         const major = [-20, -10, -5, -3, 0, +3].includes(db);
-        g.strokeStyle = 'rgba(50,40,24,0.9)';
+        const col = db >= 0 ? 'rgba(255,70,87,0.9)' : 'rgba(150,230,210,0.75)';
+        g.strokeStyle = col;
         g.lineWidth = major ? Math.max(1.4, R / 70) : Math.max(1, R / 110);
         const t1 = sR, t2 = sR + (major ? R * 0.07 : R * 0.035);
         g.beginPath();
@@ -124,21 +159,22 @@
         g.lineTo(pivotX + sinA * t2, pivotY - cosA * t2);
         g.stroke();
         if (major) {
-          g.fillStyle = db >= 0 ? 'rgba(160,25,25,0.95)' : 'rgba(50,40,24,0.9)';
-          g.font = `700 ${Math.max(8, Math.round(R * 0.11))}px sans-serif`;
+          g.fillStyle = col;
+          g.font = `700 ${Math.max(8, Math.round(R * 0.10))}px monospace`;
           const lR = sR + R * 0.17;
           g.fillText(String(db), pivotX + sinA * lR, pivotY - cosA * lR);
         }
       });
 
-      g.fillStyle = 'rgba(50,40,24,0.85)';
-      g.font = `700 ${Math.max(9, Math.round(R * 0.13))}px sans-serif`;
+      // Ziffern-Label digital
+      g.fillStyle = 'rgba(95,245,208,0.9)';
+      g.font = `700 ${Math.max(9, Math.round(R * 0.12))}px monospace`;
       g.fillText('VU', cx, cy - R * 0.02);
-      g.font = `500 ${Math.max(7, Math.round(R * 0.075))}px sans-serif`;
-      g.fillStyle = 'rgba(50,40,24,0.55)';
+      g.font = `600 ${Math.max(7, Math.round(R * 0.07))}px monospace`;
+      g.fillStyle = 'rgba(110,190,170,0.55)';
       g.fillText('dB', cx, cy + R * 0.09);
-      g.font = `600 ${Math.max(6, Math.round(R * 0.062))}px sans-serif`;
-      g.fillStyle = 'rgba(50,40,24,0.45)';
+      g.font = `500 ${Math.max(6, Math.round(R * 0.055))}px monospace`;
+      g.fillStyle = 'rgba(110,190,170,0.4)';
       g.fillText('LIBREBEATBOX', cx, cy + R * 0.42);
 
       this.dial = off;

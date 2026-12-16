@@ -670,10 +670,11 @@ input[type="range"]::-webkit-slider-thumb {
   align-items: center;
 }
 .deck-cover { grid-template-columns: 300px 1fr; }
-/* ── ANSICHT 2: Meter gleich groß wie das Cover (300×300), Nadel-Modus ist Standard ── */
-.deck-meter { grid-template-columns: 300px 1fr 300px; }
-.meter-slot { width: 300px; height: 300px; }
-.meter-slot .meter-wrap { width: 300px; height: 300px; }
+/* ── ANSICHT 2: Cover + Meter VERKLEINERT (240×240) — mehr Platz für die Titel-Info ── */
+.deck-meter { grid-template-columns: 240px 1fr 240px; }
+.meter-slot { width: 240px; height: 240px; }
+.meter-slot .meter-wrap { width: 240px; height: 240px; }
+.deck-meter .player-cover-slot { width: 240px; height: 240px; }
 .player-cover-slot { width: 300px; height: 300px; }
 /* Info-Feld: MITTAG — Quellchip, Titel, Interpret und die Wert-Zeilen (ohne Bezeichnungen) */
 .player-meta { min-width: 0; text-align: center; }
