@@ -400,6 +400,8 @@ credentials:
 server:
   enabled: true                  # lokale API: GET /auth/code liefert den Kopplungscode
   port: 3680                     # (Achtung: KEIN allow_unauthenticated — sonst startet der Daemon nicht!)
+metadata:
+  enabled: true            # Titel der Wiedergabeliste sichtbar
 audio_backend: alsa
 audio_device: default            # auto: HiFiBerry aktiv → DAC+; sonst Analog/HDMI
 bitrate: 160

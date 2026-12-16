@@ -53,6 +53,8 @@ credentials:
 server:
   enabled: true                  # lokale API :3680 → /auth/code
   port: 3680
+metadata:
+  enabled: true            # Titel der Wiedergabeliste sichtbar
 audio_backend: alsa
 audio_device: default            # auto: HiFiBerry aktiv → DAC+; sonst Analog/HDMI
 bitrate: 160

@@ -434,22 +434,38 @@
   }
 
   function renderPlayer() {
+    // ANSICHT: cover | meter — deck umschalten + cover/meter in den aktiven Deck verschieben
+    const pui = state.playerUi || 'cover';
+    document.body.dataset.playerUi = pui;
+    const deckC = $('#screen-player .deck-cover'), deckM = $('#screen-player .deck-meter');
+    if (deckC && deckM) {
+      deckC.classList.toggle('hidden', pui !== 'cover');
+      deckM.classList.toggle('hidden', pui !== 'meter');
+    }
     const t = state.track || {};
-    $('#player-track-title').textContent = t.title || '–';
-    $('#player-track-artist').textContent = t.artist || '';
-    $('#player-source-badge').textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE';
+    $$('.player-track-title').forEach((el) => { el.textContent = t.title || '–'; });
+    $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
+    $$('.player-src-badge').forEach((el) => { el.textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE'; });
+    $$('.pi-album').forEach((el) => { el.textContent = t.album || '–'; });
+    $$('.pi-dur').forEach((el) => { el.textContent = t.durationMs ? formatMs(t.durationMs) : '–'; });
+    $$('.pi-artist2').forEach((el) => { el.textContent = t.artist || '–'; });
+    $$('.pi-format').forEach((el) => { const f = t.format || t.type || t.category || null; el.textContent = f ? String(f).toUpperCase() : '–'; });
 
     // Info-Zeile: Status · Format/Kategorie · (Laufzeit tickt separat)
     const fmt = t.format || t.type || t.category || null;
-    $('#pe-format').textContent = fmt ? String(fmt).toUpperCase() : '–';
-    const stateEl = $('#pe-state');
+    const stateEl = $$('.pe-state')[0];
     stateEl.classList.toggle('live', !!state.isPlaying);
     $('#pe-state-text').textContent = state.isPlaying ? 'läuft' : 'bereitschaft';
-    $('#pe-elapsed').textContent = formatElapsed();
+    $$('.pe-elapsed').forEach((el) => { el.textContent = formatElapsed(); });
 
     // Cover (falls vorhanden, sonst Gradient + ♪)
-    const img = $('#player-cover-img');
-    const fallback = $('#player-cover').querySelector('.cover-fallback');
+    const img = $('#player-cover-img'), img2 = $$('.player-cover-img2')[0];
+    const fb = $$('.cover-fallback')[0], fb2 = $$('.cover-fallback2')[0];
+    if (img && t.cover) { img.src = t.cover; img.classList.remove('hidden'); fb.classList.add('hidden'); }
+    else { img.classList.add('hidden'); fb.classList.remove('hidden'); }
+    if (img2 && t.cover) { img2.src = t.cover; img2.classList.remove('hidden'); fb2.classList.add('hidden'); }
+    else if (img2) { img2.classList.add('hidden'); fb2.classList.remove('hidden'); }
+    const fallback = fb;
     if (t.cover) {
       img.src = t.cover; img.classList.remove('hidden'); fallback.classList.add('hidden');
     } else {
@@ -465,6 +481,14 @@
   }
 
   /** Laufzeit seit Wiedergabestart, mm:ss */
+  function formatMs(ms) {
+    const sec = Math.max(0, Math.floor((ms || 0) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return (h ? h + ':' : '') + m + ':' + ss;
+  }
+
   function formatElapsed() {
     if (!state.isPlaying || !state.playStartAt) return '00:00';
     const sec = Math.max(0, Math.floor((Date.now() - state.playStartAt) / 1000));
@@ -479,6 +503,9 @@
     if (state.isPlaying) { const el = $('#pe-elapsed'); if (el) el.textContent = formatElapsed(); }
     const posMs = state.playStartAt ? (Date.now() - state.playStartAt) : 0;
     const durMs = (state.track && state.track.durationMs) || 0;
+    const pbE = $('#pb-elapsed'), pbR = $('#pb-remain');
+    if (pbE) pbE.textContent = formatElapsed();
+    if (pbR) pbR.textContent = durMs > 0 ? '-' + formatMs(Math.max(0, durMs - posMs)) : '∞';
     const fill = $('#player-progress-fill');
     if (fill) {
       const pct = (durMs > 0 && state.isPlaying) ? Math.min(100, Math.max(0, posMs / durMs * 100)) : 0;
@@ -1727,6 +1754,11 @@
       try { localStorage.setItem('lb.lang', part.lang); } catch (e) {}
       applyI18n();
     }
+    if (part.playerUi) {
+      state.playerUi = part.playerUi;
+      try { localStorage.setItem('lb.playerUi', part.playerUi); } catch (e) {}
+      applyPlayerUi();
+    }
     if (part.osk) {
       state.oskMode = part.osk;
       const legacy = (part.osk === 'immer') ? '1' : (part.osk === 'off' ? 'off' : 'auto');
@@ -1737,6 +1769,30 @@
     }
     paintSetSegs();
     api('/api/config/ui', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(part) }).catch(() => {});
+  }
+
+  /** Player-Ansicht: Cover- und Meter-Knoten in den aktiven Deck verschieben (die Knoten bleiben dieselben) */
+  function applyPlayerUi() {
+    const pui = state.playerUi || 'cover';
+    document.body.dataset.playerUi = pui;
+    const deckC = $('#screen-player .deck-cover'), deckM = $('#screen-player .deck-meter');
+    if (!deckC || !deckM) return;
+    deckC.classList.toggle('hidden', pui !== 'cover');
+    deckM.classList.toggle('hidden', pui !== 'meter');
+    const cover = $('#player-cover');                    // dieselbe Node — wandert
+    const meter = document.querySelector('#screen-player .meter-wrap');
+    if (pui === 'meter') {
+      if (cover && cover.parentElement !== $('#screen-player .deck-meter *:has(img)') ) {
+        const slot = $('#screen-player .deck-meter [data-coverslot]') || $('#screen-player .deck-meter .player-cover');
+        if (slot && cover.parentElement !== slot) slot.appendChild(cover);
+      }
+      const mslot = $('#screen-player .meter-slot');
+      const mwrap = $('#screen-player .deck-cover .meter-wrap, #screen-player .player-meter-parked, .meter-wrap');
+      if (mslot && mwrap && mwrap.parentElement !== mslot) mslot.appendChild(mwrap);
+    } else {
+      const cslot = $('#screen-player .deck-cover [data-cover-slot]');
+      if (cslot && cover && cover.parentElement !== cslot) cslot.appendChild(cover);
+    }
   }
 
   // ═══ Weck-Fang: dunkles Display — erster Tipp weckt NUR (keine Fehl-Eingaben) ═══
@@ -2151,7 +2207,8 @@
       document.body.dataset.theme = state.theme;
       try { localStorage.setItem('lb.osk', ui.osk === 'immer' ? '1' : (ui.osk === 'off' ? 'off' : 'auto')); } catch (e) {}
       applyI18n(); paintSetSegs();
-      const doff = $('#sel-display-off'); if (doff) doff.value = String(ui.displayOffMin || 0);
+      const puiSel = $('#sel-playerui'); if (puiSel) puiSel.value = ui.playerUi || 'cover';
+            const doff = $('#sel-display-off'); if (doff) doff.value = String(ui.displayOffMin || 0);
       const sb = $('#sel-standby'); if (sb) sb.value = String(ui.standbyMin || 0);
       const os = $('#sel-osk'); if (os) os.value = (state.oskMode || 'auto');
       paintSetSegs();
@@ -2414,6 +2471,30 @@
     };
     $('#radio-list').addEventListener('click', radioRowClick);
 
+    // Player-Popups: Lautstärke (vertikal) + Wiedergabeliste
+    $('#btn-open-vol')?.addEventListener('click', () => {
+      $('#vol-pop')?.classList.toggle('hidden');
+      $('#queue-pop')?.classList.add('hidden');
+    });
+    $('#btn-open-queue')?.addEventListener('click', async () => {
+      $('#queue-pop')?.classList.toggle('hidden');
+      $('#vol-pop')?.classList.add('hidden');
+      try {
+        const d = await api('/api/streaming/speaker-queue', {}, 8000);
+        const list = $('#queue-list');
+        if (list) {
+          const q = d.queue || {};
+          const cur = q.track;
+          const curRow = cur ? `<div class="li"><div><b>${esc(cur.name || cur.uri)}</b><div class="muted">${esc((cur.artist_names || []).join(', '))} · läuft gerade</div></div></div>` : '';
+          list.innerHTML = curRow + ((q.next_tracks || []).length
+            ? (q.next_tracks || []).map((it) => `<div class="li"><div><b>${esc((it.track && it.track.name) || it.uri)}</b><div class="muted">${esc(((it.track && it.track.artist_names) || []).join(', '))}</div></div><span class="badge">${esc(it.provider || '')}</span></div>`).join('')
+            : (cur ? '<div class="muted">— Ende der Liste —</div>' : '<div class="muted">Leer.</div>'));
+        }
+      } catch (e) {
+        const list = $('#queue-list');
+        if (list) list.innerHTML = '<div class="muted">Wiedergabeliste: ' + esc(String(e.message || e).slice(0, 60)) + '</div>';
+      }
+    });
     // Player-Steuerung
     $('#btn-play-pause').addEventListener('click', togglePlayPause);
     $('#btn-play-pause').addEventListener('touchstart', (e) => { e.preventDefault(); togglePlayPause(); }, { passive: false });

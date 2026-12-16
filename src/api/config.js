@@ -22,7 +22,7 @@ function getAudioInfo() {
 // GET /api/config - Application configuration
 // ════════ UI-Einstellungen (Sprache · Theme · OSK · Standby · Display) ════════
 const UIP = path.join(__dirname, '..', '..', 'data', 'settings.json');
-const UI_DEFAULTS = { theme: 'std', lang: 'de', osk: 'auto', displayOffMin: 0, standbyMin: 0 };
+const UI_DEFAULTS = { theme: 'std', lang: 'de', osk: 'auto', displayOffMin: 0, standbyMin: 0, playerUi: 'cover' };
 const readUi = () => {
   try { return Object.assign({}, UI_DEFAULTS, (JSON.parse(fs.readFileSync(UIP, 'utf8')) || {}).ui || {}); }
   catch (e) { return Object.assign({}, UI_DEFAULTS); }
@@ -92,7 +92,7 @@ if (idleWatch.unref) idleWatch.unref();
 router.get('/ui', (req, res) => res.json({ status: 'success', ui: readUi() }));
 router.post('/ui', (req, res) => {
   const u = readUi();
-  for (const k of ['theme', 'lang', 'osk']) if (req.body[k] != null) u[k] = String(req.body[k]).slice(0, 12);
+  for (const k of ['theme', 'lang', 'osk', 'playerUi']) if (req.body[k] != null) u[k] = String(req.body[k]).slice(0, 12);
   for (const k of ['displayOffMin', 'standbyMin']) if (req.body[k] != null) u[k] = Math.max(0, parseInt(req.body[k], 10) || 0);
   saveUi(u);
   res.json({ status: 'success', ui: u });
@@ -219,6 +219,16 @@ router.post('/connect-settings', (req, res) => {
     const active = String(so || '').trim() === 'active';
     res.json({ status: active ? 'success' : 'error', message: active ? 'Name/Bitrate übernommen ✓ (Dienst neu gestartet)' : 'Dienst neustart fehlgeschlagen — Zeilenspeicher: journalctl -u librebeatbox-connect' });
   });
+});
+
+// GET /api/streaming/speaker-queue — Wiedergabeliste des Box-Speakers (go-librespot)
+router.get('/speaker-queue', async (req, res) => {
+  try {
+    const out = await fetch('http://localhost:3680/player/queue', { signal: AbortSignal.timeout(5000) });
+    if (!out.ok) return res.json({ status: 'success', empty: true, queue: [] });
+    const j = await out.json();
+    res.json({ status: 'success', queue: j });
+  } catch (e) { res.json({ status: 'success', empty: true, queue: [] }); }
 });
 
 router.post('/connect-restart', (req, res) => {
