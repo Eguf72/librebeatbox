@@ -28,8 +28,19 @@ const readUi = () => {
   catch (e) { return Object.assign({}, UI_DEFAULTS); }
 };
 const saveUi = (u) => {
-  try { fs.mkdirSync(path.dirname(UIP), { recursive: true }); fs.writeFileSync(UIP, JSON.stringify({ ui: u }, null, 2)); }
-  catch (e) { console.warn('⚠️ UI-Einstellungen nicht speicherbar:', e.message); }
+  // ⚠️ Nur den 'ui'-Block ersetzen — der REST DER DATEI (z. B. der 'spotify'-Block mit
+  // Client-ID/Secret!) bleibt stehen. Vorher hat saveUi die GANZE Datei als {ui:…}
+  // überschrieben → jede UI-Einstellungs-Änderung löschte die Spotify-Anmeldedaten.
+  try {
+    let file = {};
+    try {
+      file = JSON.parse(fs.readFileSync(UIP, 'utf8')) || {};
+      if (typeof file !== 'object' || file === null || Array.isArray(file)) file = {};
+    } catch (e) { file = {}; }
+    file.ui = u;
+    fs.mkdirSync(path.dirname(UIP), { recursive: true });
+    fs.writeFileSync(UIP, JSON.stringify(file, null, 2));
+  } catch (e) { console.warn('⚠️ UI-Einstellungen nicht speicherbar:', e.message); }
 };
 
 // CPU-Auslastung (aus /proc/stat-Zwischenwerten — gecacht für ~2.5 s)
