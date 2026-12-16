@@ -173,7 +173,7 @@ router.post('/play/:stationId', async (req, res) => {
     }
     if (!success && req.body && req.body.url) {
       // Favoriten-URL direkt (auch wenn die Station nicht mehr unter den Top-250 ist)
-      success = await getSources().sources.radio.play({ url: req.body.url, name: req.body.name || 'Favorit' });
+      success = await getSources().sources.radio.play({ url: req.body.url, name: req.body.name || 'Favorit', favicon: req.body.favicon || '', category: req.body.category || '' });
       console.log('📻 Radio-Play per URL-Fallback → ' + (success ? 'OK' : 'fehlgeschlagen'));
     }
     res.status(success ? 200 : 400).json({

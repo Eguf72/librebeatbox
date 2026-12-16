@@ -431,9 +431,11 @@
     try {
       if (ctx) state.listContext = ctx;
       const fav = state.favs && state.favs.find((f) => f.id === stationId);
-      const body = fav ? JSON.stringify({ url: fav.url, name: fav.name }) : '{}';
+      const body = fav ? JSON.stringify({ url: fav.url, name: fav.name, favicon: fav.favicon || '', category: fav.category || '' }) : '{}';
       const res = await api(`/api/radio/play/${encodeURIComponent(stationId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-      const st = state.stations.find((s) => s.id === stationId) || null;
+      const st = state.stations.find((s) => s.id === stationId)
+        || (state.radioItems || []).find((s) => s.id === stationId)
+        || null;
       const src = st || fav;      // Station ODER Favorit — beide tragen die Infos
       if (src) {
         state.track = {
@@ -1128,7 +1130,7 @@
   function stationRow(s, ctxKey, mode) {
     const fav = isFav(s.id);
     const sub = [s.category, s.country, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
-    const attr = `data-station="${esc(s.id)}" data-url="${esc(s.url || '')}" data-name="${esc(s.name)}" data-ctx="${ctxKey}"`;
+    const attr = `data-station="${esc(s.id)}" data-url="${esc(s.url || '')}" data-name="${esc(s.name)}" data-ctx="${ctxKey}" data-favicon="${esc(s.favicon || '')}"`;
     const star = ctxKey === 'fav'
       ? `<span class="star-btn filled" data-unfav="${esc(s.id)}" title="Favorit entfernen">${LB.get('starFill')}</span>`
       : `<span class="star-btn" data-fav="${esc(s.id)}" title="Favorit">${LB.get(fav ? 'starFill' : 'star')}</span>`;
@@ -1195,7 +1197,7 @@
       });
       state.track = {
         title: item.name, artist: item.category || 'Livestream',
-        source: 'radio', cover: null, format: 'LIVESTREAM',
+        source: 'radio', cover: item.favicon || item.logo || item.cover || null, format: 'LIVESTREAM',
       };
       state.activeSource = 'radio';
       state.isPlaying = true;
@@ -2513,6 +2515,7 @@
         const items = row.dataset.ctx === 'fav' ? state.favs : (state.radioItems || state.stations);
         const index = items.findIndex((x) => x.id === row.dataset.station);
         radioPlay({ id: row.dataset.station, url, name: row.dataset.name,
+                    favicon: row.dataset.favicon || '',
                     category: (state.favs.find((f) => f.id === row.dataset.station) || {}).category });
       }
     };

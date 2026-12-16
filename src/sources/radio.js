@@ -322,6 +322,7 @@ class RadioSource extends EventEmitter {
         name: (station && station.name) || (this.currentStation && this.currentStation.name) || '',
         category: (station && (station.category || station.tags)) ||
                   (this.currentStation && this.currentStation.category) || '',
+        favicon: (station && station.favicon) || (this.currentStation && this.currentStation.favicon) || '',
       };
       this.currentStation = info;
 
