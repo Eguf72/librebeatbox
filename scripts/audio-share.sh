@@ -38,13 +38,14 @@ ORDER=""
 [ -n "${HIFI:-}" ] && ORDER="$HIFI "
 ORDER="${ORDER}$(awk '{print $1}' /proc/asound/cards 2>/dev/null)"
 CARD=""
-echo "── Kartenscan (RAW 48k S16_LE):"
+CARD_ID=""
+echo "── Kartenscan (RAW 48k/44.1k, nach KARTENNAME statt Nummer — Nummern tauschen sich bei Boot):"
 for c in $ORDER; do
   [ -d "/proc/asound/card$c/pcm0p" ] || continue
   id=$(cat "/proc/asound/card$c/id" 2>/dev/null || echo "?")
-  if probe "hw:$c,0" S16_LE 48000 || probe "hw:$c,0" S16_LE 44100; then
+  if probe "hw:$id,0" S16_LE 48000 || probe "hw:$id,0" S16_LE 44100; then
     echo "   ✓ Karte $c ($id) — NIMMTON ✓"
-    CARD="$c"; break
+    CARD="$c"; CARD_ID="$id"; break
   else
     echo "   ✗ Karte $c ($id) verweigert ($id: HDMI-Sink fehlt? DSI trägt keinen Ton?)"
   fi
@@ -60,9 +61,9 @@ if [ -z "${CARD:-}" ] && [ "$LAB" = "1" ]; then
       id=$(cat "/proc/asound/card$c/id" 2>/dev/null || echo "?")
       case "$id" in
         *Lo[o]pback*)
-          if probe "hw:$c,0" S16_LE 48000 || probe "hw:$c,0" S16_LE 44100; then
-            echo "   ✓ Loopback-Karte $c übernimmt (stiller Betrieb — Bedienung voll testbar)"
-            CARD="$c"
+          if probe "hw:$id,0" S16_LE 48000 || probe "hw:$id,0" S16_LE 44100; then
+            echo "   ✓ Loopback-Karte $c ($id) übernimmt (stiller Betrieb — Bedienung voll testbar)"
+            CARD="$c"; CARD_ID="$id"
           fi ;;
       esac
       if [ -n "${CARD:-}" ]; then break; fi
@@ -75,8 +76,9 @@ fi
 # fallback: erste Karte der Liste (falls Scan leer blieb)
 [ -n "${CARD:-}" ] || CARD=$(head -1 /proc/asound/cards 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
 [ -n "${CARD:-}" ] || CARD=0
-DEV="hw:${CARD},0"
-echo "→ Ziel-Gerät: $DEV"
+[ -n "${CARD_ID:-}" ] || CARD_ID=$(cat "/proc/asound/card${CARD}/id" 2>/dev/null || echo "${CARD}")
+DEV="hw:${CARD_ID},0"
+echo "→ Ziel-Gerät (NAME-basiert, boot-stabil): $DEV"
 
 # ── Diagnose 1: öffnet die Karte überhaupt RAW? (unabhängig von dmix)
 # ── go-librespot MUSS über default (dmix) laufen — ein RAW-Gerät bricht das Teilen
@@ -108,7 +110,7 @@ pcm.lbmix {
 }
 ctl.!default {
     type hw
-    card $CTL_CARD
+    card "$CARD_ID"
 }
 EOF_CONF
   chmod 644 "$CONF"
