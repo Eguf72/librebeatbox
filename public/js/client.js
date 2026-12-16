@@ -699,6 +699,16 @@
     }
   }
 
+  /** Chip „▶ Alles abspielen“ an den Listenanfang hängen (Album/Playlist/Genre/Jahre/Interpret) */
+  function addPlayAllChip(list, label) {
+    try {
+      if (!list) return;
+      if (!state.localItems || !state.localItems.length) return;
+      list.insertAdjacentHTML('afterbegin',
+        '<button class="chip wide" data-play-all="1" style="margin:6px 8px">▶ ' + esc(label || 'Alles abspielen') + '</button>');
+    } catch (e) { /* dekorativ — nie fatal */ }
+  }
+
   function openLocalSub(kind, ref, title) {
     state.localCat = 'sub';
     localSubName = title;
@@ -721,6 +731,7 @@
         if (kind === 'playlist') {
           const d = await api('/api/library/playlist?file=' + encodeURIComponent(ref), {}, 20000);
           libListItems(d.tracks || [], title);
+          addPlayAllChip(document.querySelector('#local-list'), 'Playlist abspielen');
         } else if (kind === 'artist') {
           // Einstieg: seine ALBEN (Interpreten → Alben → Titel); ohne Alben-Tags Fallback auf Titelplatte
           state.localItems = null; state.localSubMetaOpts = null;
@@ -736,16 +747,20 @@
           const t2 = await api('/api/library/tracks?artist=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
           state.localItems = t2.tracks || [];
           libListItems(state.localItems, 'Interpret: ' + title);
+          addPlayAllChip(document.querySelector('#local-list'), 'Alles abspielen');
         } else if (kind === 'album') {
           const parts = String(ref || '').split(' — ');
           const d = await api('/api/library/tracks?artist=' + encodeURIComponent(parts[0] || '') + '&album=' + encodeURIComponent(parts[1] || ''), {}, 20000);
           libListItems(d.tracks || [], title);
+          addPlayAllChip(document.querySelector('#local-list'), 'Album abspielen');
         } else if (kind === 'decade') {
           const d = await api('/api/library/tracks?decade=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
           libListItems(d.tracks || [], 'Jahre: ' + title);
+          addPlayAllChip(document.querySelector('#local-list'), 'Jahre abspielen');
         } else {
           const d = await api('/api/library/tracks?genre=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);
           libListItems(d.tracks || [], 'Genre: ' + title);
+          addPlayAllChip(document.querySelector('#local-list'), 'Genre abspielen');
         }
       } catch (e) {
         const m = String(e.message || e);
@@ -2458,6 +2473,16 @@
     // ergänzt wird durch einen Poll-Timer nach jedem Scan-Klick (siehe btn-library-scan).
 
     $('#local-list').addEventListener('click', (e) => {
+      // ▶ ALLE ABPSPIELEN (Album/Playlist/Genre/Jahre — der Chip oben in geladenen Listen)
+      const pa = e.target.closest('[data-play-all]');
+      if (pa) {
+        const items = (state.localItems || []).slice();
+        if (items.length) {
+          state.listContext = { type: 'local', items, index: 0 };
+          playLocalFile(items[0].path, state.listContext, 0);
+        }
+        return;
+      }
       const up = e.target.closest('[data-dir-up]');
       if (up) {
         const cur = (state.localDir || '').replace(/\/+$/, '');
