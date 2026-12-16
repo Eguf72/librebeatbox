@@ -87,6 +87,29 @@ router.post('/play-file', async (req, res) => {
         req.body.title = req.body.title || path.basename(req.body.path).replace(/\.[^/.]+$/, '');
       }
     } catch (e) { /* Bibliothek nicht geladen — Dateiname als Titel */ }
+    // LÄNGE + CODEC SELBSTHEILEND: wenn der Bibliotheks-Eintrag sie nicht hat
+    // (ältere Scans mit duration:false → durationSec 0), einmal aus der Datei lesen
+    // und DURCH SCHREIBEN — die Bibliothek füllt sich bei jedem gespielten Titel von selbst.
+    if (!req.body.durationMs || !req.body.format) {
+      try {
+        const mm = require('music-metadata');
+        const md = await Promise.race([
+          mm.parseFile(req.body.path, { duration: true }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 9000)),
+        ]);
+        if (!req.body.durationMs && md.format && md.format.duration && isFinite(md.format.duration)) {
+          req.body.durationMs = Math.round(md.format.duration * 1000);
+          try {
+            const lib = musicLibrary.db.tracks && musicLibrary.db.tracks.find((t) => t.path === req.body.path);
+            if (lib) { lib.durationSec = Math.round(md.format.duration); musicLibrary.save(); }
+          } catch (se) { /* Persistieren optional */ }
+        }
+        if (!req.body.format && md.format) {
+          const raw = String(md.format.codec || md.format.container || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ' ').split(' ').filter(Boolean)[0] || '';
+          req.body.format = raw || path.extname(req.body.path).replace('.', '');
+        }
+      } catch (e) { /* kein Tag-Zugriff → Endungs-Fallback unten */ }
+    }
     console.log('▶ play-file: ' + (req.body.title || req.body.path).slice(0, 60) +
       (req.body.artist ? ' · ' + String(req.body.artist).slice(0, 40) : '') +
       (req.body.cover ? ' · Cover ✓' : ' · ohne Cover'));
