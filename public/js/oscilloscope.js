@@ -103,30 +103,11 @@
       // SCHWARZES, ECKIGES LCD-Panel (füllt die volle Zelle)
       g.fillStyle = '#05090c';
       g.fillRect(0, 0, W, H);
-      // Subtiler Scanline-Hauch (digital)
-      g.strokeStyle = 'rgba(95,245,208,0.04)';
-      g.lineWidth = 1;
-      for (let y = 0; y <= H; y += Math.max(6, R / 18)) {
-        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
-      }
 
-      // Eckiger Rahmen
-      g.strokeStyle = 'rgba(95,245,208,0.5)';
-      g.lineWidth = Math.max(2, R / 40);
-      g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, W - g.lineWidth, H - g.lineWidth);
-
-      // Eck-Klammmern (digital) — an den RÄNDERN des Rechtecks
-      const bk = R * 0.16, inset = R * 0.05;
-      g.strokeStyle = 'rgba(95,245,208,0.55)';
-      const corners = [[inset + 2, inset + 2, 1, 1], [W - inset - 2, inset + 2, -1, 1], [inset + 2, H - inset - 2, 1, -1], [W - inset - 2, H - inset - 2, -1, -1]];
-      g.lineWidth = Math.max(2, R / 36);
-      corners.forEach(([x, y, sx, sy]) => {
-        g.beginPath();
-        g.moveTo(x + bk * sx, y);
-        g.lineTo(x, y);
-        g.lineTo(x, y + bk * sy);
-        g.stroke();
-      });
+      // SCHLICHTER Rahmen: eine einfache, dezente Linie
+      g.strokeStyle = 'rgba(160,178,172,0.35)';
+      g.lineWidth = Math.max(1.5, R / 50);
+      g.strokeRect(g.lineWidth / 2 + 1, g.lineWidth / 2 + 1, W - g.lineWidth - 2, H - g.lineWidth - 2);
 
       // Skalenticks + dB-Zahlen (Mono-Schrift)
       const sR = R * 0.84;
