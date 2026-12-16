@@ -1834,6 +1834,19 @@
       // HierarchyRequestError beim Boot und tötet die ganze Init)
       deckC.classList.toggle('hidden', pui !== 'cover');
       deckM.classList.toggle('hidden', pui !== 'meter');
+      // Nadel-UV-Meter ist der Standard der Meter-Ansicht: beim WECHSELN in die Meter-Ansicht
+      // (Boot oder Einstellungs-Wechsel) den Zeigermodus setzen — Antippen am Meter bleibt möglich
+      if (pui === 'meter') {
+        requestAnimationFrame(() => {
+          try {
+            const m = window._meter;
+            if (m) {
+              m._resize && m._resize();
+              if (m.mode && m.mode.key !== 'needle' && m.setMode) m.setMode(0, false);   // 0 = Nadel/VU-METER
+            }
+          } catch (e2) {}
+        });
+      }
     } catch (e) { console.warn('⚠️ Player-Ansicht:', e.message); }
   }
 
