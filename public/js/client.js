@@ -23,6 +23,7 @@
     screen: 'home',            // home|local|radio|spotify|settings|player
     playerReturn: 'home',      // wohin "◀ Zurück" im Player führt
     track: null,               // {title, artist, cover, source, ...}
+    localItems: [],            // lokale Titel-Liste (später durch Öffnen gefüllt — NIE undefined)
     isPlaying: false,
     volume: 75,
     muted: false,
@@ -66,11 +67,26 @@
   let toastTimer = null;
   function toast(msg, kind = '') {
     const el = $('#toast');
-    el.textContent = msg;
+    el.textContent = String(msg || '');
     el.className = kind;                 // '' | 'err' | 'ok'
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    // Fehlertoasts BLEIBEN 20 s (lesbar) + letzter Fehler wird gespeichert (Einstellungen → Info)
+    const ms = (kind === 'err') ? 20000 : 3200;
+    toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+    if (kind === 'err' && msg) {
+      try { localStorage.setItem('lb.lastErr', String(msg).slice(0, 200) + ' · ' + new Date().toLocaleTimeString()); } catch (e) {}
+    }
   }
+
+  // ═══ Globaler Fehler-Fang: Uncaught-Fehler als LESBAREN Sticky-Toast + Speicher ═══
+  window.addEventListener('error', (ev) => {
+    const m = (ev && ev.error && (ev.error.stack || ev.error.message)) || (ev && ev.message) || 'unbekannter Fehler';
+    toast('JS-Fehler: ' + String(m).split('\n')[0].slice(0, 150), 'err');
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    const r = ev && ev.reason;
+    toast('Fehler: ' + String((r && r.message) || r).slice(0, 150), 'err');
+  });
 
   async function api(path, opts = {}, timeoutMs = 8000) {
     const ctrl = new AbortController();
@@ -454,22 +470,20 @@
     // Info-Zeile: Status · Format/Kategorie · (Laufzeit tickt separat)
     const fmt = t.format || t.type || t.category || null;
     const stateEl = $$('.pe-state')[0];
-    stateEl.classList.toggle('live', !!state.isPlaying);
-    $('#pe-state-text').textContent = state.isPlaying ? 'läuft' : 'bereitschaft';
+    if (stateEl) stateEl.classList.toggle('live', !!state.isPlaying);
+    $$('.pe-state-text').forEach((el) => { el.textContent = state.isPlaying ? 'läuft' : 'bereitschaft'; });
     $$('.pe-elapsed').forEach((el) => { el.textContent = formatElapsed(); });
 
-    // Cover (falls vorhanden, sonst Gradient + ♪)
+    // Cover (falls vorhanden, sonst Gradient + ♪) — beide Decks (Knoten sind pro Deck statisch)
     const img = $('#player-cover-img'), img2 = $$('.player-cover-img2')[0];
     const fb = $$('.cover-fallback')[0], fb2 = $$('.cover-fallback2')[0];
-    if (img && t.cover) { img.src = t.cover; img.classList.remove('hidden'); fb.classList.add('hidden'); }
-    else { img.classList.add('hidden'); fb.classList.remove('hidden'); }
-    if (img2 && t.cover) { img2.src = t.cover; img2.classList.remove('hidden'); fb2.classList.add('hidden'); }
-    else if (img2) { img2.classList.add('hidden'); fb2.classList.remove('hidden'); }
-    const fallback = fb;
-    if (t.cover) {
-      img.src = t.cover; img.classList.remove('hidden'); fallback.classList.add('hidden');
-    } else {
-      img.classList.add('hidden'); fallback.classList.remove('hidden');
+    if (img) {
+      if (t.cover) { img.src = t.cover; img.classList.remove('hidden'); fb && fb.classList.add('hidden'); }
+      else { img.classList.add('hidden'); fb && fb.classList.remove('hidden'); }
+    }
+    if (img2) {
+      if (t.cover) { img2.src = t.cover; img2.classList.remove('hidden'); fb2 && fb2.classList.add('hidden'); }
+      else { img2.classList.add('hidden'); fb2 && fb2.classList.remove('hidden'); }
     }
 
     $('#btn-play-pause').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
@@ -500,7 +514,7 @@
   // Laufzeit-Ticker: Sekunden + Fortschritts-Balken am Bildrand
   setInterval(() => {
     if (state.screen !== 'player') return;
-    if (state.isPlaying) { const el = $('#pe-elapsed'); if (el) el.textContent = formatElapsed(); }
+    if (state.isPlaying) { $$('.pe-elapsed').forEach((el) => { el.textContent = formatElapsed(); }); }
     const posMs = state.playStartAt ? (Date.now() - state.playStartAt) : 0;
     const durMs = (state.track && state.track.durationMs) || 0;
     const pbE = $('#pb-elapsed'), pbR = $('#pb-remain');
@@ -1773,26 +1787,17 @@
 
   /** Player-Ansicht: Cover- und Meter-Knoten in den aktiven Deck verschieben (die Knoten bleiben dieselben) */
   function applyPlayerUi() {
-    const pui = state.playerUi || 'cover';
-    document.body.dataset.playerUi = pui;
-    const deckC = $('#screen-player .deck-cover'), deckM = $('#screen-player .deck-meter');
-    if (!deckC || !deckM) return;
-    deckC.classList.toggle('hidden', pui !== 'cover');
-    deckM.classList.toggle('hidden', pui !== 'meter');
-    const cover = $('#player-cover');                    // dieselbe Node — wandert
-    const meter = document.querySelector('#screen-player .meter-wrap');
-    if (pui === 'meter') {
-      if (cover && cover.parentElement !== $('#screen-player .deck-meter *:has(img)') ) {
-        const slot = $('#screen-player .deck-meter [data-coverslot]') || $('#screen-player .deck-meter .player-cover');
-        if (slot && cover.parentElement !== slot) slot.appendChild(cover);
-      }
-      const mslot = $('#screen-player .meter-slot');
-      const mwrap = $('#screen-player .deck-cover .meter-wrap, #screen-player .player-meter-parked, .meter-wrap');
-      if (mslot && mwrap && mwrap.parentElement !== mslot) mslot.appendChild(mwrap);
-    } else {
-      const cslot = $('#screen-player .deck-cover [data-cover-slot]');
-      if (cslot && cover && cover.parentElement !== cslot) cslot.appendChild(cover);
-    }
+    try {
+      const pui = state.playerUi || 'cover';
+      document.body.dataset.playerUi = pui;
+      const deckC = $('#screen-player .deck-cover'), deckM = $('#screen-player .deck-meter');
+      if (!deckC || !deckM) return;
+      // NUR Deck-Sichtbarkeit — KEIN Node-Verschieben (beide Decks haben eigene Cover-Slots,
+      // renderPlayer füllt beide img-Knoten; ein appendChild zwischen Slots kracht sonst
+      // HierarchyRequestError beim Boot und tötet die ganze Init)
+      deckC.classList.toggle('hidden', pui !== 'cover');
+      deckM.classList.toggle('hidden', pui !== 'meter');
+    } catch (e) { console.warn('⚠️ Player-Ansicht:', e.message); }
   }
 
   // ═══ Weck-Fang: dunkles Display — erster Tipp weckt NUR (keine Fehl-Eingaben) ═══
@@ -2237,6 +2242,11 @@
         ['Anzeige-Build', window.LB_BUILD || 'unbekannt (alt?)'],
       ]);
     }).catch(() => kv('app-info', [['Version', '—']]));
+
+    // Letzter Fehler (nur lesbar + löschbar — für Rückfragen)
+    const le = $('#last-err-line');
+    let lastErr = null; try { lastErr = localStorage.getItem('lb.lastErr'); } catch (e) {}
+    if (le) le.textContent = lastErr || 'kein Fehler gespeichert';
   }
 
   function kv(containerId, pairs) {
@@ -2420,7 +2430,7 @@
       }
       const track = e.target.closest('[data-track]');
       if (track) {
-        const items = state.localItems;
+        const items = state.localItems || [];              // defensiv — nie undefined
         const index = items.findIndex((t) => t.path === track.dataset.track);
         playLocalFile(track.dataset.track, { type: 'local', items, index }, index);
       }
@@ -2510,6 +2520,7 @@
 
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());
+    $('#btn-clear-err')?.addEventListener('click', () => { try { localStorage.removeItem('lb.lastErr'); } catch (e) {} const le = $('#last-err-line'); if (le) le.textContent = 'kein Fehler gespeichert'; });
 
     // ═══ Allgemeine Einstellungen (Pulldowns: Darstellung/Sprache/OSK) ═══
     const tSel = $('#sel-theme');
@@ -2518,6 +2529,8 @@
     if (lSel) lSel.addEventListener('change', () => applySettingsLocal({ lang: lSel.value }));
     const oSel = $('#sel-osk');
     if (oSel) oSel.addEventListener('change', () => applySettingsLocal({ osk: oSel.value }));
+    const puiSel = $('#sel-playerui');
+    if (puiSel) puiSel.addEventListener('change', () => applySettingsLocal({ playerUi: puiSel.value }));
 
     // Aktivitätsping (Standby/Display-Timer) — gedrosselt
     const ping = () => {

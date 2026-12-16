@@ -9,10 +9,13 @@ let poll = null;
 
 function toast(msg, kind) {
   const t = $('#toast');
-  t.textContent = String(msg || '').slice(0, 160);
+  t.textContent = String(msg || '').slice(0, 200);
   t.style.background = kind === 'err' ? '#7c2030' : '#23252c';
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 3200);
+  // Fehlertoasts BLEIBEN 20 s + letzter Fehler wird gespeichert
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), kind === 'err' ? 20000 : 3200);
+  if (kind === 'err' && msg) { try { localStorage.setItem('lb.pcLastErr', String(msg).slice(0, 200) + ' · ' + new Date().toLocaleTimeString()); } catch (e) {} }
 }
 
 async function api(path, opts, timeoutMs) {
