@@ -598,6 +598,10 @@ async function renderSettings() {
         <select id="sel-display-off">${opts([[0, 'aus'], [5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '60 min']], u.displayOffMin || 0)}</select></div>
       <div class="row"><label>Standby (Display aus + Pause) nach</label>
         <select id="sel-standby">${opts([[0, 'aus'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '60 min']], u.standbyMin || 0)}</select></div>
+      <div class="row"><label>Player-Ansicht</label>
+        <select id="sel-playerui">
+          <option value="cover">Cover</option><option value="meter">Cover + UV-Meter</option>
+        </select></div>
       <div class="row"><label>Bildschirm-Tastatur</label>
         <select id="sel-osk">${opts([['auto', 'An (Berührung)'], ['immer', 'Immer'], ['off', 'Aus']], (u.osk || 'auto'))}</select></div>
       <p class="muted">Wirkt nur, wenn keine Musik läuft — der Aufwach-Tipp geht nicht in die Oberfläche.</p>
@@ -611,6 +615,7 @@ async function renderSettings() {
   const selSend = (k) => (e) => api('/api/config/ui', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [k]: e.target.value === 'auto' ? 'auto' : (isNaN(+e.target.value) ? e.target.value : +e.target.value) }) }).then(() => toast('Gespeichert ✓')).catch((er) => toast(er.message, 'err'));
   $('#sel-display-off').onchange = selSend('displayOffMin');
   $('#sel-standby').onchange = selSend('standbyMin');
+  $('#sel-playerui').onchange = selSend('playerUi');
   $('#sel-osk').onchange = selSend('osk');
   $('#btn-test-kbd').onclick = () => api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) }).then((r) => { toast(r.hint || 'Tastatur gestartet — Display ansehen', r.hint ? 'err' : ''); if (r.hint === '') setTimeout(() => api('/api/config/osk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: false }) }), 6000); }).catch((e) => toast(e.message, 'err'));
   $('#btn-reboot').onclick = () => confirm('Neu starten?') && api('/api/config/system-power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reboot' }) }).then(() => toast('Neustart läuft — die Seite kommt wieder')).catch((e) => toast(e.message, 'err'));
