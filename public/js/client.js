@@ -251,7 +251,13 @@
     state.socket.on('trackPaused', (msg) => {
       state.isPlaying = false;
       state.playStartAt = null;
-      if (msg && (msg.stopped || msg.finished)) state.track = null;   // STOP → Now-Playing-Zeile AUS
+      if (msg && (msg.stopped || msg.finished)) {
+        state.track = null;   // STOP → Now-Playing-Zeile AUS
+        // Schnell-Tod des Players: der Grund WIRD im Display KLARTEXT (20 s) gezeigt
+        if (msg.info && msg.info.reason) {
+          toast('Wiedergabe endete sofort: ' + String(msg.info.reason).slice(0, 140), 'err');
+        }
+      }
       renderTrackUI();
       if (state.screen === 'player') window._meter && window._meter.setActive(false);
       updateNPB();

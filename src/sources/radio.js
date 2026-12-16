@@ -335,13 +335,15 @@ class RadioSource extends EventEmitter {
         if (this.isPlaying) {
           this.isPlaying = false;
           const ranMs = Date.now() - t0;
-          if (ranMs < 4000) {
-            const errText = errChunks.join('').trim();
+          const quick = ranMs < 4000;
+          const errText = errChunks.join('').trim();
+          if (quick) {
             console.warn(`⚠️ Radio-Stream (${cmd}) starb nach ${ranMs} ms — Code ${code} · Journal: /tmp/librebeatbox-radio-stream.log` +
               (errText ? ` · stderr: ${errText.split('\n').slice(0, 4).join(' | ').slice(0, 400)}` : ''));
             if (/busy|locked|resource/i.test(errText)) console.warn('🔴 ALSA-Gerät belegt — scripts/audio-share.sh (dmix) ausführen, damit Spotify-Speaker + Radio teilen.');
+            if (/ENONET|Unknown error 524/i.test(errText)) console.warn('🔴 HDMI-Audio ohne angeschlossenen Bildschirm (-ENONET) — Wiedergabe unmöglich, bis ein Display/Ton-Ziel vorhanden ist.');
           }
-          this.emit('playbackFinished', { code, url });
+          this.emit('playbackFinished', { code, url, deadMs: quick ? ranMs : 0, reason: quick && errText ? errText.split('\n')[0].slice(0, 140) : '' });
         }
       });
       
