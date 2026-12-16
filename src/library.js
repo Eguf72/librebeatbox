@@ -242,7 +242,7 @@ class MusicLibrary extends EventEmitter {
         try {
           const mm = require('music-metadata');
           meta = await Promise.race([
-            mm.parseFile(f, { duration: false }),
+            mm.parseFile(f, { duration: true }),   // Laufzeit LIEFERN — sonst bleibt durationSec=0 und die UI zeigt keine Länge
             new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 20000)),
           ]);
         } catch (pe) { /* ohne Tags → Dateinamen-Fallback */ }

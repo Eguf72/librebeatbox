@@ -81,6 +81,8 @@ router.post('/play-file', async (req, res) => {
         req.body.artist = req.body.artist || lib.artist || (lib.artists || [])[0] || '';
         req.body.album = req.body.album || lib.album || '';
         req.body.cover = req.body.cover || lib.cover || null;
+        // Länge aus der Bibliothek nachliefern, wenn der Client sie nicht kennt (ältere Scans ohne Durationswert)
+        req.body.durationMs = req.body.durationMs || (lib.durationSec ? Math.round(lib.durationSec * 1000) : (lib.durationMs || 0));
       } else {
         req.body.title = req.body.title || path.basename(req.body.path).replace(/\.[^/.]+$/, '');
       }

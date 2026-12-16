@@ -383,8 +383,18 @@
     try {
       if (ctx) state.listContext = ctx;
       // Metadaten direkt mitschicken (Titel/Interpret/Album/Cover) — sonst leitet die Box nur den Dateinamen
+      // Bibliothek-Feldnamen: name=Titel · durationSec=Länge (Felder robust mappen)
       const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
-      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null, durationMs: (item.durationSec || 0) * 1000, format: item.format || item.type || '' } : {};
+      const it = item || {};
+      const durMs = it.durationMs || Math.round((it.durationSec || 0) * 1000) || 0;
+      const meta = item ? {
+        title: it.title || it.name || '',
+        artist: it.artist || '',
+        album: it.album || '',
+        cover: it.cover || null,
+        durationMs: durMs,
+        format: it.format || it.type || '',
+      } : {};
       const res = await api('/api/local/play-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -392,20 +402,20 @@
       });
       if (item) {
         state.track = {
-          title: item.title,
-          artist: item.artist || '',
-          album: item.album || '',
-          durationMs: (item.durationSec || 0) * 1000,
+          title: it.title || it.name || '',
+          artist: it.artist || '',
+          album: it.album || '',
+          durationMs: durMs,
           source: 'local',
-          cover: item.cover || null,
-          format: item.format || item.type || null,
+          cover: it.cover || null,
+          format: it.format || it.type || null,
         };
         state.activeSource = 'local';
         state.playStartAt = Date.now();
         renderTrackUI();
       }
       openPlayer(state.screen === 'player' ? state.playerReturn : 'local');
-      toast('Wird abgespielt: ' + (item ? item.title : 'Track'), 'ok');
+      toast('Wird abgespielt: ' + (item ? (it.title || it.name || '') : 'Track'), 'ok');
     } catch (e) {
       toast(e.message || 'Wiedergabe fehlgeschlagen', 'err');
     }
@@ -467,6 +477,7 @@
       deckM.classList.toggle('hidden', pui !== 'meter');
     }
     const t = state.track || {};
+    console.log('🫧 DBG renderPlayer · track=', JSON.stringify(t).slice(0, 140), '· screen=' + state.screen);
     $$('.player-track-title').forEach((el) => { el.textContent = t.title || '–'; });
     $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
     $$('.player-src-badge').forEach((el) => { el.textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE'; });
