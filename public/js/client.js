@@ -434,12 +434,14 @@
       const body = fav ? JSON.stringify({ url: fav.url, name: fav.name }) : '{}';
       const res = await api(`/api/radio/play/${encodeURIComponent(stationId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const st = state.stations.find((s) => s.id === stationId) || null;
-      if (st) {
+      const src = st || fav;      // Station ODER Favorit — beide tragen die Infos
+      if (src) {
         state.track = {
-          title: st.name,
-          artist: st.category || 'Internet Radio',
+          title: (st && st.name) || (fav && fav.name) || 'Radio',
+          artist: (st && st.category) || (fav && fav.category) || 'Internet Radio',
           source: 'radio',
-          cover: st.logo || null,
+          cover: (st ? (st.logo || st.favicon || null) : null)
+              || (fav ? (fav.logo || fav.favicon || null) : null),
           format: 'LIVESTREAM',
         };
         state.activeSource = 'radio';
@@ -1631,7 +1633,8 @@
 
   /** Track-Zeile in der gewählten Ansicht (badge überschreibt die Dauer) */
   function spTrackRow(t, mode, badge) {
-    const attr = `data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}"`;
+    const attr = `data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}"`
+      + ` data-cover="${esc(t.cover || '')}" data-dur="${esc(t.duration || '')}" data-album="${esc(t.album || '')}"`;
     const b = badge || (t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '–');
     if (mode === 'gross') {
       return `<button class="sp-tile" ${attr}>
@@ -1677,19 +1680,27 @@
     }, 550);
   }
 
-  async function playSpUri(uri, name, artist) {
+  async function playSpUri(uri, name, artist, cover, durSec, album) {
     try {
       await api('/api/streaming/play', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uri }),
       });
-      state.track = { title: name, artist: artist || '', source: 'spotify', cover: null, format: 'SPOTIFY' };
+      state.track = {
+        title: name,
+        artist: artist || '',
+        album: album || '',
+        durationMs: (parseFloat(durSec) || 0) * 1000,
+        source: 'spotify',
+        cover: cover || null,
+        format: 'OGG',
+      };
       state.activeSource = 'spotify';
       state.isPlaying = true;
       state.playStartAt = Date.now();
       renderTrackUI();
-      // (KEIN openPlayer — bleiben in der Spotify-Ansicht)
+      openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify');
       toast('Spotify: ' + name, 'ok');
     } catch (e) {
       toast(e.message || 'Spotify-Playback fehlgeschlagen', 'err');
@@ -1703,31 +1714,29 @@
   }
 
   function updateSpNow(cur) {
+    // EINGEBETTETER Spotify-Player ENTFERNT (Wunsch: keine Player-Zelle in der Kategorie-Liste) —
+    // Titel/Cover/Länge laufen in der PLAYER-ANSICHT (Deck) ✓
+    const now = $('#sp-now');
+    if (now) now.classList.add('hidden');
     if (!cur || !cur.track) {
-      $('#sp-now').classList.add('hidden');
-      if (state.activeSource === 'spotify') { state.isPlaying = false; renderTrackUI(); }
       return;
     }
     state.sp.playing = cur.isPlaying;
     state.sp.cur = cur;
     paintSpShuffle();
-    $('#sp-now').classList.remove('hidden');
-    $('#sp-now-title').textContent = cur.track.name || '–';
-    $('#sp-now-artist').textContent = cur.track.artist || '';
-    $('#sp-play').innerHTML = LB.get(cur.isPlaying ? 'pause' : 'play');
 
-    const pct = cur.track.durationMs
-      ? Math.round((cur.progressMs || 0) / cur.track.durationMs * 100)
-      : 0;
-    const bar = $('#sp-progress-bar');
-    if (bar) bar.style.width = Math.min(100, pct) + '%';
-
+    // Spotify-Metadaten in die LAUFENDE Anzeige mergen (Album/Cover/Länge aus der Bridge)
     if (state.activeSource === 'spotify') {
-      state.track = {
+      state.track = Object.assign({}, state.track || {}, {
         title: cur.track.name || (state.track && state.track.title) || '–',
-        artist: cur.track.artist || '',
-        source: 'spotify', cover: null, format: 'SPOTIFY',
-      };
+        artist: cur.track.artist || (state.track && state.track.artist) || '',
+        album: (state.track && state.track.album) || '',
+        durationMs: (state.track && state.track.durationMs) || cur.track.durationMs || 0,
+        cover: (state.track && state.track.cover) || cur.track.cover || null,
+        source: 'spotify',
+      });
+      state.isPlaying = !!cur.isPlaying;
+      state.playStartAt = Date.now() - (cur.progressMs || 0);
       renderTrackUI();
     }
   }
@@ -2923,7 +2932,7 @@
         return;
       }
       const tr = e.target.closest('[data-sp-uri]');
-      if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist);
+      if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist, tr.dataset.cover, tr.dataset.dur, tr.dataset.album);
     });
     const spShuffle = $('#sp-shuffle');
     if (spShuffle) spShuffle.addEventListener('click', async () => {
