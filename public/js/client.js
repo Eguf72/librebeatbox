@@ -249,6 +249,12 @@
       }
     });
     state.socket.on('trackPaused', (msg) => {
+      // MULTI-SOURCE-SCHUTZ: ein STOP einer FREMDEN Quelle (z. B. Spotify-Connect-Gerät
+      // über die go-librespot-Bridge) darf die LAUFENDE Wiedergabe der aktiven Quelle
+      // nicht löschen — nur gleichquellige Stopps räumen die Anzeige.
+      const foreign = !!(msg && msg.source && state.track && state.track.source
+        && msg.source !== state.track.source);
+      if (foreign) return;
       state.isPlaying = false;
       state.playStartAt = null;
       if (msg && (msg.stopped || msg.finished)) {
