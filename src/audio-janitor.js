@@ -10,6 +10,13 @@ const { exec } = require('child_process');
 
 const PLAYERS = ['ffplay', 'mpg123', 'afplay', 'aplay'];
 
+// Todes-Ring: die letzten Schnell-Tode der Player (für die Audio-Diagnose-API)
+const DEATHS = [];
+function recordDeath(info) {
+  try { DEATHS.push(Object.assign({ when: new Date().toISOString() }, info)); if (DEATHS.length > 10) DEATHS.shift(); } catch (e) {}
+}
+function lastDeaths() { try { return DEATHS.slice(); } catch (e) { return []; } }
+
 function killOrphanedPlayers() {
   if (process.platform === 'linux') {
     const cond = PLAYERS.map((p) => `$3=="${p}"`).join(' || ');
@@ -28,4 +35,4 @@ function killOrphanedPlayers() {
   }
 }
 
-module.exports = { killOrphanedPlayers };
+module.exports = { killOrphanedPlayers, recordDeath, lastDeaths };

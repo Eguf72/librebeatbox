@@ -346,6 +346,8 @@ class RadioSource extends EventEmitter {
             if (/ENONET|Unknown error 524/i.test(errText)) console.warn('🔴 HDMI-Audio ohne angeschlossenen Bildschirm (-ENONET) — Wiedergabe unmöglich, bis ein Display/Ton-Ziel vorhanden ist.');
           }
           this.emit('playbackFinished', { code, url, deadMs: quick ? ranMs : 0, reason: quick && errText ? errText.split('\n')[0].slice(0, 140) : '' });
+          const Jan = require('../audio-janitor');
+          Jan.recordDeath({ kind: 'radio', cmd, code, ranMs, stderr: errText.slice(0, 600), url });
         }
       });
       

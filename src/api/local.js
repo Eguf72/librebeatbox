@@ -151,4 +151,17 @@ router.post('/play-file', async (req, res) => {
   }
 });
 
+// GET /api/local/audio-diag — Audio-Zustand für Fern-Diagnose:
+// letzte Player-Schnell-Tode · Geräte-Halter · Karten · asound.conf
+const { lastDeaths, killOrphanedPlayers } = require('../audio-janitor');
+router.get('/audio-diag', (req, res) => {
+  killOrphanedPlayers();                                     // Waisen bei der Diagnose ebenfalls weg
+  const exec = require('child_process').exec;
+  const out = { deaths: lastDeaths(), when: new Date().toISOString() };
+  exec('fuser -v /dev/snd/pcm* 2>&1; echo ──KARTEN; cat /proc/asound/cards 2>/dev/null; echo ──CONF; cat /etc/asound.conf 2>/dev/null', { timeout: 4000 }, (e, so, se) => {
+    out.raw = String((so || '') + (se || '')).trim();
+    res.json({ status: 'success', diag: out });
+  });
+});
+
 module.exports = router;
