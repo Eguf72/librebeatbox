@@ -23,20 +23,34 @@ echo "── Karten:"; cat /proc/asound/cards 2>/dev/null || echo "(keine)"
 echo "── aplay -l:"; aplay -l 2>&1 | head -8
 echo "── Wer hält gerade /dev/snd?:"; fuser -v /dev/snd/pcm* 2>&1 || echo "(niemand)"
 
-# Karte finden: HiFiBerry/DAC bevorzugen, sonst die erste Karte
-CARD=$(awk '/[Hh]i[Ff]i[Bb]erry|hi[f]i-[d]ac|[Dd][Aa][Cc]\+/ {print $1; exit}' /proc/asound/cards 2>/dev/null || true)
+# ── Kartensuche: NUR Karten anspielen, die RAW wirklich nehmen (ENONET-Schutz):
+# Reihenfolge: HiFiBerry/DAC zuerst, dann alle anderen (vc4hdmi mit angeschlossenem HDMI zählt)
+HIFI=""
+for c in $(awk '{print $1}' /proc/asound/cards 2>/dev/null); do
+  id=$(cat "/proc/asound/card$c/id" 2>/dev/null || true)
+  case "$id" in *[Hh]i[Ff]i*|[Dd][Aa][Cc]*) HIFI="$c"; break;; esac
+done
+ORDER=""
+[ -n "${HIFI:-}" ] && ORDER="$HIFI "
+ORDER="${ORDER}$(awk '{print $1}' /proc/asound/cards 2>/dev/null)"
+CARD=""
+echo "── Kartenscan (RAW 48k S16_LE):"
+for c in $ORDER; do
+  [ -d "/proc/asound/card$c/pcm0p" ] || continue
+  id=$(cat "/proc/asound/card$c/id" 2>/dev/null || echo "?")
+  if probe "hw:$c,0" S16_LE 48000 || probe "hw:$c,0" S16_LE 44100; then
+    echo "   ✓ Karte $c ($id) — NIMMTON ✓"
+    CARD="$c"; break
+  else
+    echo "   ✗ Karte $c ($id) verweigert ($id: HDMI-Sink fehlt? DSI trägt keinen Ton?)"
+  fi
+done
 [ -n "${CARD:-}" ] || CARD=$(head -1 /proc/asound/cards 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
 [ -n "${CARD:-}" ] || CARD=0
 DEV="hw:${CARD},0"
 echo "→ Ziel-Gerät: $DEV"
 
 # ── Diagnose 1: öffnet die Karte überhaupt RAW? (unabhängig von dmix)
-echo "── RAW-Probe $DEV (S16_LE 48k / 44.1k):"
-for r in 48000 44100; do
-  if probe "$DEV" S16_LE "$r"; then echo "   ✓ RAW $r S16_LE OK"; else echo "   ✗ RAW $r S16_LE schlägt fehl (siehe /proc/asound/constraints)"; fi
-done
-cat "/proc/asound/card${CARD}/pcm0p/sub0/constraints" 2>/dev/null | head -12 || true
-
 # ── go-librespot MUSS über default (dmix) laufen — ein RAW-Gerät bricht das Teilen
 if [ -f "$GOLR_YML" ] && grep -q '^audio_device:' "$GOLR_YML" && ! grep -q '^audio_device:[[:space:]]*default' "$GOLR_YML"; then
   sed -i 's|^audio_device:.*|audio_device: default|' "$GOLR_YML"
@@ -111,6 +125,11 @@ if [ -z "$WIN" ]; then
   echo "❌ KEINE dmix-Variante klingt — Diagnose zum Schicken:"
   echo "   aplay -D $DEV -t raw -f S16_LE -c 2 -r 48000 -d 1 /dev/zero"
   aplay -D "$DEV" -t raw -f S16_LE -c 2 -r 48000 -d 1 /dev/zero 2>&1 | head -4
+  if grep -qi "524\|ENONET" <<< "$(aplay -D "$DEV" -t raw -f S16_LE -c 2 -r 48000 -d 1 /dev/zero 2>&1)"; then
+    echo "🔴 -ENONET: an diesem Ton-Ausgang hängt KEIN Gerät (HDMI ohne Monitor/DSI-Display)."
+    echo "   → Ton-Ziel anschließen: HDMI-Monitor, USB-Audio-Stick oder analog (Klinke) einrichten,"
+    echo "     DANN dieses Script erneut ausführen. Auf 'Klinke' (bcm2835): /boot/firmware/config.txt Zeile 'dtparam=audio=on'"
+  fi
   echo "   journalctl -u librebeatbox-connect -n 15 --no-pager"
   exit 1
 fi
