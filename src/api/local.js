@@ -4,6 +4,7 @@
  */
 
 const express = require('express');
+const path = require('path');
 const router = express.Router();
 
 // Singleton SourcesManager instance
@@ -98,6 +99,7 @@ router.post('/play-file', async (req, res) => {
       album: req.body.album,
       cover: req.body.cover,
       durationMs: parseInt(req.body.durationMs, 10) || 0,
+      format: req.body.format || path.extname(req.body.path).replace('.', ''),
     });
     // Metadaten-Anmerkung (Titel/Interpret/Album) für die Wiedergabe-Anzeige
     const loc = getSources().sources.local;

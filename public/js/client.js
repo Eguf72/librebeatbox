@@ -384,7 +384,7 @@
       if (ctx) state.listContext = ctx;
       // Metadaten direkt mitschicken (Titel/Interpret/Album/Cover) — sonst leitet die Box nur den Dateinamen
       const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
-      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null, durationMs: (item.durationSec || 0) * 1000 } : {};
+      const meta = item ? { title: item.title, artist: item.artist || '', album: item.album || '', cover: item.cover || null, durationMs: (item.durationSec || 0) * 1000, format: item.format || item.type || '' } : {};
       const res = await api('/api/local/play-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -394,9 +394,11 @@
         state.track = {
           title: item.title,
           artist: item.artist || '',
+          album: item.album || '',
+          durationMs: (item.durationSec || 0) * 1000,
           source: 'local',
           cover: item.cover || null,
-          format: item.type || null,
+          format: item.format || item.type || null,
         };
         state.activeSource = 'local';
         state.playStartAt = Date.now();
@@ -469,9 +471,11 @@
     $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
     $$('.player-src-badge').forEach((el) => { el.textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE'; });
     $$('.pi-album').forEach((el) => { el.textContent = t.album || '–'; });
-    $$('.pi-dur').forEach((el) => { el.textContent = t.durationMs ? formatMs(t.durationMs) : '–'; });
+    $$('.pi-dur').forEach((el) => { el.textContent = t.durationMs ? formatMs(t.durationMs) : (t.source === 'radio' ? 'Live' : '–'); });
     $$('.pi-artist2').forEach((el) => { el.textContent = t.artist || '–'; });
-    $$('.pi-format').forEach((el) => { const f = t.format || t.type || t.category || null; el.textContent = f ? String(f).toUpperCase() : '–'; });
+    const f = t.format || t.type || t.category || null;
+    $$('.pi-format').forEach((el) => { el.textContent = f ? String(f).toUpperCase() : '–'; });   // (Legacy)
+    $$('.pi-codec').forEach((el) => { el.textContent = f ? String(f).toUpperCase() : ((t.source === 'radio') ? 'STREAM' : '–'); });
 
     // Info-Zeile: Status · Format/Kategorie · (Laufzeit tickt separat)
     const fmt = t.format || t.type || t.category || null;

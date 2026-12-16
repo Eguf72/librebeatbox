@@ -371,7 +371,7 @@ class LocalSource extends EventEmitter {
       };
       // VORENREICHERUNG: Routen-Metadaten (Titel/Interpret/Album/Cover) BEFORE the playbackStarted emit
       if (track && typeof track === 'object') {
-        ['title', 'artist', 'album', 'cover', 'durationMs'].forEach((k) => {
+        ['title', 'artist', 'album', 'cover', 'durationMs', 'format'].forEach((k) => {
           if (track[k] != null && track[k] !== '' && !(k === 'cover' && !track[k])) this.currentTrack[k] = track[k];
         });
       }

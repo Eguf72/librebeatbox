@@ -672,25 +672,16 @@ input[type="range"]::-webkit-slider-thumb {
 .deck-cover { grid-template-columns: 300px 1fr; }
 .deck-meter { grid-template-columns: 300px 1fr 260px; }
 .player-cover-slot { width: 300px; height: 300px; }
-.player-info { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; font-size: 14.5px; margin-top: 14px; }
+.player-info { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; font-size: 14.5px; margin-top: 14px; text-align: center; }
 .player-info .k { color: var(--text-dim); font-weight: 600; }
 .player-info .v { color: var(--text); font-weight: 700; }
 
-/* Untere Zeile: gelaufene Zeit · Balken · Restzeit */
-.player-bottom {
-  position: absolute;
-  left: 14px; right: 14px; bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .pbt-time { font-size: 13px; font-weight: 800; color: var(--text-dim); min-width: 52px; text-align: center; }
-.player-bottom .player-progress { position: static; flex: 1; height: 10px; }
 
 /* Lautstärke-POPUP (vertikaler Regler) + Wiedergabelisten-POPUP */
 .vol-pop, .queue-pop {
   position: absolute;
-  bottom: 76px; right: 14px;
+  bottom: 82px; right: 14px;
   background: var(--bg-2);
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 14px;
@@ -749,28 +740,8 @@ input[type="range"]::-webkit-slider-thumb {
 .player-artist { margin-top: 4px; font-size: 14px; color: var(--text-dim); }
 
 /* Zusatz-Infos unter Titel (Status · Laufzeit · Format) */
-.player-extra {
-  display: flex;
-  gap: 14px;
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--text-dim);
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-.pe-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.pe-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--text-dim);
-  display: inline-block;
-}
-.pe-item.live .pe-dot {
-  background: var(--ok);
-  box-shadow: 0 0 8px var(--ok);
-  animation: pulse 1.6s infinite;
-}
-.pe-item.live { color: #8ef0bb; }
+.player-artist { margin-top: 4px; font-size: 14px; color: var(--text-dim); }
+/* Status-Zeile (pe-*) aus dem Info-Feld entfernt — Laufzeit/Restzeit stehen unten in der Transport-Zeile */
 
 /* ── Pegel-Anzeige (rechteckig, wird per JS zur Röhre) ── */
 .meter-wrap {
@@ -821,32 +792,34 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .meter-wrap.round .osc-label { color: rgba(70, 55, 30, 0.5); }
 
-/* ── Player-Steuerung ── */
-.player-controls {
-  flex: 0 0 auto;
+/* ── Player-Steuerung: EINE Zeile (Knöpfe · Zeit · Balken · Restzeit · Lautstärke · Liste) ── */
+.player-transport {
+  position: absolute;
+  left: 14px; right: 14px; bottom: 12px;
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 18px;
+  gap: 10px;
 }
+.player-transport .player-progress { position: static; flex: 1; height: 10px; }
 
 .ctl {
-  width: 62px; height: 62px;
-  border-radius: 50%;
+  width: 60px; height: 60px;          /* eckig + ALLE gleich groß */
+  border-radius: 6px;
   border: 1px solid rgba(255,255,255,0.15);
   background: rgba(255,255,255,0.07);
   color: var(--text);
   font-size: 24px;
   cursor: pointer;
 }
-.ctl:active { transform: scale(0.9); }
+.ctl:active { transform: scale(0.95); }
 
 .ctl-main {
-  width: 82px; height: 82px;
-  font-size: 32px;
+  width: 60px; height: 60px;
+  font-size: 28px;
   border: none;
+  border-radius: 6px;
   background: linear-gradient(145deg, var(--accent-2), var(--accent));
-  box-shadow: 0 8px 24px rgba(122,71,239,0.5);
+  box-shadow: 0 6px 18px rgba(122,71,239,0.45);
 }
 .ctl-stop { color: #ff8fa6; background: rgba(255,77,109,0.18); border-color: rgba(255,77,109,0.4); }
 .ctl-on { color: var(--accent-2); border-color: var(--accent-2); background: rgba(245,56,224,0.14); }
