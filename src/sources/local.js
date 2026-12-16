@@ -335,6 +335,8 @@ class LocalSource extends EventEmitter {
     // VORHERIGE Wiedergabe SANFT beenden (SIGTERM → der Player detachet sauber von
     // ALSA/dmix). SIGKILL hinterlässt Stale-IPC — der NÄCHSTE Player kriegt dann
     // 'unable to open slave' (Journal-Beweis: Play#1 kam, Play#2 starb beim Andocken).
+    const { killOrphanedPlayers } = require('../audio-janitor');
+    killOrphanedPlayers();                       // Waisen-Hänger (dmix-Master-Blockierer) zuerst weg
     if (this.playerProcess) {
       this.isPlaying = false;                                  // exit-Handler des alten Prozesses stilllegen
       const prev = this.playerProcess;

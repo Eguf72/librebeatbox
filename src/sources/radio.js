@@ -283,6 +283,8 @@ class RadioSource extends EventEmitter {
 
     // VORHERIGE Wiedergabe SANFT beenden (SIGTERM → sauberes ALSA/dmix-Detach statt
     // SIGKILL, der Stale-IPC hinterlässt und den NÄCHSTEN Player 'unable to open slave' stirbt)
+    const { killOrphanedPlayers } = require('../audio-janitor');
+    killOrphanedPlayers();                       // Waisen-Hänger (dmix-Master-Blockierer) zuerst weg
     if (this.playerProcess) {
       this.isPlaying = false;
       const prev = this.playerProcess;
