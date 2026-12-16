@@ -21,6 +21,10 @@ fi
 # ── Komponenten-Nachholgarantie: Spotify Connect (go-librespot) ─────────────
 GOLR_VERSION="v0.10.8"
 GOLR_BIN="/usr/local/bin/go-librespot"
+# ── Anmeldedaten-SCHUTZ: VOR dem go-librespot-Eingriff Backup ──
+if [ -f /opt/librebeatbox/scripts/golr-protect.sh ]; then
+  bash /opt/librebeatbox/scripts/golr-protect.sh backup || true
+fi
 NEED_GOLR=0
 if [ ! -x "$GOLR_BIN" ]; then NEED_GOLR=1; fi
 SHAPE="$(uname -m)"
@@ -92,6 +96,7 @@ GOLRUNIT
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
       systemctl restart librebeatbox-connect
+      bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
       echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
     else
       echo "── go-librespot-Download fehlgeschlagen — übersprungen"
@@ -106,10 +111,18 @@ fi
 
 systemctl restart librebeatbox
 
+# ── Anmeldedaten-Schutz: nach allen Neustarts Selbstwiederherstellung falls state.json weg/leer ──
+if [ -f /opt/librebeatbox/scripts/golr-protect.sh ]; then
+  bash /opt/librebeatbox/scripts/golr-protect.sh backup    || true
+fi
+
 # ── Audio-Share (dmix) garantieren: lokal/Radio UND Spotify-Speaker teilen die Karte ──
 # (ohne dmix stirbt lokal/Radio nach ~1 s mit 'Device or resource busy')
 if [ -f /opt/librebeatbox/scripts/audio-share.sh ]; then
   bash /opt/librebeatbox/scripts/audio-share.sh 2>&1 | sed 's/^/  /'
+fi
+if [ -f /opt/librebeatbox/scripts/golr-protect.sh ]; then
+  bash /opt/librebeatbox/scripts/golr-protect.sh restore   || true
 fi
 
 # ── Helfer-Kopien aktualisieren (war sonst vom letzten INSTALLER-Stand) ─────

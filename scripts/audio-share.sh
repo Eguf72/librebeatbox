@@ -135,10 +135,29 @@ clean_ipc() {  # veraltete ALSA-SHM/Sems NUR vom eigenen Schlüssel
 
 srv_restart() { systemctl restart "$1" 2>/dev/null && echo "✅ $1 neu gestartet" || echo "⚠️ $1-Neustart fehl"; }
 
+srv_restart() { systemctl restart "$1" 2>/dev/null && echo "✅ $1 neu gestartet" || echo "⚠️ $1-Neustart fehl"; }
+
+# ── Anmeldedaten-SCHUTZ: vor Neustarts sichern, danach Selbstwiederherstellung
+PROT="$(cd "$(dirname "$0")" && pwd)/golr-protect.sh"
+bash "$PROT" backup 2>/dev/null || true
+
+# Wurde der dmix-Verbund von der Box schon MAL benutzt? Dann löst ALSA das
+# Gerätereferat bei jedem Öffnen frisch auf → KEIN Speaker-Neustart nötig
+# (Neustarts sind exakt das Fenster, in dem Anmeldedaten kippen).
+HAD_DMX=0
+[ -f "$CONF" ] && grep -q lbmix "$CONF" && HAD_DMX=1
+
 foreign_backup
-echo "── Spotify-Speaker frisch (default → dmix):"
-srv_restart librebeatbox-connect
-sleep 4
+echo "── Spotify-Speaker frisch (NUR bei Ersteinrichtung; danach löst ALSA die Geräte selbst neu auf):"
+if [ "$HAD_DMX" = "1" ]; then
+  echo "ℹ️  Speaker-Dienst bleibt UNBERÜHRT (Anmeldedaten-Schutz)"
+  systemctl is-active --quiet librebeatbox-connect || srv_restart librebeatbox-connect
+  sleep 1
+else
+  srv_restart librebeatbox-connect
+  sleep 4
+fi
+bash "$PROT" restore 2>/dev/null || true
 
 # ── KASKADE: jede Kombination TESTEN, die erste klingende gewinnt
 # (vc4-HDMI ist oft nur 48 kHz glücklich; ohne Zwangs-Periode/Buffer lässt man ALSA verhandeln)
@@ -170,6 +189,8 @@ fi
 
 echo "── Musikserver neu (lokale Player öffnen default → dmix):"
 srv_restart librebeatbox
+
+bash "$PROT" restore 2>/dev/null || true
 
 echo
 echo "👉 Jetzt am Display: Titel + Radiosender antippen — sie sollen DURCHLAUFEN,"
