@@ -332,8 +332,22 @@ class LocalSource extends EventEmitter {
       return false;
     }
 
-    // Stop anything already playing
-    this.stop();
+    // VORHERIGE Wiedergabe SANFT beenden (SIGTERM → der Player detachet sauber von
+    // ALSA/dmix). SIGKILL hinterlässt Stale-IPC — der NÄCHSTE Player kriegt dann
+    // 'unable to open slave' (Journal-Beweis: Play#1 kam, Play#2 starb beim Andocken).
+    if (this.playerProcess) {
+      this.isPlaying = false;                                  // exit-Handler des alten Prozesses stilllegen
+      const prev = this.playerProcess;
+      await new Promise((done) => {
+        const to = setTimeout(() => { try { prev.kill('SIGKILL'); } catch (e) {} setTimeout(done, 50); }, 400);
+        prev.once('exit', () => { clearTimeout(to); done(); });
+        try { prev.kill('SIGTERM'); } catch (e) { clearTimeout(to); done(); }
+      });
+      this.playerProcess = null;
+      this.emit('playbackStopped');
+    } else {
+      this.stop();
+    }
 
     const { cmd, args } = this._resolvePlayer(filePath);
     

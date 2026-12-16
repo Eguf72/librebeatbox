@@ -281,8 +281,21 @@ class RadioSource extends EventEmitter {
       return false;
     }
 
-    // Stop current playback first
-    this.stop();
+    // VORHERIGE Wiedergabe SANFT beenden (SIGTERM → sauberes ALSA/dmix-Detach statt
+    // SIGKILL, der Stale-IPC hinterlässt und den NÄCHSTEN Player 'unable to open slave' stirbt)
+    if (this.playerProcess) {
+      this.isPlaying = false;
+      const prev = this.playerProcess;
+      await new Promise((done) => {
+        const to = setTimeout(() => { try { prev.kill('SIGKILL'); } catch (e) {} setTimeout(done, 50); }, 400);
+        prev.once('exit', () => { clearTimeout(to); done(); });
+        try { prev.kill('SIGTERM'); } catch (e) { clearTimeout(to); done(); }
+      });
+      this.playerProcess = null;
+      this.emit('playbackStopped');
+    } else {
+      this.stop();
+    }
 
     try {
       const { spawn } = require('child_process');
