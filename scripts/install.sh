@@ -550,6 +550,12 @@ EOF
     warn "Dienst noch nicht aktiv – Log: journalctl -u $SERVICE_NAME -f"
   fi
 
+  # ── Audio-Share (dmix): lokal/Radio UND Spotify-Speaker teilen die Karte ──
+  # (ohne dmix stirbt lokal/Radio nach ~1 s mit 'Device or resource busy')
+  if [ -f "$INSTALL_DIR/scripts/audio-share.sh" ]; then
+    bash "$INSTALL_DIR/scripts/audio-share.sh" 2>&1 | while IFS= read -r line; do log "$line"; done || warn "audio-share.sh scheiterte — sudo bash scripts/audio-share.sh manuell ausführen"
+  fi
+
   # Display-Rotations-Tool (root-helper + NOPASSWD-sudo für den Benutzer)
   if [ -f "$INSTALL_DIR/scripts/rotate-display.sh" ]; then
     install -m 0755 "$INSTALL_DIR/scripts/rotate-display.sh" /usr/local/bin/librebeatbox-rotate

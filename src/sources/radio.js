@@ -291,12 +291,15 @@ class RadioSource extends EventEmitter {
       const args = isLinux
         ? ['-nodisp', '-autoexit', '-loglevel', 'error', url]
         : [url];
-      // stderr ins Journal (Stream-Fehler sichtbar statt quiet-verworfen)
-      const errPipe = require('fs').createWriteStream('/tmp/librebeatbox-radio-stream.log', { flags: 'a' });
-
+      // stderr ins Journal (Stream-Fehler sichtbar statt quiet-verworfen) —
+      // pro Versuch FRISCH ('w'), damit die Datei immer die Ausgabe des LETZEN Versuchs hält;
+      // nicht mehr am Ende löschen (früher starb der Fehlerbeweis mit dem Logfile)
+      const errPipe = require('fs').createWriteStream('/tmp/librebeatbox-radio-stream.log', { flags: 'w' });
+      const t0 = Date.now();
+      const errChunks = [];
       this.playerProcess = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-      this.playerProcess.stderr.pipe(errPipe);
-      this.playerProcess.on('exit', (code) => errPipe.end(() => { try { require('fs').unlinkSync('/tmp/librebeatbox-radio-stream.log'); } catch (e) {} }));
+      this.playerProcess.stderr.on('data', (d) => { if (errChunks.length < 12) errChunks.push(String(d).slice(0, 200)); this.playerProcess.stderr.pipe(errPipe); });
+      this.playerProcess.on('exit', (code) => { try { errPipe.end(); } catch (e) {} });
       this.isPlaying = true;
       // Station-Infos mitliefern (Name/Kategorie), damit UI Titel zeigt
       const info = {
@@ -318,6 +321,13 @@ class RadioSource extends EventEmitter {
       this.playerProcess.on('exit', (code) => {
         if (this.isPlaying) {
           this.isPlaying = false;
+          const ranMs = Date.now() - t0;
+          if (ranMs < 4000) {
+            const errText = errChunks.join('').trim();
+            console.warn(`⚠️ Radio-Stream (${cmd}) starb nach ${ranMs} ms — Code ${code} · Journal: /tmp/librebeatbox-radio-stream.log` +
+              (errText ? ` · stderr: ${errText.split('\n').slice(0, 4).join(' | ').slice(0, 400)}` : ''));
+            if (/busy|locked|resource/i.test(errText)) console.warn('🔴 ALSA-Gerät belegt — scripts/audio-share.sh (dmix) ausführen, damit Spotify-Speaker + Radio teilen.');
+          }
           this.emit('playbackFinished', { code, url });
         }
       });

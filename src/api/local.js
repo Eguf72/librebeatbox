@@ -88,7 +88,17 @@ router.post('/play-file', async (req, res) => {
       (req.body.artist ? ' · ' + String(req.body.artist).slice(0, 40) : '') +
       (req.body.cover ? ' · Cover ✓' : ' · ohne Cover'));
     const success = await getSources().setSource('local');
-    const result = await getSources().playFromLocal(req.body.path);
+    // VORENREICHERT spielen: Metadaten mitgeben → playbackStarted/trackPlaying
+    // trägt echte Tags, nicht den Dateinamen (der Client überschreibt sonst die Titel-Anzeige)
+    const result = await getSources().play({
+      path: req.body.path,
+      filename: req.body.path,
+      title: req.body.title,
+      artist: req.body.artist,
+      album: req.body.album,
+      cover: req.body.cover,
+      durationMs: parseInt(req.body.durationMs, 10) || 0,
+    });
     // Metadaten-Anmerkung (Titel/Interpret/Album) für die Wiedergabe-Anzeige
     const loc = getSources().sources.local;
     if (loc && loc.currentTrack && req.body.title) {

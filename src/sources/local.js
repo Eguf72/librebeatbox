@@ -339,7 +339,13 @@ class LocalSource extends EventEmitter {
     
     try {
       const { spawn } = require('child_process');
-      this.playerProcess = spawn(cmd, args, { stdio: 'ignore' });
+      this.playerProcess = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      // stderr JOURNALIN: Player-Fehler (z. B. 'Device or resource busy' bei ALSA-Konkurrenz)
+      // müssen im Journalctl sichtbar sein statt still verworfen zu werden
+      const p = this.playerProcess;
+      const errChunks = [];
+      const t0 = Date.now();
+      p.stderr.on('data', (d) => { if (errChunks.length < 12) errChunks.push(String(d).slice(0, 200)); });
       
       this.currentTrackPath = filePath;
       this.currentTrack = {
@@ -349,14 +355,27 @@ class LocalSource extends EventEmitter {
         format: path.extname(filePath).slice(1),
         startedAt: new Date().toISOString()
       };
+      // VORENREICHERUNG: Routen-Metadaten (Titel/Interpret/Album/Cover) BEFORE the playbackStarted emit
+      if (track && typeof track === 'object') {
+        ['title', 'artist', 'album', 'cover', 'durationMs'].forEach((k) => {
+          if (track[k] != null && track[k] !== '' && !(k === 'cover' && !track[k])) this.currentTrack[k] = track[k];
+        });
+      }
       this.isPlaying = true;
       
       console.log(`▶️ Wiedergabe: ${this.currentTrack.title} (${cmd})`);
       this.emit('playbackStarted', this.currentTrack);
       
       this.playerProcess.on('exit', (code) => {
+        const ranMs = Date.now() - t0;
         if (this.isPlaying) {
           this.isPlaying = false;
+          if (ranMs < 4000) {
+            const errText = errChunks.join('').trim();
+            console.warn(`⚠️ Player (${cmd}) starb nach ${ranMs} ms — Code ${code}` +
+              (errText ? ` · stderr: ${errText.split('\n').slice(0, 4).join(' | ').slice(0, 400)}` : ' · ohne stderr'));
+            if (/busy|locked|resource/i.test(errText)) console.warn('🔴 ALSA-Gerät belegt — scripts/audio-share.sh (dmix) ausführen, damit Spotify-Speaker + lokal/Radio teilen.');
+          }
           this.emit('playbackFinished', { code, file: filePath });
         }
       });

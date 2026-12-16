@@ -477,6 +477,8 @@
 
     _loop() {
       const c = this.canvas, ctx = this.ctx;
+      // Kein 2D-Context (jsdom/Tests) → still und kein Krach
+      if (!c || !ctx) { if (this.running) this.rafId = requestAnimationFrame(this._loop); return; }
       const W = c.width, H = c.height;
       this.t += 1;
 
