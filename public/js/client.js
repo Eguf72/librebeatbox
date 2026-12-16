@@ -529,7 +529,7 @@
     const durMs = (state.track && state.track.durationMs) || 0;
     const pbE = $('#pb-elapsed'), pbR = $('#pb-remain');
     if (pbE) pbE.textContent = formatElapsed();
-    if (pbR) pbR.textContent = durMs > 0 ? '-' + formatMs(Math.max(0, durMs - posMs)) : '∞';
+    if (pbR) pbR.textContent = durMs > 0 ? '-' + formatMs(Math.max(0, durMs - posMs)) : (state.track && state.track.source === 'radio' ? '∞' : '--:--');
     const fill = $('#player-progress-fill');
     if (fill) {
       const pct = (durMs > 0 && state.isPlaying) ? Math.min(100, Math.max(0, posMs / durMs * 100)) : 0;

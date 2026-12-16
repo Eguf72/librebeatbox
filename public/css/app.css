@@ -659,8 +659,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 /* ─────────────── PLAYER-SEITE (800×480 optimiert) ─────────────── */
-#screen-player { padding: 10px 14px 12px; gap: 10px;   padding-bottom: 14px;
-}
+/* Deck über der Transport-Zeile halten → Cover/Info sitzen höher (in der freien Mitte) */
+#screen-player { padding: 14px 14px 0; gap: 8px; }
 
 /* Drei-Spalten-Deck: Cover | Titel+Infos | rundes Oszilloskop */
 .player-deck {
@@ -672,9 +672,25 @@ input[type="range"]::-webkit-slider-thumb {
 .deck-cover { grid-template-columns: 300px 1fr; }
 .deck-meter { grid-template-columns: 300px 1fr 260px; }
 .player-cover-slot { width: 300px; height: 300px; }
-.player-info { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; font-size: 14.5px; margin-top: 14px; text-align: center; }
-.player-info .k { color: var(--text-dim); font-weight: 600; }
-.player-info .v { color: var(--text); font-weight: 700; }
+/* Info-Feld: MITTAG — Quellchip, Titel, Interpret und die Wert-Zeilen (ohne Bezeichnungen) */
+.player-meta { min-width: 0; text-align: center; }
+/* Wert-Zeilen ohne Bezeichnungen (Album/Länge/Codec), zentriert unter dem Titel */
+.player-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  text-align: center;
+}
+.player-info .v {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-source-badge { display: inline-block; }   /* zentriert durch text-align des Blocks */
 
 .pbt-time { font-size: 13px; font-weight: 800; color: var(--text-dim); min-width: 52px; text-align: center; }
 
@@ -729,15 +745,16 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 999px;
   margin-bottom: 8px;
 }
-#player-track-title {
+.player-track-title {
   font-size: 34px;
   font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
 }
-.player-artist { margin-top: 4px; font-size: 14px; color: var(--text-dim); }
+.player-artist { margin-top: 4px; font-size: 15px; color: var(--text-dim); }
 
 /* Zusatz-Infos unter Titel (Status · Laufzeit · Format) */
 .player-artist { margin-top: 4px; font-size: 14px; color: var(--text-dim); }
@@ -798,9 +815,12 @@ input[type="range"]::-webkit-slider-thumb {
   left: 14px; right: 14px; bottom: 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-.player-transport .player-progress { position: static; flex: 1; height: 10px; }
+.player-transport .player-progress { position: static; flex: 1; height: 10px; min-width: 70px; }
+.player-transport .pbt-time { flex: 0 0 auto; }
+/* Cover/Info-Block DEUTLICH höher: das Deck endet über der Transport-Zeile */
+#screen-player .player-deck { margin-bottom: 96px; }
 
 .ctl {
   width: 60px; height: 60px;          /* eckig + ALLE gleich groß */
