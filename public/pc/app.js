@@ -599,9 +599,7 @@ async function renderSettings() {
       <div class="row"><label>Standby (Display aus + Pause) nach</label>
         <select id="sel-standby">${opts([[0, 'aus'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '60 min']], u.standbyMin || 0)}</select></div>
       <div class="row"><label>Player-Ansicht</label>
-        <select id="sel-playerui">
-          <option value="cover">Cover</option><option value="meter">Cover + UV-Meter</option>
-        </select></div>
+        <select id="sel-playerui">${opts([['cover', 'Cover'], ['meter', 'Cover + UV-Meter']], u.playerUi || 'cover')}</select></div>
       <div class="row"><label>Bildschirm-Tastatur</label>
         <select id="sel-osk">${opts([['auto', 'An (Berührung)'], ['immer', 'Immer'], ['off', 'Aus']], (u.osk || 'auto'))}</select></div>
       <p class="muted">Wirkt nur, wenn keine Musik läuft — der Aufwach-Tipp geht nicht in die Oberfläche.</p>

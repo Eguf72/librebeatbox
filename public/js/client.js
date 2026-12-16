@@ -2204,7 +2204,9 @@
       state.theme = ui.theme || 'std';
       state.lang = ui.lang || 'de';
       state.oskMode = ui.osk || 'auto';
+      if (ui.playerUi) state.playerUi = ui.playerUi;
       document.body.dataset.theme = state.theme;
+      applyPlayerUi();
       try { localStorage.setItem('lb.osk', ui.osk === 'immer' ? '1' : (ui.osk === 'off' ? 'off' : 'auto')); } catch (e) {}
       applyI18n(); paintSetSegs();
       const puiSel = $('#sel-playerui'); if (puiSel) puiSel.value = ui.playerUi || 'cover';
@@ -2566,13 +2568,13 @@
     // PC-Anzeige (/pc): Maus/Monitor-Layout-Fahne
     if (window.LB_PC) document.body.classList.add('pc');
 
-    // Theme/Sprache/OSK beim Boot (lokal + Server-Store beim Öffnen der Einstellungen)
+    // Theme/Sprache/OSK/PLAYER-ANSICHT beim Boot (lokal + Server-Store beim Öffnen der Einstellungen)
     (function themeBoot() {
-      let t = 'std', l = 'de', o = 'auto';
-      try { t = localStorage.getItem('lb.theme') || 'std'; l = localStorage.getItem('lb.lang') || 'de'; o = localStorage.getItem('lb.osk') || 'auto'; } catch (e) {}
-      state.theme = t; state.lang = l; state.oskMode = (o === '1' ? 'immer' : (o === 'off' ? 'off' : 'auto'));
+      let t = 'std', l = 'de', o = 'auto', uu = 'cover';
+      try { t = localStorage.getItem('lb.theme') || 'std'; l = localStorage.getItem('lb.lang') || 'de'; o = localStorage.getItem('lb.osk') || 'auto'; uu = localStorage.getItem('lb.playerUi') || 'cover'; } catch (e) {}
+      state.theme = t; state.lang = l; state.oskMode = (o === '1' ? 'immer' : (o === 'off' ? 'off' : 'auto')); state.playerUi = uu;
       document.body.dataset.theme = t;
-      applyI18n(); paintSetSegs();
+      applyI18n(); applyPlayerUi(); paintSetSegs();
     })();
 
     // Bildausgabe (Systemrotation)
