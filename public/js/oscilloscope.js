@@ -100,33 +100,26 @@
       const cx = W / 2, cy = H / 2;
       const pivotX = cx, pivotY = cy + R * 0.62;
 
-      // Dunkles LCD-Panel
-      const grad = g.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#0b221d');
-      grad.addColorStop(1, '#06120f');
-      g.fillStyle = grad;
-      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-
-      // Feines Raster (digital)
-      g.strokeStyle = 'rgba(95,245,208,0.05)';
+      // SCHWARZES, ECKIGES LCD-Panel (füllt die volle Zelle)
+      g.fillStyle = '#05090c';
+      g.fillRect(0, 0, W, H);
+      // Subtiler Scanline-Hauch (digital)
+      g.strokeStyle = 'rgba(95,245,208,0.04)';
       g.lineWidth = 1;
-      for (let y = cy - R; y <= cy + R; y += Math.max(8, R / 16)) {
-        g.beginPath(); g.moveTo(cx - R, y); g.lineTo(cx + R, y); g.stroke();
-      }
-      for (let x = cx - R; x <= cx + R; x += Math.max(8, R / 16)) {
-        g.beginPath(); g.moveTo(x, cy - R); g.lineTo(x, cy + R); g.stroke();
+      for (let y = 0; y <= H; y += Math.max(6, R / 18)) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
       }
 
-      // Rahmen
-      g.strokeStyle = 'rgba(95,245,208,0.45)';
-      g.lineWidth = Math.max(1.5, R / 55);
-      g.beginPath(); g.arc(cx, cy, R - g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
-
-      // Eck-Klammmern (digital)
-      const bk = R * 0.16, inset = R * 0.06;
-      g.strokeStyle = 'rgba(95,245,208,0.35)';
-      const corners = [[cx - R + inset, cy - R + inset, 1, 1], [cx + R - inset, cy - R + inset, -1, 1], [cx - R + inset, cy + R - inset, 1, -1], [cx + R - inset, cy + R - inset, -1, -1]];
+      // Eckiger Rahmen
+      g.strokeStyle = 'rgba(95,245,208,0.5)';
       g.lineWidth = Math.max(2, R / 40);
+      g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, W - g.lineWidth, H - g.lineWidth);
+
+      // Eck-Klammmern (digital) — an den RÄNDERN des Rechtecks
+      const bk = R * 0.16, inset = R * 0.05;
+      g.strokeStyle = 'rgba(95,245,208,0.55)';
+      const corners = [[inset + 2, inset + 2, 1, 1], [W - inset - 2, inset + 2, -1, 1], [inset + 2, H - inset - 2, 1, -1], [W - inset - 2, H - inset - 2, -1, -1]];
+      g.lineWidth = Math.max(2, R / 36);
       corners.forEach(([x, y, sx, sy]) => {
         g.beginPath();
         g.moveTo(x + bk * sx, y);
@@ -411,7 +404,7 @@
      MeterCarousel – verwaltet die 4 Versionen + Pegel-Simulation
      ════════════════════════════════════════════════════════════════ */
   const MODES = [
-    { key: 'needle', label: 'VU-METER', round: true, cls: NeedleVU },
+    { key: 'needle', label: 'VU-METER', round: false, cls: NeedleVU },   // ECKIGES LCD (schwarz) statt Rundscheibe
     { key: 'stereo', label: 'STEREO VU', round: false, cls: StereoBarVU },
     { key: 'tube', label: 'RÖHRE', round: true, cls: RoundStereoVU },
     { key: 'spect', label: 'SPEKTRUM', round: false, cls: SpectrumVU },

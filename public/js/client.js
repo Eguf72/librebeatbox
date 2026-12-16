@@ -487,7 +487,26 @@
       deckM.classList.toggle('hidden', pui !== 'meter');
     }
     const t = state.track || {};
-    $$('.player-track-title').forEach((el) => { el.textContent = t.title || '–'; });
+    $$('.player-track-title').forEach((el) => {
+      const txt = t.title || '–';
+      el.innerHTML = '<span class="lb-marquee">' + esc(txt) + '</span>';
+      // LAUFBAND: bei zu langem Titel duplizieren + gleichmäßig scrollen, sonst statisch
+      requestAnimationFrame(() => {
+        try {
+          const span = el.firstChild;
+          if (!span) return;
+          const longTitle = txt.length > 26;                     // heuristisch (font-breite ~27px)
+          if (longTitle || span.scrollWidth > el.clientWidth + 6) {
+            span.textContent = txt + '\u00A0\u00A0·\u00A0\u00A0' + txt;   // nahtloser Loop (2×Text)
+            el.classList.add('mq');
+            span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's';
+          } else {
+            el.classList.remove('mq');
+            span.style.animationDuration = '';
+          }
+        } catch (e) { /* Titel bleibt einfach stehen */ }
+      });
+    });
     $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
     $$('.player-src-badge').forEach((el) => { el.textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE'; });
     $$('.pi-album').forEach((el) => { el.textContent = t.album || '–'; });

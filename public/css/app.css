@@ -750,14 +750,20 @@ input[type="range"]::-webkit-slider-thumb {
   margin-bottom: 8px;
 }
 .player-track-title {
-  font-size: 34px;
+  font-size: 27px;                       /* etwas kleiner (Wunsch) */
   font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   text-align: center;
+  /* Laufband für lange Titel-Namen (JS fügt die mq-Klasse + Duplikat hinzu) */
 }
+.player-track-title .lb-marquee { display: inline-block; white-space: nowrap; }
+.player-track-title.mq .lb-marquee {
+  animation: lbMarquee linear infinite;
+  animation-duration: var(--lb-mq-dur, 14s);
+}
+@keyframes lbMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .player-artist { margin-top: 4px; font-size: 15px; color: var(--text-dim); }
 
 /* Zusatz-Infos unter Titel (Status · Laufzeit · Format) */
