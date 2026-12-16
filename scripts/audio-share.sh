@@ -15,6 +15,10 @@ IPC_KEY=2261785
 GOLR_YML=/opt/librebeatbox/data/go-librespot/config.yml
 MARK="# LibreBeatbox audio-share"
 
+# --lab: Bedienungs-Test ohne Ton-Gerät → stiller Kernel-Loopback (snd-aloop)
+LAB=0
+for a in "$@"; do [ "$a" = "--lab" ] && LAB=1; done
+
 command -v aplay >/dev/null || { echo "❌ aplay fehlt (alsa-utils) — bitte nachinstallieren"; exit 1; }
 
 probe() { aplay -D "$1" -t raw -f "$2" -c 2 -r "$3" -d 1 /dev/zero >/dev/null 2>&1; }
@@ -45,6 +49,30 @@ for c in $ORDER; do
     echo "   ✗ Karte $c ($id) verweigert ($id: HDMI-Sink fehlt? DSI trägt keinen Ton?)"
   fi
 done
+
+# ── Labor-Modus (--lab): ohne echtes Ton-Gerät still testen — snd-aloop laden + persistieren
+if [ -z "${CARD:-}" ] && [ "$LAB" = "1" ]; then
+  echo "── Labor-Modus: stiller ALSA-Loopback (snd-aloop) laden …"
+  if modprobe snd-aloop 2>/dev/null; then
+    echo 'snd-aloop' > /etc/modules-load.d/00-librebeatbox-loop.conf   # überlebt Neustarts
+    sleep 1
+    for c in $(awk '{print $1}' /proc/asound/cards 2>/dev/null); do
+      id=$(cat "/proc/asound/card$c/id" 2>/dev/null || echo "?")
+      case "$id" in
+        *Lo[o]pback*)
+          if probe "hw:$c,0" S16_LE 48000 || probe "hw:$c,0" S16_LE 44100; then
+            echo "   ✓ Loopback-Karte $c übernimmt (stiller Betrieb — Bedienung voll testbar)"
+            CARD="$c"
+          fi ;;
+      esac
+      if [ -n "${CARD:-}" ]; then break; fi
+    done
+  else
+    echo "   ✗ snd-aloop-Modul fehlt im Kernel"
+  fi
+fi
+
+# fallback: erste Karte der Liste (falls Scan leer blieb)
 [ -n "${CARD:-}" ] || CARD=$(head -1 /proc/asound/cards 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
 [ -n "${CARD:-}" ] || CARD=0
 DEV="hw:${CARD},0"
@@ -56,6 +84,9 @@ if [ -f "$GOLR_YML" ] && grep -q '^audio_device:' "$GOLR_YML" && ! grep -q '^aud
   sed -i 's|^audio_device:.*|audio_device: default|' "$GOLR_YML"
   echo "→ go-librespot audio_device auf 'default' umgestellt"
 fi
+
+CTL_CARD=$(head -1 /proc/asound/cards 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+[ -n "${CTL_CARD:-}" ] || CTL_CARD=0    # Mischer-Kontrolle NICHT auf eine Loopback-Karte legen
 
 write_conf() {  # $1=rate $2=format — klingende Variante wird final
   cat > "$CONF" << EOF_CONF
@@ -77,7 +108,7 @@ pcm.lbmix {
 }
 ctl.!default {
     type hw
-    card $CARD
+    card $CTL_CARD
 }
 EOF_CONF
   chmod 644 "$CONF"
@@ -129,6 +160,7 @@ if [ -z "$WIN" ]; then
     echo "🔴 -ENONET: an diesem Ton-Ausgang hängt KEIN Gerät (HDMI ohne Monitor/DSI-Display)."
     echo "   → Ton-Ziel anschließen: HDMI-Monitor, USB-Audio-Stick oder analog (Klinke) einrichten,"
     echo "     DANN dieses Script erneut ausführen. Auf 'Klinke' (bcm2835): /boot/firmware/config.txt Zeile 'dtparam=audio=on'"
+    echo "   💡 Nur die BEDIENUNG testen (ohne Ton)?  sudo bash scripts/audio-share.sh --lab"
   fi
   echo "   journalctl -u librebeatbox-connect -n 15 --no-pager"
   exit 1
