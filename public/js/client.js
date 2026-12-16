@@ -477,7 +477,6 @@
       deckM.classList.toggle('hidden', pui !== 'meter');
     }
     const t = state.track || {};
-    console.log('🫧 DBG renderPlayer · track=', JSON.stringify(t).slice(0, 140), '· screen=' + state.screen);
     $$('.player-track-title').forEach((el) => { el.textContent = t.title || '–'; });
     $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
     $$('.player-src-badge').forEach((el) => { el.textContent = SOURCE_LABELS[t.source || state.activeSource] || 'QUELLE'; });
