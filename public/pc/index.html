@@ -6,9 +6,10 @@
 <title>LibreBeatbox — Steuerung</title>
 <style>
 :root {
-  --side: #17181d; --side2: #1e2027; --side-txt: #d7dae2; --side-dim: #8b8f9c;
-  --blue: #2f6fed; --green: #1c9b57; --red: #d3374b; --warn: #c77c11;
-  --card: #ffffff; --page: #eef0f4; --txt: #1c1e24; --dim: #6a6f7c; --line: #dfe2e8;
+  --side: #12121f; --side2: #232338; --side-txt: #eef0f7; --side-dim: #9aa0b5;
+  --blue: #7a47ef; --green: #2fdc7f; --red: #ff4d6d; --warn: #ffb340; --accent-2: #f538e0; --accent: #7a47ef;
+  --card: #1a1a2e; --page: #12121f; --txt: #eef0f7; --dim: #9aa0b5; --line: #2c2c45;
+  --bg-2: #232338; --bg-3: #2c2c45;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; background: var(--page); color: var(--txt); }
@@ -61,6 +62,50 @@ input[type=range] { width: 240px; }
 .vol { display: flex; align-items: center; gap: 10px; }
 .btns { display: flex; gap: 8px; }
 .hidden { display: none !important; }
+
+/* ═══════════ DISPLAY-FARBSCHEMA auf der Web (dunkel + Accent) ═══════════ */
+body { background: var(--page); }
+input, select { background: var(--bg-2, #232338); color: var(--txt); border-color: var(--bg-3, #2c2c45); }
+input::placeholder, select::placeholder { color: var(--dim); }
+button { background: var(--bg-2, #232338); color: var(--txt); border-color: var(--bg-3, #2c2c45); }
+button.primary { background: var(--blue); border-color: var(--blue); }
+.list .li:hover { border-color: var(--blue); background: var(--bg-2, #232338); }
+.badge { background: rgba(122,71,239,0.18); color: #c9b6ff; }
+.badge.ok { background: rgba(47,220,127,0.15); color: var(--green); }
+.badge.err { background: rgba(255,77,109,0.15); color: var(--red); }
+.state { background: rgba(122,71,239,0.16); color: #c9b6ff; }
+.state.playing { background: rgba(47,220,127,0.16); color: var(--green); }
+.np .cover { background: var(--bg-2, #232338); }
+.toast { background: var(--bg-2, #232338); }
+.sidebar { background: var(--side); }
+
+/* ── PLAYER-PANEL im 2.Player-UI-Look (dunkle Decks · LED-Meter · große Taster) ── */
+#player-panel {
+  background: var(--side);
+  border-left: 1px solid rgba(255,255,255,0.07);
+  color: var(--txt);
+}
+.pp-cover {
+  background: #101019; border: 1px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.35);
+}
+.pp-meterwrap { background: #05090c; border: 1px solid rgba(255,255,255,0.14); }
+.pp-transport button {
+  width: 56px; height: 56px; border-radius: 6px;
+  background: var(--bg-2, #232338); border: 1px solid rgba(255,255,255,0.12); color: var(--txt);
+  font-size: 20px; cursor: pointer;
+}
+.pp-transport button:hover { border-color: var(--accent, #7a47ef); }
+.pp-transport .pp-main {
+  background: linear-gradient(145deg, var(--accent-2, #f538e0), var(--accent, #7a47ef));
+  border: none; color: #fff; font-size: 22px; box-shadow: 0 6px 18px rgba(122,71,239,0.45);
+}
+.pp-line { color: var(--text-dim, #9aa0b5); }
+.pp-line .pp-bar { background: rgba(255,255,255,0.09); }
+#pp-bar-fill { background: linear-gradient(90deg, var(--accent, #7a47ef), var(--accent-2, #f538e0)); }
+.pp-kv .k { color: var(--dim); }
+.pp-queue .liq { border: 1px solid rgba(255,255,255,0.1); }
+.pp-queue .liq.now { border-color: var(--accent, #7a47ef); background: rgba(122,71,239,0.14); }
 
 /* ══════════ PLAYER-SPALTEN-PANEL (wie 2.Player-UI am Display) ══════════ */
 #player-panel {
@@ -144,7 +189,6 @@ input[type=range] { width: 240px; }
     <div class="logo"><span class="dot" id="healthDot"></span> LibreBeatbox</div>
     <div class="nav-group">Übersicht</div>
     <button class="nav-item active" data-sec="ueber">Dashboard</button>
-    <button class="nav-item" data-sec="wiedergabe">Wiedergabe &amp; Steuerung</button>
     <div class="muted" id="pc-build" style="padding:0 12px 4px; font-size:11px">Stand: …</div>
     <div class="nav-group">Musikquellen</div>
     <button class="nav-item" data-sec="musik">Lokale Musik</button>
