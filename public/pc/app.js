@@ -77,10 +77,10 @@ async function renderMain() {
         <div class="dp-meterwrap"><canvas id="pp-meter"></canvas></div>
       </div>
       <div class="pp-transport">
-        <button id="pp-prev" title="Zurück">⏮</button>
-        <button id="pp-play" class="pp-main" title="Wiedergabe/Pause">▶</button>
-        <button id="pp-stop" title="Stopp">■</button>
-        <button id="pp-next" title="Weiter">⏭</button>
+        <button id="pp-prev" title="Zurück"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5-6v12z"/></svg></button>
+        <button id="pp-play" class="pp-main" title="Wiedergabe/Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <button id="pp-stop" title="Stopp"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"></rect></svg></button>
+        <button id="pp-next" title="Weiter"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM9 12l8.5-6v12z"/></svg></button>
         <span id="pp-elapsed" class="pp-time">00:00</span>
         <div class="pp-bar"><div id="pp-bar-fill"></div></div>
         <span id="pp-remain" class="pp-time">--:--</span>
@@ -895,7 +895,9 @@ async function playerPoll() {
     ].map(([k, v]) => '<span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span>').join('');
   }
   const play = $('#pp-play');
-  if (play) play.textContent = playing ? '⏸' : '▶';
+  if (play) play.innerHTML = playing
+    ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   ppPlaying = playing;
   if (window.__pcMeter) window.__pcMeter.setActive(playing);
 }

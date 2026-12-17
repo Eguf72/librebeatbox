@@ -63,6 +63,13 @@ input[type=range] { width: 240px; }
 .btns { display: flex; gap: 8px; }
 .hidden { display: none !important; }
 
+/* ═════ Trennlinie am Menü · volle Fenster-Breite · zentrierter Player ═════ */
+.sidebar { border-right: 1px solid rgba(255, 255, 255, 0.08); }   /* Trennlinie zwischen Menü und Hauptfeld */
+.content { max-width: none; width: 100%; }                        /* Seite füllt das Fenster */
+.dp { max-width: 1360px; margin: 0 auto; }                        /* Player zentriert */
+.pp-transport button { background: var(--bg-2, #232338); color: var(--txt); }
+.pp-transport button svg { width: 22px; height: 22px; fill: currentColor; }
+
 /* ═══════════ DISPLAY-FARBSCHEMA auf der Web (dunkel + Accent) ═══════════ */
 body { background: var(--page); }
 input, select { background: var(--bg-2, #232338); color: var(--txt); border-color: var(--bg-3, #2c2c45); }
@@ -144,10 +151,12 @@ button.primary { background: var(--blue); border-color: var(--blue); }
 .pp-kv .k { color: var(--dim); font-weight: 600; }
 .pp-transport { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
 .pp-transport button {
-  width: 52px; height: 52px; border-radius: 6px; border: 1px solid var(--line);
-  background: #f5f6fa; font-size: 19px; cursor: pointer;
+  width: 56px; height: 56px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);
+  background: var(--bg-2, #232338); color: var(--txt); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-.pp-transport button:hover { border-color: var(--blue); }
+.pp-transport button svg { width: 22px; height: 22px; fill: currentColor; }
+.pp-transport button:hover { border-color: var(--accent, #7a47ef); }
 .pp-transport .pp-main { background: var(--blue); border-color: var(--blue); color: #fff; font-size: 21px; }
 .pp-line { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--dim); }
 .pp-line .pp-bar { flex: 1; height: 10px; background: #e6e8ee; border-radius: 5px; overflow: hidden; }
