@@ -61,6 +61,81 @@ input[type=range] { width: 240px; }
 .vol { display: flex; align-items: center; gap: 10px; }
 .btns { display: flex; gap: 8px; }
 .hidden { display: none !important; }
+
+/* ══════════ PLAYER-SPALTEN-PANEL (wie 2.Player-UI am Display) ══════════ */
+#player-panel {
+  width: 400px; flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  padding: 18px 16px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.pp-top { display: flex; gap: 12px; margin-bottom: 14px; }
+.pp-cell { flex: 1; }
+.pp-cover {
+  width: 196px; height: 196px; border-radius: 8px; border: 1px solid var(--line);
+  background: #10141a; color: #5f6472; aspect-ratio: 1/1;
+  display: flex; align-items: center; justify-content: center; font-size: 54px;
+  overflow: hidden; position: relative;
+}
+.pp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-cover img.hidden { display: none; }
+.pp-meterwrap {
+  width: 180px; height: 180px; border: 1px solid #223; border-radius: 6px;
+  background: #05090c; overflow: hidden; margin: 8px auto 0;
+}
+#pp-meter { width: 100%; height: 100%; display: block; }
+.pp-info { margin-bottom: 12px; }
+.pp-src { margin-bottom: 6px; }
+.pp-title { font-weight: 800; font-size: 20px; white-space: nowrap; overflow: hidden; }
+.pp-title .lb-marquee { display: inline-block; white-space: nowrap; }
+.pp-title.mq .lb-marquee { animation: pcMarquee linear infinite; animation-duration: var(--pc-mq-dur, 16s); }
+@keyframes pcMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.pp-artist { color: var(--dim); margin: 2px 0 10px; }
+.pp-kv { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; font-size: 13px; }
+.pp-kv .k { color: var(--dim); font-weight: 600; }
+.pp-transport { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.pp-transport button {
+  width: 52px; height: 52px; border-radius: 6px; border: 1px solid var(--line);
+  background: #f5f6fa; font-size: 19px; cursor: pointer;
+}
+.pp-transport button:hover { border-color: var(--blue); }
+.pp-transport .pp-main { background: var(--blue); border-color: var(--blue); color: #fff; font-size: 21px; }
+.pp-line { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--dim); }
+.pp-line .pp-bar { flex: 1; height: 10px; background: #e6e8ee; border-radius: 5px; overflow: hidden; }
+#pp-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), #7a4fe8); }
+.pp-vol { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.pp-vol input { flex: 1; }
+.pp-queue { margin-top: 12px; font-size: 13px; max-height: 220px; overflow-y: auto; }
+.pp-queue .liq { padding: 7px 9px; border-radius: 6px; border: 1px solid var(--line); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+.pp-queue .liq.now { border-color: var(--blue); background: #f2f6ff; font-weight: 700; }
+
+/* ── TABLET: Player dockt unten an (Meter versteckt), Sidebar rückt an den Rand ── */
+@media (max-width: 1250px) {
+  #player-panel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: auto;
+    border-left: none; border-top: 1px solid var(--line); box-shadow: 0 -6px 22px rgba(0,0,0,.08);
+    display: flex; align-items: center; gap: 14px; padding: 10px 14px; overflow: visible; z-index: 50; }
+  .pp-top { flex: 0 0 auto; margin: 0; }
+  .pp-cover, .pp-meterwrap { width: 72px; height: 72px; font-size: 22px; display: none; }
+  .pp-cover { display: flex; } .pp-meterwrap { display: none; }
+  .pp-info { flex: 1; min-width: 0; margin: 0; }
+  .pp-title, .pp-artist { overflow: hidden; text-overflow: ellipsis; }
+  .pp-kv, .pp-vol, .pp-queue { display: none; }
+  .pp-transport { margin: 0; }
+  .pp-transport button { width: 44px; height: 44px; }
+  .pp-line { display: none; }
+  body { padding-bottom: 104px; }   /* Platz für die Dock-Leiste */
+}
+@media (max-width: 880px) {
+  .shell { flex-direction: column; }
+  .sidebar { width: auto; height: auto; position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; }
+  .nav-group, #pc-build { display: none; }
+  .nav-item { width: auto; padding: 8px 10px; margin: 0; }
+  body { padding-bottom: 96px; }
+}
+@media (max-width: 700px) {
+  .pp-cover, .pp-meterwrap, .pp-top { display: none; }
+}
 </style>
 </head>
 <body>
@@ -89,8 +164,38 @@ input[type=range] { width: 240px; }
     <!-- Sektionen werden von pc/app.js gerendert -->
     <h1>Lädt …</h1>
   </main>
+  <aside id="player-panel">
+    <div class="pp-top">
+      <div class="pp-cell">
+        <div class="pp-cover" id="pp-cover">♪<img id="pp-cover-img" class="hidden" alt=""></div>
+      </div>
+      <div class="pp-cell">
+        <div class="pp-meterwrap"><canvas id="pp-meter"></canvas></div>
+      </div>
+    </div>
+    <div class="pp-info">
+      <div class="pp-src"><span class="state" id="pp-state">—</span></div>
+      <div class="pp-title" id="pp-title"><span class="lb-marquee">—</span></div>
+      <div class="pp-artist" id="pp-artist">&nbsp;</div>
+      <div class="pp-kv" id="pp-kv"></div>
+    </div>
+    <div class="pp-transport">
+      <button id="pp-prev" title="Zurück">⏮</button>
+      <button id="pp-play" class="pp-main" title="Wiedergabe/Pause">▶</button>
+      <button id="pp-stop" title="Stopp">■</button>
+      <button id="pp-next" title="Weiter">⏭</button>
+    </div>
+    <div class="pp-line">
+      <span id="pp-elapsed">00:00</span>
+      <div class="pp-bar"><div id="pp-bar-fill"></div></div>
+      <span id="pp-remain">--:--</span>
+    </div>
+    <div class="pp-vol">🔊 <input type="range" id="pp-vol" min="0" max="100" value="75"> <span id="pp-volread">75 %</span></div>
+    <div class="pp-queue" id="pp-queue"></div>
+  </aside>
 </div>
 <div class="toast" id="toast"></div>
+<script src="/oscilloscope.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

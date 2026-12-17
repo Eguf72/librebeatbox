@@ -191,7 +191,12 @@ function musikRows(items, onClick, rightLabel) {
   lis.forEach((li, i) => {
     const x = items[i];
     li.addEventListener('click', () => {
-      if (x._play) musikPlay(x._play, x._titel, x._artist, x._album, x._cover, x._dur);   // Titelzeile: ganze Zeile spielt
+      if (x._play) {
+        pcFeedQueue(items);          // ganze Liste → Wiedergabeliste des Player-Panels
+        pcIdx = i;
+        ppPlayStart = Date.now(); ppPlaying = true; ppPaintQueue();
+        musikPlay(x._play, x._titel, x._artist, x._album, x._cover, x._dur);   // Titelzeile: ganze Zeile spielt
+      }
       else onClick(x._key);                                                                // Kategorienzeile: öffnet die nächste Ebene
     });
   });
@@ -310,7 +315,21 @@ async function forListTracks(d, titel) {
         <button class="primary" data-tplay="${escSafe(x._play)}" data-tname="${escSafe(x._titel)}">▶</button>
       </div>`).join('')
     : '<div class="muted">Nichts gefunden.</div>';
-  list.querySelectorAll('[data-tplay]').forEach((b) => b.addEventListener('click', () => musikPlay(b.dataset.tplay, b.dataset.tname)));
+  // Wiedergabeliste des PLAYER-PANELS mit dieser Liste füttern + Zeilen/▶-Knöpfe spielen
+  pcFeedQueue(rows);
+  list.querySelectorAll('.li').forEach((li, i) => {
+    li.addEventListener('click', () => {
+      if (!rows[i]) return;
+      pcIdx = i; ppPlayStart = Date.now(); ppPlaying = true; ppPaintQueue();
+      musikPlay(rows[i]._play, rows[i]._titel, rows[i]._artist, rows[i]._album, rows[i]._cover, rows[i]._dur);
+    });
+  });
+  list.querySelectorAll('[data-tplay]').forEach((b, i) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!rows[i]) return;
+    pcIdx = i; ppPlayStart = Date.now(); ppPlaying = true; ppPaintQueue();
+    musikPlay(b.dataset.tplay, b.dataset.tname, b.dataset.tartist || '', b.dataset.talbum || '', null, b.dataset.tdur || 0);
+  }));
 }
 
 function catLabel(k) {
@@ -795,4 +814,123 @@ setInterval(() => {
 }, 5000);
 
 document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
+show('ueber');
+
+/* ══════════ PLAYER-PANEL (rechts / unten gedockt) — wie 2.Player-UI am Display ══════════ */
+let pcQueue = null;        // letzte gespielte Liste (lokale Titel) — ⏭/⏮ arbeiten hier
+let pcIdx = -1;
+let ppPlayStart = 0;
+let ppPlaying = false;
+let ppMeter = null;
+
+function ppTimer() {
+  const el = $('#pp-elapsed'), rem = $('#pp-remain'), bar = $('#pp-bar-fill');
+  if (!el) return;
+  const ct = window.__ppCt || null;
+  const dur = (ct && ct.durationMs) || 0;
+  const running = ppPlaying && ppPlayStart;
+  const posMs = running ? Math.max(0, Date.now() - ppPlayStart) : 0;
+  const sec = (ms) => { const s2 = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s2 / 3600); return (h ? h + ':' : '') + String(Math.floor((s2 % 3600) / 60)).padStart(2, '0') + ':' + String(s2 % 60).padStart(2, '0'); };
+  el.textContent = sec(posMs);
+  if (bar) bar.style.width = (dur > 0 ? Math.min(100, (posMs / dur) * 100) : 0).toFixed(1) + '%';
+  if (rem) rem.textContent = dur > 0 ? '-' + sec(Math.max(0, dur - posMs)) : ((ct && ct.source === 'radio') ? '∞' : '--:--');
+}
+setInterval(ppTimer, 500);
+
+function ppPaintQueue() {
+  const q = $('#pp-queue');
+  if (!q) return;
+  if (!pcQueue || !pcQueue.length) { q.innerHTML = '<div class="muted">Wiedergabeliste: tippe Titel in der Musik-Bibliothek — sie landen hier.</div>'; return; }
+  q.innerHTML = pcQueue.map((it, i) =>
+    '<div class="liq' + (i === pcIdx ? ' now' : '') + '"><div>' + esc(i + 1 + '. ' + (it && (it.title || it.name) || '—')) + '</div><button data-qplay="' + i + '">▶</button></div>').join('');
+  q.querySelectorAll('[data-qplay]').forEach((b) => b.addEventListener('click', () => ppPlayIndex(parseInt(b.dataset.qplay, 10))));
+}
+
+function ppPlayIndex(i) {
+  if (!pcQueue || !pcQueue[i]) return;
+  pcIdx = i;
+  const it = pcQueue[i];
+  api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: it.path, title: it.title || it.name, artist: it.artist, album: it.album, cover: it.cover || null, durationMs: it.durationMs || 0 }) }, 20000)
+    .then(() => { ppPlayStart = Date.now(); ppPlaying = true; setTimeout(playerPoll, 500); ppPaintQueue(); })
+    .catch((e) => toast(e.message, 'err'));
+}
+
+async function playerPoll() {
+  const src = await api('/api/sources/status').catch(() => null);
+  if (!src) return;
+  const ct = src.currentTrack || null;
+  window.__ppCt = ct;
+  const playing = !!src.isPlaying;
+  const img = $('#pp-cover-img');
+  if (img) {
+    if (ct && ct.cover) { img.src = ct.cover; img.classList.remove('hidden'); } else { img.classList.add('hidden'); }
+  }
+  const st = $('#pp-state');
+  if (st) {
+    st.textContent = ((src.activeSource || '—').toUpperCase()) + (playing ? ' · läuft' : ' · bereit');
+    st.className = 'state' + (playing ? ' playing' : '');
+  }
+  const title = $('#pp-title');
+  const txt = (ct && ct.title) || '—';
+  if (title && title.dataset.txt !== txt) {
+    title.dataset.txt = txt;
+    title.innerHTML = '<span class="lb-marquee">' + escSafe(txt) + '</span>';
+    requestAnimationFrame(() => {
+      try {
+        const span = title.firstChild;
+        const long = txt.length > 24 || (span && span.scrollWidth > title.clientWidth + 6);
+        if (long) { span.textContent = txt + '\u00A0\u00A0·\u00A0\u00A0' + txt; title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
+        else { title.classList.remove('mq'); }
+      } catch (e) {}
+    });
+  }
+  $('#pp-artist').textContent = (ct && ct.artist) || '';
+  const kv = $('#pp-kv');
+  if (kv) {
+    kv.innerHTML = [
+      ['Album', (ct && ct.album) || '–'],
+      ['Länge', (ct && ct.durationMs) ? Math.round(ct.durationMs / 1000) + ' s' : ((ct && ct.source === 'radio') ? 'Live' : '–')],
+      ['Codec', (ct && ct.format) ? String(ct.format).toUpperCase() : ((ct && ct.source === 'spotify') ? 'OGG' : ((ct && ct.source === 'radio') ? 'STREAM' : '–'))],
+    ].map(([k, v]) => '<span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span>').join('');
+  }
+  const play = $('#pp-play');
+  if (play) play.textContent = playing ? '⏸' : '▶';
+  ppPlaying = playing;
+  if (window.__pcMeter) window.__pcMeter.setActive(playing);
+}
+
+function ppToggle() {
+  api(ppPlaying ? '/api/sources/pause' : '/api/sources/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 400)).catch((e) => toast(e.message, 'err'));
+  ppPlaying = !ppPlaying;
+}
+
+function pcPlayerInit() {
+  if (window.MeterCarousel && !ppMeter) {
+    try { ppMeter = new window.MeterCarousel($('#pp-meter'), {}); ppMeter.setMode(0, false); ppMeter.setActive(false); } catch (e) {}
+  }
+  $('#pp-play').addEventListener('click', ppToggle);
+  $('#pp-stop').addEventListener('click', () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { ppPlayStart = 0; setTimeout(playerPoll, 400); }).catch((e) => toast(e.message, 'err')));
+  $('#pp-next').addEventListener('click', () => {
+    if (pcQueue && pcQueue[pcIdx + 1] !== undefined) { ppPlayIndex(pcIdx + 1); return; }
+    api('/api/streaming/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
+  });
+  $('#pp-prev').addEventListener('click', () => {
+    if (pcQueue && pcQueue[pcIdx - 1] !== undefined) { ppPlayIndex(pcIdx - 1); return; }
+    api('/api/streaming/previous', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
+  });
+  const vol = $('#pp-vol');
+  vol.addEventListener('input', () => { $('#pp-volread').textContent = vol.value + ' %'; });
+  vol.addEventListener('change', () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err')));
+  ppPaintQueue();
+  playerPoll();
+  setInterval(playerPoll, 1500);
+}
+
+function pcFeedQueue(items) {   // aktuelle Musik-Liste zur Wiedergabeliste machen
+  pcQueue = (items || []).map((x) => ({ path: x._play, title: x._titel, artist: x._artist || '', album: x._album || '', cover: x._cover || null, durationMs: (x._dur || 0) * 1000 }));
+  pcIdx = -1;
+  ppPaintQueue();
+}
+
+pcPlayerInit();
 show('ueber');

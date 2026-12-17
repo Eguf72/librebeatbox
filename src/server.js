@@ -115,6 +115,8 @@ pcApp.use(express.json());
 pcApp.use(express.urlencoded({ extended: true }));
 pcApp.use(express.static(path.join(PUBLIC, 'pc')));
 pcApp.use('/covers', express.static(path.join(__dirname, '..', 'data', 'covers'), { maxAge: '14d' }));
+pcApp.get('/oscilloscope.js', (req, res) => res.sendFile(path.join(PUBLIC, 'js', 'oscilloscope.js')));
+pcApp.get('/covers-proxy', (req, res) => res.json({ ok: true }));
 // dieselben API-Router — ALLE Fähigkeiten der Box, von der PC-Seite aus
 pcApp.use('/api/sources', require('./api/sources'));
 pcApp.use('/api/local', require('./api/local'));
