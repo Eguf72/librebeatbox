@@ -2279,7 +2279,7 @@
 
     // Versions-/Update-Check
     api('/api/config/version', {}, 15000).then((v) => {
-      const rows = [['Version', v.version || '—'], ['Stand (Build)', v.build || '—']];
+      const rows = [['Version', v.versionFull ? v.versionFull + (v.build ? ' · ' + v.build : '') : (v.version || '—')], ['Versionen (gezählt)', String(v.commits != null ? v.commits : '—')], ['Stand (Build)', v.build || '—']];
       if (v.remote) rows.push(['Neuester Stand (GitHub)', v.remote]);
       rows.push(['Neue Version', v.updateAvailable ? 'verfügbar ✓' : 'keine']);
       kv('version-info', rows);
@@ -2612,6 +2612,21 @@
     // Lautstärke (nur noch am Player)
     const pvol = $('#player-volume');
     if (pvol) pvol.addEventListener('input', (e) => setVolumeUI(e.target.value, true));
+
+    // ═══ UPDATE-BADGE oben rechts: Poll (2 min) → sichtbar bei updateAvailable; Tippen → Einstellungen → Info ═══
+    function pollUpdateBadge() {
+      api('/api/config/version', {}, 15000).then((v) => {
+        const b = $('#update-badge');
+        if (b) b.classList.toggle('hidden', !v.updateAvailable);
+      }).catch(() => {});
+    }
+    $('#update-badge')?.addEventListener('click', () => {
+      showScreen('settings');
+      setSetCat('info');
+      loadSettings();
+    });
+    setTimeout(pollUpdateBadge, 6000);
+    setInterval(pollUpdateBadge, 120000);
 
     // Sonstiges
     $('#btn-reload-ui').addEventListener('click', () => window.location.reload());

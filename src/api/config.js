@@ -997,10 +997,14 @@ router.get('/version', async (req, res) => {
   let build = null, remote = null;
   const run = (cmd, to) => new Promise((ok) => exec(cmd, { cwd, timeout: to, encoding: 'utf8' }, (e, so) => ok(e ? null : String(so || '').trim())));
   build = await run('git rev-parse --short HEAD', 5000);
+  // VERSIONSZÄHLER: jede gepullte/lokal erzeugte Version zählt 1 hoch (git-Commit-Zähler)
+  const commits = parseInt(await run('git rev-list --count HEAD', 5000), 10) || 0;
   remote = (await run('git ls-remote origin -h refs/heads/main', 12000) || '').slice(0, 7) || null;
   res.json({
     status: 'success',
     version,
+    versionFull: `${version}.${commits}`,   // z. B. 1.0.0.412 — der sichtbar zählende Zähler
+    commits,
     build,
     remote,
     updateAvailable: !!(build && remote && build !== remote),

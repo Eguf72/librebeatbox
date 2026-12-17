@@ -764,6 +764,29 @@ input[type="range"]::-webkit-slider-thumb {
   animation-duration: var(--lb-mq-dur, 14s);
 }
 @keyframes lbMarquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ── UPDATE-BADGE oben rechts ── */
+#update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(145deg, #2f9e6d, #2fd07d);
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(47,158,109,0.35);
+  animation: lbPulse 2.2s ease-in-out infinite;
+}
+#update-badge svg { width: 14px; height: 14px; }
+#update-badge.hidden { display: none; }
+@keyframes lbPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 4px 14px rgba(47,158,109,0.35); }
+  50% { transform: scale(1.05); box-shadow: 0 6px 20px rgba(47,158,109,0.55); }
+}
 .player-artist { margin-top: 4px; font-size: 15px; color: var(--text-dim); }
 
 /* Zusatz-Infos unter Titel (Status · Laufzeit · Format) */
