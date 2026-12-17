@@ -148,7 +148,7 @@ html.rot-90 body, html.rot-270 body, html.rot-180 body {
   flex: unset;
 }
 
-#topbar-right { display: flex; align-items: center; gap: 10px; }
+#topbar-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }   /* Rechtsbündig — Badge/Buttons sitzen rechts */
 
 #btn-back {
   border: 1px solid rgba(255,255,255,0.2);
