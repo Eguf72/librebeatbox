@@ -63,56 +63,55 @@ async function renderMain() {
   const lib = await api('/api/library/status').catch(() => null);
   const ver = await api('/api/config/version', {}, 15000).catch(() => null);
   const playing = src && src.isPlaying;
-  const track = (src && src.sources) ? '' : '';
+  // ═══ VOLLFLÄCHIGER PLAYER (wie 2.Player-UI): Cover | Titel-Info | UV-Meter · Steuerung · Queue ═══
   $('#area').innerHTML = `
-    <div class="card">
-      <h3>Gerade läuft</h3>
-      <div class="np">
-        <img class="cover" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" id="np-cover">
-        <div class="meta" style="flex:1">
-          <div class="t" id="np-title">—</div>
-          <div class="a" id="np-artist">—</div>
-          <div style="margin-top:8px" class="btns">
-            <button id="btn-prev">◀ Zurück</button>
-            <button id="btn-toggle" class="primary">${playing ? '⏸ Pause' : '▶ Wiedergabe'}</button>
-            <button id="btn-next">Weiter ▶</button>
-            <button id="btn-stop">■ Stop</button>
-            <span class="vol"><input type="range" id="volume" min="0" max="100" value="${(src && src.volume) != null ? src.volume : 75}"><span id="volread">${(src && src.volume) != null ? src.volume : 75} %</span></span>
-          </div>
+    <div class="dp">
+      <div class="dp-top">
+        <div class="dp-cover">♪<img id="pp-cover-img" class="hidden" alt=""></div>
+        <div class="dp-info">
+          <div class="pp-src"><span class="state" id="pp-state">—</span></div>
+          <div class="pp-title" id="pp-title"><span class="lb-marquee">—</span></div>
+          <div class="pp-artist" id="pp-artist">&nbsp;</div>
+          <div class="pp-kv" id="pp-kv"></div>
         </div>
+        <div class="dp-meterwrap"><canvas id="pp-meter"></canvas></div>
       </div>
+      <div class="pp-transport">
+        <button id="pp-prev" title="Zurück">⏮</button>
+        <button id="pp-play" class="pp-main" title="Wiedergabe/Pause">▶</button>
+        <button id="pp-stop" title="Stopp">■</button>
+        <button id="pp-next" title="Weiter">⏭</button>
+        <span id="pp-elapsed" class="pp-time">00:00</span>
+        <div class="pp-bar"><div id="pp-bar-fill"></div></div>
+        <span id="pp-remain" class="pp-time">--:--</span>
+        <div class="pp-vol">🔊 <input type="range" id="pp-vol" min="0" max="100" value="75"></div>
+      </div>
+      <div class="pp-queue" id="pp-queue"></div>
     </div>
-    <div class="grid3">
-      <div class="card"><h3>Quelle</h3><div class="kv" id="kv-src"></div></div>
+    <div class="grid3 mt">
+      <div class="card"><h3>Quellen</h3><div class="kv" id="kv-src"></div></div>
       <div class="card"><h3>Bibliothek</h3><div class="kv" id="kv-lib"></div></div>
       <div class="card"><h3>Stand</h3><div class="kv" id="kv-ver"></div></div>
     </div>`;
-  // Transport
-  $('#btn-toggle').onclick = () => api(playing ? '/api/sources/pause' : '/api/sources/play', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
-  $('#btn-next').onclick = () => api('/api/streaming/next', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
-  $('#btn-prev').onclick = () => api('/api/streaming/previous', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
-  $('#btn-stop').onclick = () => api('/api/sources/stop', { method: 'POST' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
-  const vol = $('#volume');
-  if (vol) vol.oninput = () => { $('#volread').textContent = vol.value + ' %'; };
+  $('#pp-play').onclick = () => api(playing ? '/api/sources/pause' : '/api/sources/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  $('#pp-next').onclick = () => { if (pcQueue && pcQueue[pcIdx + 1] !== undefined) { ppPlayIndex(pcIdx + 1); return; } api('/api/streaming/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err')); };
+  $('#pp-prev').onclick = () => { if (pcQueue && pcQueue[pcIdx - 1] !== undefined) { ppPlayIndex(pcIdx - 1); return; } api('/api/streaming/previous', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err')); };
+  $('#pp-stop').onclick = () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
+  const vol = $('#pp-vol');
   if (vol) vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
-  // KVs
-  const kv = (id, rows) => { const el = $('#' + id); if (el) el.innerHTML = rows.map(([k, v]) => `<span class="k">${esc(k)}</span><span>${esc(v)}</span>`).join(''); };
-  const npT = $('#np-title'), npA = $('#np-artist'), npC = $('#np-cover');
+  kvPaint('kv-src', src ? [
+    ['Aktiv', (src.activeSource || '—').toUpperCase()],
+    ['Zustand', playing ? 'Wiedergabe' : 'Pause/Stopp'],
+    ['Verbindung', src.connected ? 'verbunden ✓' : 'getrennt'],
+  ] : [['Status', 'keine Verbindung']]);
+  kvPaint('kv-lib', lib ? [['Titel', lib.tracks], ['Playlisten', lib.playlists], ['Genres', lib.genres], ['Stand', (lib.scanning ? 'Scan läuft' : 'bereit')]] : [['Status', '—']]);
+  kvPaint('kv-ver', ver ? [['Version', ver.versionFull || ver.version || '—'], ['Build', ver.build || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓ — Badge oben rechts' : 'keine']] : [['Status', '—']]);
   if (src && src.currentTrack) {
-    const ct = src.currentTrack;
-    if (npT) npT.textContent = ct.title || ct.name || '—';
-    if (npA) npA.textContent = ct.artist || '';
+    // Titel/Zustand sofort an den Panel-Painter (playerPoll übernimmt ab dem nächsten Zyklus)
+    window.__ppCt = src.currentTrack;
   }
-  if (src) {
-    const active = (src.activeSource || '').toUpperCase();
-    kv('kv-src', [
-      ['Aktiv', active || '—'],
-      ['Zustand', playing ? 'Wiedergabe' : 'Pause/Stopp'],
-      ['Verbindung', src.connected ? 'verbunden ✓'.replace(' ✓', ' ✓') : 'getrennt'],
-    ]);
-  }
-  if (lib) kv('kv-lib', [['Titel', lib.tracks], ['Playlisten', lib.playlists], ['Genres', lib.genres], ['Stand', (lib.scanning ? 'Scan läuft' : 'bereit')]]);
-  if (ver) kv('kv-ver', [['Version', ver.version], ['Build', ver.build || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓ — Info & Update' : 'keine']]);
+  pcPlayerInit();
+  playerPoll();
 }
 
 /* ── Wiedergabe (Steuerung + Quelle) ── */
@@ -822,6 +821,7 @@ let pcIdx = -1;
 let ppPlayStart = 0;
 let ppPlaying = false;
 let ppMeter = null;
+let ppPollTimer = null;
 
 function ppTimer() {
   const el = $('#pp-elapsed'), rem = $('#pp-remain'), bar = $('#pp-bar-fill');
@@ -884,7 +884,8 @@ async function playerPoll() {
       } catch (e) {}
     });
   }
-  $('#pp-artist').textContent = (ct && ct.artist) || '';
+  const artistEl = $('#pp-artist');
+  if (artistEl) artistEl.textContent = (ct && ct.artist) || '';
   const kv = $('#pp-kv');
   if (kv) {
     kv.innerHTML = [
@@ -905,25 +906,33 @@ function ppToggle() {
 }
 
 function pcPlayerInit() {
-  if (window.MeterCarousel && !ppMeter) {
-    try { ppMeter = new window.MeterCarousel($('#pp-meter'), {}); ppMeter.setMode(0, false); ppMeter.setActive(false); } catch (e) {}
+  // Das Panel wird per Dashboard-Render frisch gebaut → Knoten + Meter JEDEN Durchgang neu binden
+  if (window.MeterCarousel && $('#pp-meter')) {
+    try {
+      ppMeter = new window.MeterCarousel($('#pp-meter'), {});
+      if (ppMeter.mode && ppMeter.mode.key !== 'needle') ppMeter.setMode(0, false);   // Digital-Nadel
+      ppMeter.setActive(ppPlaying);
+    } catch (e) {}
   }
-  $('#pp-play').addEventListener('click', ppToggle);
-  $('#pp-stop').addEventListener('click', () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { ppPlayStart = 0; setTimeout(playerPoll, 400); }).catch((e) => toast(e.message, 'err')));
-  $('#pp-next').addEventListener('click', () => {
+  if (!$('#pp-play')) return;   // andere Rundsicht — kein Player im DOM
+  $('#pp-play').onclick = ppToggle;
+  $('#pp-stop').onclick = () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { ppPlayStart = 0; setTimeout(playerPoll, 400); }).catch((e) => toast(e.message, 'err'));
+  $('#pp-next').onclick = () => {
     if (pcQueue && pcQueue[pcIdx + 1] !== undefined) { ppPlayIndex(pcIdx + 1); return; }
     api('/api/streaming/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
-  });
-  $('#pp-prev').addEventListener('click', () => {
+  };
+  $('#pp-prev').onclick = () => {
     if (pcQueue && pcQueue[pcIdx - 1] !== undefined) { ppPlayIndex(pcIdx - 1); return; }
     api('/api/streaming/previous', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
-  });
+  };
   const vol = $('#pp-vol');
-  vol.addEventListener('input', () => { $('#pp-volread').textContent = vol.value + ' %'; });
-  vol.addEventListener('change', () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err')));
+  if (vol) {
+    vol.oninput = () => { const r = $('#pp-volread'); if (r) r.textContent = vol.value + ' %'; };
+    vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
+  }
   ppPaintQueue();
   playerPoll();
-  setInterval(playerPoll, 1500);
+  if (!ppPollTimer) ppPollTimer = setInterval(playerPoll, 1500);   // EIN Poll-Timer für alle Rundsichten
 }
 
 function pcFeedQueue(items) {   // aktuelle Musik-Liste zur Wiedergabeliste machen
@@ -932,5 +941,4 @@ function pcFeedQueue(items) {   // aktuelle Musik-Liste zur Wiedergabeliste mach
   ppPaintQueue();
 }
 
-pcPlayerInit();
 show('ueber');
