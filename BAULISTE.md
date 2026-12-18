@@ -3,14 +3,18 @@ Stand: 18.12.2026 · Einträge kommen von Oliver — Bauauftrag erfolgt einzeln 
 
 ## Von Oliver (18.12.2026)
 
-### 1. Spotify: automatische Playlisten — umsetzbar ✓ (Aufwand: mittel)
-Automatisch zusammengestellte Listen in der Spotify-Karte:
-- **Entdeckungen** — Web-API `/v1/recommendations` (Seed: Lieblings-Genres/Titel)
-- **Deine Top-Hits** — `/v1/me/top/tracks`
-- **Zuletzt gespielt** — `/v1/me/player/recently-played`
-- **Gefällt-mir-Songs** — `/v1/me/tracks` (Routen-Half existiert schon)
-- Jede Liste antippbar → Titel über die Connect-Steuerung abspielen (playSpUri-Pad ✓)
-- Grundlage: die bestehende OAuth-Anmeldung (Web-API-Token) — kein neues Setup nötig
+### 1. Spotify: „Charts & Automatisches“ — UMSETZUNGSFANG BESTÄTIGT von Oliver (18.12.: gefällt Vorschlag 1–3, 5+6)
+Karte in der Spotify-Ansicht (Display + PC) mit diesen Listen je Zeile:
+- **Wochen-Singles Top 20** — Spotify-Chartliste „Top 50 – Global/Deutschland“, auf 20 gekürzt
+  (Liste zur Laufzeit per Suche + Owner-Check auf Spotify — unempfindlich gegen Namens-/ID-Änderungen)
+- **Wochen-Alben Top 10** — Apple-RSS „Meistgespielte Alben“ (DE/Global), mit Cover, kein Account
+- **Top 50 – Deutschland** — Spotify-Chartliste
+- **Viral 50** — Spotify-Chartliste (Global/DE-Wahl)
+- **Entdeckungen** — Web-API /recommendations, Seeds aus den lokal-bibliothek-Genres
+- **Genre-Auto-Listen** — Empfehlungen per Genre-Chips (Pop/Rock/Schlager/HipHop/Techno/Oldies/Jazz/Metal/Dance)
+- **Jahre aus der eigenen Sammlung** — Sprung in die vorhandene Jahrzehnten-Ansicht der lokalen Bibliothek
+Verhalten: jede Liste tippen → Titelansicht (Titel abspielbar · „Liste abspielen“ → Warteschlange) ·
+Stündlicher Cache + „Stand:-Zeitstempel“ · braucht nur die bestehende Spotify-Anmeldung (ggf. einmal Neukopplung mit Leserechten)
 
 ### 2. Quellen-übergreifender Auto-DJ mit Genre-Auswahl — umsetzbar ✓ (Aufwand: mittel-groß)
 - Server-Modul „Auto-DJ“: Genre(n) wählen → baut eine **gemischte Warteschlange** aus
