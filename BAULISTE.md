@@ -3,7 +3,7 @@ Stand: 18.12.2026 · Einträge kommen von Oliver — Bauauftrag erfolgt einzeln 
 
 ## Von Oliver (18.12.2026)
 
-### 1. Spotify: „Charts & Automatisches“ — UMSETZUNGSFANG BESTÄTIGT von Oliver (18.12.: gefällt Vorschlag 1–3, 5+6)
+### 1. Spotify: „Charts & Automatisches“ — ✅ GEBUT (18.12.2026) — Umfang siehe Bestätigung oben
 Karte in der Spotify-Ansicht (Display + PC) mit diesen Listen je Zeile:
 - **Wochen-Singles Top 20** — Spotify-Chartliste „Top 50 – Global/Deutschland“, auf 20 gekürzt
   (Liste zur Laufzeit per Suche + Owner-Check auf Spotify — unempfindlich gegen Namens-/ID-Änderungen)
