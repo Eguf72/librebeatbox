@@ -31,8 +31,8 @@ Automatisch zusammengestellte Listen in der Spotify-Karte:
 - Alternative (größer): Umstieg auf PipeWire — richtig langfristig, aber Audio-Stack-Wechsel mitten im Projekt
 
 ## Bestehend (offen)
-- Ordner-Ausschluss beim Bibliotheks-Scan (klein)
 - HA-MQTT-Formular (klein)
 - Radio: Echtzeit-Pegeleausgleich (echtzeitbegrenzender Weg — größer) oder manuelle Stations-Offsets (klein)
 - Multi-Room (mehrere Boxen gemeinsam)
 - Lossless/Soloist-Wege (groß)
+- ~~Ordner-Ausschluss beim Bibliotheks-Scan~~ — Gestrichen (18.12.2026, Oliver: ein Musik-Ordner mit nur Musik)
