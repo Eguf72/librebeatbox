@@ -94,8 +94,8 @@ async function renderMain() {
       <div class="card"><h3>Stand</h3><div class="kv" id="kv-ver"></div></div>
     </div>`;
   $('#pp-play').onclick = () => api(playing ? '/api/sources/pause' : '/api/sources/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
-  $('#pp-next').onclick = () => { if (pcQueue && pcQueue[pcIdx + 1] !== undefined) { ppPlayIndex(pcIdx + 1); return; } api('/api/streaming/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err')); };
-  $('#pp-prev').onclick = () => { if (pcQueue && pcQueue[pcIdx - 1] !== undefined) { ppPlayIndex(pcIdx - 1); return; } api('/api/streaming/previous', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err')); };
+  $('#pp-next').onclick = () => ppStep(1, true);
+  $('#pp-prev').onclick = () => ppStep(-1, true);
   $('#pp-stop').onclick = () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => renderMain()).catch((e) => toast(e.message, 'err'));
   const vol = $('#pp-vol');
   if (vol) vol.onchange = () => api('/api/streaming/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: +vol.value }) }).catch((e) => toast(e.message, 'err'));
@@ -850,7 +850,8 @@ function ppPlayIndex(i) {
   if (!pcQueue || !pcQueue[i]) return;
   pcIdx = i;
   const it = pcQueue[i];
-  api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: it.path, title: it.title || it.name, artist: it.artist, album: it.album, cover: it.cover || null, durationMs: it.durationMs || 0 }) }, 20000)
+  api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: it.path, title: it.title || it.name, artist: it.artist, album: it.album, cover: it.cover || null, durationMs: it.durationMs || 0,
+      queue: pcQueue.map((x2) => ({ path: x2.path, title: x2.title || x2.name, artist: x2.artist, album: x2.album, cover: x2.cover || null, durationMs: x2.durationMs || 0, format: x2.format })), queueIndex: i }) }, 20000)
     .then(() => { ppPlayStart = Date.now(); ppPlaying = true; setTimeout(playerPoll, 500); ppPaintQueue(); })
     .catch((e) => toast(e.message, 'err'));
 }
@@ -900,11 +901,60 @@ async function playerPoll() {
     : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
   ppPlaying = playing;
   if (window.__pcMeter) window.__pcMeter.setActive(playing);
+  ppQueuePaint(src);
 }
 
 function ppToggle() {
   api(ppPlaying ? '/api/sources/pause' : '/api/sources/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 400)).catch((e) => toast(e.message, 'err'));
   ppPlaying = !ppPlaying;
+}
+
+/** WARTESCHLANGESCHUTZ: lokal =Serverschlangewarte · spotify =Connect-Liste (go-librespot) */
+/** Weiter/Zurück: erst die SERVER-Warteschlange (lokal), bei 'done' Fallback auf Spotify-Steuerung */
+async function ppStep(dir, repaint) {
+  try {
+    const r = await api('/api/sources/queue/' + (dir > 0 ? 'next' : 'previous'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 8000);
+    if (r && r.done) throw new Error('queue-leer');
+    if (repaint) renderMain(); else setTimeout(playerPoll, 500);
+  } catch (e) {
+    await api('/api/streaming/' + (dir > 0 ? 'next' : 'previous'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (repaint) renderMain(); else setTimeout(playerPoll, 600);
+  }
+}
+
+async function ppQueuePaint(src) {
+  const q = $('#pp-queue');
+  if (!q) return;
+  const active = (src && src.activeSource) || '';
+  if (active === 'spotify') {
+    try {
+      const d = await api('/api/streaming/speaker-queue', {}, 8000);
+      const qq = d.queue || {}, cur = qq.track;
+      q.innerHTML = ((qq.next_tracks || []).length || cur)
+        ? ((cur ? '<div class="liq now"><div>' + escSafe(cur.name || cur.uri) + '</div><span class="muted">läuft</span></div>' : '')
+          + (qq.next_tracks || []).map((it) => '<div class="liq"><div>' + escSafe((it.track && it.track.name) || it.uri) + '</div><span class="muted">' + escSafe(((it.track && it.track.artist_names) || []).join(', ')) + '</span></div>').join(''))
+        : '<div class="muted">Leer.</div>';
+    } catch (e) { q.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 50)) + '</div>'; }
+    return;
+  }
+  const sq = (src && src.queue || []).filter((t) => t && t.path);
+  const qi = Number.isInteger(src && src.queueIndex) ? src.queueIndex : -1;
+  if (!sq.length) {
+    if (!pcQueue || !pcQueue.length) { q.innerHTML = '<div class="muted">Warteschlange: tippe Titel in der Musik-Bibliothek — sie landen hier.</div>'; return; }
+    q.innerHTML = pcQueue.map((it, i) =>
+      '<div class="liq' + (i === pcIdx ? ' now' : '') + '"><div>' + escSafe(i + 1 + '. ' + (it && (it.title || it.name) || '—')) + '</div><button data-qplay="' + i + '">▶</button></div>').join('');
+    q.querySelectorAll('[data-qplay]').forEach((b) => b.addEventListener('click', () => ppPlayIndex(parseInt(b.dataset.qplay, 10))));
+    return;
+  }
+  q.innerHTML = sq.map((t, i) =>
+    '<div class="liq' + (i === qi ? ' now' : '') + '"><div>' + escSafe(i + 1 + '. ' + (t.title || t.path)) + '</div><button data-qset="' + i + '">▶</button></div>').join('');
+  q.querySelectorAll('[data-qset]').forEach((b) => b.addEventListener('click', () => {
+    const i = parseInt(b.dataset.qset, 10);
+    const it = (src.queue || [])[i];
+    if (!it) return;
+    api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: it.path, queueIndex: i }) }, 20000)
+      .then(() => setTimeout(playerPoll, 500)).catch((e) => toast(e.message, 'err'));
+  }));
 }
 
 function pcPlayerInit() {
@@ -919,14 +969,8 @@ function pcPlayerInit() {
   if (!$('#pp-play')) return;   // andere Rundsicht — kein Player im DOM
   $('#pp-play').onclick = ppToggle;
   $('#pp-stop').onclick = () => api('/api/sources/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { ppPlayStart = 0; setTimeout(playerPoll, 400); }).catch((e) => toast(e.message, 'err'));
-  $('#pp-next').onclick = () => {
-    if (pcQueue && pcQueue[pcIdx + 1] !== undefined) { ppPlayIndex(pcIdx + 1); return; }
-    api('/api/streaming/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
-  };
-  $('#pp-prev').onclick = () => {
-    if (pcQueue && pcQueue[pcIdx - 1] !== undefined) { ppPlayIndex(pcIdx - 1); return; }
-    api('/api/streaming/previous', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => setTimeout(playerPoll, 600)).catch((e) => toast(e.message, 'err'));
-  };
+  $('#pp-next').onclick = () => ppStep(1, false);
+  $('#pp-prev').onclick = () => ppStep(-1, false);
   const vol = $('#pp-vol');
   if (vol) {
     vol.oninput = () => { const r = $('#pp-volread'); if (r) r.textContent = vol.value + ' %'; };

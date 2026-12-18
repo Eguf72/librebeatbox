@@ -114,6 +114,14 @@ router.post('/play-file', async (req, res) => {
       (req.body.artist ? ' · ' + String(req.body.artist).slice(0, 40) : '') +
       (req.body.cover ? ' · Cover ✓' : ' · ohne Cover'));
     const success = await getSources().setSource('local');
+    // SERVER-WARTESCHLANGESCHUTZ: Listen (Album/Playlist) mitliefern → jede UI sieht sie
+    // (ohne queue → bestehende Liste BEHALTEN; queueIndex allein → nur die Zeigerposition setzen)
+    const sm = getSources();
+    if (Array.isArray(req.body.queue)) {
+      sm.setPlayQueue(req.body.queue, parseInt(req.body.queueIndex, 10) || 0);
+    } else if (req.body.queueIndex != null) {
+      sm.playQueueIndex = parseInt(req.body.queueIndex, 10) || 0;
+    }
     // VORENREICHERT spielen: Metadaten mitgeben → playbackStarted/trackPlaying
     // trägt echte Tags, nicht den Dateinamen (der Client überschreibt sonst die Titel-Anzeige)
     const result = await getSources().play({

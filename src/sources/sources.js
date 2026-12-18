@@ -15,6 +15,9 @@ class SourcesManager extends EventEmitter {
     this.activeSourceId = null;
     this.currentTrack = null;
     this.isPlaying = false;
+    // SERVER-SEITIGES QUEUE (Album/Playlist): jede UI (Display/PC/Telefon) sieht dieselbe Liste
+    this.playQueue = [];        // [{path,title,artist,album,cover,durationMs,format}]
+    this.playQueueIndex = -1;
     
     // Ready promise: API routes await this to avoid race conditions
     this.readyPromise = this.initializeAll();
@@ -193,6 +196,32 @@ class SourcesManager extends EventEmitter {
       return this.sources[this.activeSourceId].getTrackInfo();
     }
     return null;
+  }
+
+  /** SERVER-WARTESCHLANGESCHUTZ für lokal gespielte Alben/Playlisten */
+  setPlayQueue(queue, index) {
+    this.playQueue = (Array.isArray(queue) ? queue : []).filter((it) => it && it.path);
+    this.playQueueIndex = Number.isInteger(index) ? index : -1;
+  }
+
+  /** ▶ Weiter/◀ Zurück innerhalb der Server-Warteschlange (Lokale Quelle) */
+  async playFromQueue(dir) {
+    const q = this.playQueue || [];
+    let i = this.playQueueIndex + dir;
+    if (i < 0 || i >= q.length) return { done: true, index: q.length - 1 };
+    this.playQueueIndex = i;
+    const item = q[i];
+    const local = this.sources.local;
+    if (!local) return { done: true };
+    await local.play({
+      path: item.path, filename: item.path,
+      title: item.title, artist: item.artist, album: item.album,
+      cover: item.cover, durationMs: item.durationMs, format: item.format,
+    });
+    this.isPlaying = true;
+    this.currentTrack = local.currentTrack;
+    this.updateHomeAssistant();
+    return { done: false, index: i };
   }
 
   isPlaying() {

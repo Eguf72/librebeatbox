@@ -393,6 +393,17 @@
       const item = state.localItems && state.localItems.find((t) => t.path === path) || null;
       const it = item || {};
       const durMs = it.durationMs || Math.round((it.durationSec || 0) * 1000) || 0;
+      // SERVER-WARTESCHLANGESCHUTZ mitliefern (ganze Liste + Position) — sichtbar auf PC & Display
+      const queue = ((ctx && ctx.items) || state.localItems || []).filter((t) => t && t.path).map((t) => ({
+        path: t.path,
+        title: t.title || t.name || '',
+        artist: t.artist || '',
+        album: t.album || '',
+        cover: t.cover || null,
+        durationMs: t.durationMs || Math.round((t.durationSec || 0) * 1000) || 0,
+        format: t.format || t.type || '',
+      }));
+      const qIndex = queue.findIndex((t) => t.path === path);
       const meta = item ? {
         title: it.title || it.name || '',
         artist: it.artist || '',
@@ -400,7 +411,8 @@
         cover: it.cover || null,
         durationMs: durMs,
         format: it.format || it.type || '',
-      } : {};
+        queue, queueIndex: qIndex >= 0 ? qIndex : index,
+      } : { queue, queueIndex: qIndex >= 0 ? qIndex : index };
       const res = await api('/api/local/play-file', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2586,19 +2598,27 @@
     $('#btn-open-queue')?.addEventListener('click', async () => {
       $('#queue-pop')?.classList.toggle('hidden');
       $('#vol-pop')?.classList.add('hidden');
+      const list = $('#queue-list');
       try {
-        const d = await api('/api/streaming/speaker-queue', {}, 8000);
-        const list = $('#queue-list');
-        if (list) {
+        const st = await api('/api/sources/status', {}, 8000);
+        if ((st.activeSource || '') === 'spotify') {
+          // Spotify: die CONNECT-Warteschlange (go-librespot auf der Box)
+          const d = await api('/api/streaming/speaker-queue', {}, 8000);
           const q = d.queue || {};
           const cur = q.track;
           const curRow = cur ? `<div class="li"><div><b>${esc(cur.name || cur.uri)}</b><div class="muted">${esc((cur.artist_names || []).join(', '))} · läuft gerade</div></div></div>` : '';
           list.innerHTML = curRow + ((q.next_tracks || []).length
             ? (q.next_tracks || []).map((it) => `<div class="li"><div><b>${esc((it.track && it.track.name) || it.uri)}</b><div class="muted">${esc(((it.track && it.track.artist_names) || []).join(', '))}</div></div><span class="badge">${esc(it.provider || '')}</span></div>`).join('')
             : (cur ? '<div class="muted">— Ende der Liste —</div>' : '<div class="muted">Leer.</div>'));
+        } else {
+          // Lokal/Radio: die SERVER-Warteschlange (Album/Playlist-Liste des laufenden Play)
+          const sq = (st.queue || []).filter((t) => t && t.path);
+          const qi = st.queueIndex != null ? st.queueIndex : -1;
+          list.innerHTML = (sq.length
+            ? sq.map((t, i) => `<div class="li"><div><b>${esc(t.title || t.path)}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div>${i === qi ? '<span class="badge">▮</span>' : ''}</div>`).join('')
+            : '<div class="muted">Leer.</div>');
         }
       } catch (e) {
-        const list = $('#queue-list');
         if (list) list.innerHTML = '<div class="muted">Wiedergabeliste: ' + esc(String(e.message || e).slice(0, 60)) + '</div>';
       }
     });

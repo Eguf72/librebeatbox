@@ -457,6 +457,9 @@ class LocalSource extends EventEmitter {
       this.playerProcess = null;
     }
     this.isPlaying = false;
+    this.currentTrack = null;   // STOPY-REINIGUNG: ohne dies bliebe der letzte Titel in
+                                // /api/sources/current-track stehen → Player-Leiste im
+                                // Hauptmenü trotz STOPPING (nur PAUSIERT soll sie halten)
     this.emit('playbackStopped');
     return true;
   }

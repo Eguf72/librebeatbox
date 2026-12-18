@@ -107,8 +107,23 @@ router.get('/status', async (req, res) => {
       activeSource: sm.activeSourceId || null,
       isPlaying: !!sm.isPlaying,
       currentTrack: sm.currentTrack || null,
+      // SERVER-WARTESCHLANGESCHUTZ (Lokal) — alle UIs sehen dieselbe Liste:
+      queue: sm.playQueue || [],
+      queueIndex: Number.isInteger(sm.playQueueIndex) ? sm.playQueueIndex : -1,
       sources: Object.entries(sm.sources || {}).map(([id, src]) => ({ id, name: src.name, status: (typeof src.isConnected === 'function' ? src.isConnected() : src.isConnected) ? 'bereit ✓' : 'nicht verbunden' })),
     });
+  } catch (error) {
+    res.status(500).json({ status: 'error', message: error.message });
+  }
+});
+
+// POST /api/sources/queue/next · /queue/previous — Weiter/Zurück in der Serverschlangewarte
+router.post('/queue/:dir', async (req, res) => {
+  try {
+    const dir = req.params.dir === 'previous' ? -1 : 1;
+    const r = await getSources().playFromQueue(dir);
+    if (r.done) return res.json({ status: 'success', done: true });
+    res.json({ status: 'success', index: r.index });
   } catch (error) {
     res.status(500).json({ status: 'error', message: error.message });
   }
