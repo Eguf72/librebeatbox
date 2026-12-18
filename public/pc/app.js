@@ -479,6 +479,23 @@ async function renderSpotify() {
   const cred = await api('/api/config/spotify-creds').catch(() => null);
   const sp = await api('/api/streaming').catch(() => null);
   $('#area').innerHTML = `
+    <div class="card"><h3>Charts &amp; Automatik</h3>
+      <div class="btns" style="flex-wrap:wrap; gap:8px">
+        <button data-chart="top20-de">Singles DE (Top 20)</button>
+        <button data-chart="top20-global">Singles Global (Top 20)</button>
+        <button data-chart="top50-de">Top 50 – Deutschland</button>
+        <button data-chart="viral50-global">Viral 50 – Global</button>
+        <button data-chart="viral50-de">Viral 50 – DE</button>
+        <button data-chart="albweek-de">Album-Chart DE</button>
+        <button data-chart="albweek-global">Album-Chart Global</button>
+        <button data-chart="discover">Entdeckungen</button>
+      </div>
+      <div id="genre-chips" class="btns" style="margin-top:10px; flex-wrap:wrap; gap:8px">
+        ${['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance'].map((g) => '<button data-genremix="' + g + '">' + g[0].toUpperCase() + g.slice(1) + '-Mix</button>').join('')}
+      </div>
+      <div class="muted" id="charts-stand" style="margin-top:8px">Stand: …</div>
+      <div class="list" id="charts-list"><div class="muted">Chart wählen — Titel antippen spielt über die Box.</div></div>
+    </div>
     <div class="card"><h3>Konto</h3><div class="kv" id="kv-c"></div>
       <div class="row" style="margin-top:12px">
         <button id="btn-login" class="primary">Mit Spotify verbinden (am Netzwerk-Player)</button>
@@ -533,6 +550,51 @@ async function renderSpotify() {
     ['Premium', (sp && sp.premium) ? 'ja ✓' : 'unbestätigt'],
     ['Gerät', (cred && cred.set) ? 'Zugangsdaten vorhanden' : 'keine'],
   ]);
+  // ── CHARTS & AUTOMATIK-Verkabelung ──
+  const clist = $('#charts-list');
+  const cstand = $('#charts-stand');
+  const paintChartTracks = (tracks, d) => {
+    if (cstand) cstand.textContent = 'Stand: ' + (d && d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?') + (d && d.playlistId ? ' · ▸ Liste abspielen: Spotify-Playlist «' + (d.listName || '') + '»' : '');
+    clist.innerHTML = (tracks || []).length
+      ? (tracks || []).map((t) => `<div class="li"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><button class="primary" data-uris="${esc(t.uri)}" data-nm="${esc(t.name)}">▶</button></div>`).join('')
+      : '<div class="muted">Keine Titel.</div>';
+    clist.querySelectorAll('[data-uris]').forEach((b) => b.addEventListener('click', () => api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.uris }) }).then(() => toast('▶ ' + (b.dataset.nm || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'))));
+  };
+  const openAlbumChart = (country) => {
+    clist.innerHTML = '<div class="muted">Lade Album-Chart …</div>';
+    if (cstand) cstand.textContent = 'Stand: …';
+    api('/api/streaming/charts-albums-week?country=' + encodeURIComponent(country), {}, 20000).then((d) => {
+      if (cstand) cstand.textContent = 'Stand: ' + (d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?');
+      clist.innerHTML = (d.albums || []).length
+        ? (d.albums || []).map((a) => `<div class="li"><div><b>${a.pos}. ${esc(a.name)}</b><div class="muted">${esc(a.artist)}</div></div><button data-alm="${esc(a.name)}" data-ara="${esc(a.artist)}">▾ Titel</button></div>`).join('')
+        : '<div class="muted">Keine Alben.</div>';
+      clist.querySelectorAll('[data-alm]').forEach((b) => b.addEventListener('click', () => {
+        clist.innerHTML = '<div class="muted">Suchealbum auf Spotify …</div>';
+        api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(b.dataset.alm) + '&artist=' + encodeURIComponent(b.dataset.ara), {}, 25000)
+          .then((t) => { paintChartTracks(t.tracks, { stand: d.stand }); })
+          .catch((e) => { clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+      }));
+    }).catch((e) => { clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+  };
+  const CHARTS_PATH = {
+    'top20-de': '/api/streaming/charts/top20-de', 'top20-global': '/api/streaming/charts/top20-global',
+    'top50-de': '/api/streaming/charts/top50-de', 'viral50-global': '/api/streaming/charts/viral50-global',
+    'viral50-de': '/api/streaming/charts/viral50-de', discover: '/api/streaming/charts/discover',
+  };
+  document.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.chart;
+    if (v === 'albweek-de') return openAlbumChart('de');
+    if (v === 'albweek-global') return openAlbumChart('global');
+    if (!clist) return;
+    clist.innerHTML = '<div class="muted">Lade …</div>';
+    api(CHARTS_PATH[v] || '', {}, 25000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+  }));
+  document.querySelectorAll('[data-genremix]').forEach((b) => b.addEventListener('click', () => {
+    if (!clist) return;
+    clist.innerHTML = '<div class="muted">Stelle ' + esc(b.dataset.genremix) + '-Mix zusammen …</div>';
+    api('/api/streaming/charts/genre-auto/' + encodeURIComponent(b.dataset.genremix), {}, 25000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+  }));
+
   $('#btn-login').onclick = async () => {
     window.location.href = '/api/streaming/spotify/login';
   };

@@ -293,8 +293,52 @@ class StreamingSource extends EventEmitter {
       name: t.name,
       artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
       album: (t.album && t.album.name) || '',
+      cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
       duration: Math.round((t.duration_ms || 0) / 1000),
     }));
+  }
+
+  /** CHARTS & AUTOMATISCHES: Spotify-eigene Chartliste per Suche+Owner-Check auflösen (umbenenn-dicht) */
+  async chartPlaylistId(name) {
+    this.requireConn();
+    const data = await this._api(`/search?q=${encodeURIComponent(name)}&type=playlist&limit=10`);
+    const items = (data.playlists && data.playlists.items) || [];
+    const hit = items.find((p) => p && p.owner && p.owner.id === 'spotify') || null;
+    if (!hit) throw new Error('Chartliste "' + name + '" nicht gefunden (Besitzer nicht Spotify)');
+    return hit.id;
+  }
+
+  async chartTracks(name, limit = 50) {
+    const id = await this.chartPlaylistId(name);
+    const tracks = await this.playlistTracks(id);
+    return { playlistId: id, name: name.replace(/ - /g, ' – '), tracks: tracks.slice(0, limit) };
+  }
+
+  /** Spotify-Empfehlungen nach Genres (Entdeckungen / Genre-Mix) */
+  async recommendations(seedGenres, { limit = 25 } = {}) {
+    this.requireConn();
+    const seeds = (seedGenres || []).filter(Boolean).slice(0, 4).map((g) => 'seed_genres=' + encodeURIComponent(g)).join('&');
+    if (!seeds) throw new Error('Keine Genres für Empfehlungen');
+    const data = await this._api(`/recommendations?${seeds}&limit=${Math.min(50, Math.max(1, limit))}`);
+    return (data.tracks || []).map((t) => ({
+      uri: t.uri,
+      name: t.name,
+      artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
+      album: (t.album && t.album.name) || '',
+      cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
+      duration: Math.round((t.duration_ms || 0) / 1000),
+    }));
+  }
+
+  /** Album per Name+Artist suchen (Apple-RSS-Chart → Spotify-Titelliste) */
+  async albumIdBySearch(name, artist) {
+    this.requireConn();
+    const q = `${artist ? 'artist:"' + artist + '" ' : ''}album:"${name}"`;
+    const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=album&limit=5`);
+    const items = (data.albums && data.albums.items) || [];
+    const hit = items[0] || null;
+    if (!hit) throw new Error('Album "' + name + '" nicht auf Spotify gefunden');
+    return hit.id;
   }
 
   async myPlaylists() {
@@ -335,6 +379,7 @@ class StreamingSource extends EventEmitter {
         name: t.name,
         artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
         album: (t.album && t.album.name) || '',
+        cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
         duration: Math.round((t.duration_ms || 0) / 1000),
       };
     }).filter(Boolean);
@@ -414,8 +459,7 @@ class StreamingSource extends EventEmitter {
         return (t && t.uri) ? _trackMap(t) : null;
       }).filter(Boolean);
       if (rows.length) break;
-    }
-    if (!rows.length) {
+    }    if (!rows.length) {
       try {
         console.warn(`[spotify] albumTracks(${id}): leere Erkennung — Rohdaten-Kopf:`,
           JSON.stringify(data).slice(0, 300));

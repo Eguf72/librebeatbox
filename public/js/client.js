@@ -1418,6 +1418,7 @@
 
   const SP_CATS = {
     playlists:  { title: 'Playlists' },
+    charts:     { title: 'Charts & Automatik' },
     liked:      { title: 'Gelikte Songs' },
     recent:     { title: 'Zuletzt gespielt' },
     top:        { title: 'Top-Titel' },
@@ -1533,6 +1534,95 @@
     return `<span class="sp-cover sp-cover-ph${big ? ' sp-cover-big' : ''}">${LB.get('music')}</span>`;
   }
 
+  /** CHARTS & AUTOMATIK: Menü + Untenansichten (Punkt 1) */
+  const SP_CHART_ITEMS = [
+    { key: 'top20-de', label: 'Weekly Singles Charts DE (Top 20)', sub: 'Spotify-Chartliste' },
+    { key: 'top20-global', label: 'Weekly Singles Charts Global (Top 20)', sub: 'Spotify-Chartliste' },
+    { key: 'top50-de', label: 'Top 50 – Deutschland', sub: 'Spotify-Chartliste' },
+    { key: 'viral50-global', label: 'Viral 50 – Global', sub: 'was gerade hochgeht' },
+    { key: 'viral50-de', label: 'Viral 50 – Deutschland', sub: 'was gerade hochgeht' },
+  ];
+  const SP_GENRES = ['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance', 'country'];
+
+  function spChartsMenu() {
+    const list = $('#spotify-list');
+    const rows = [];
+    SP_CHART_ITEMS.forEach((ci) => rows.push(
+      `<button class="list-item" data-chart="${ci.key}"><div><b>${esc(ci.label)}</b><div class="muted">${esc(ci.sub)}</div></div><span class="badge">Liste</span></button>`));
+    rows.push('<div class="list-hint">Album-Charts (Woche)</div>');
+    rows.push('<button class="list-item" data-albweek="de"><div><b>Dienste-Alben-Chart DE (Top 10)</b><div class="muted">Apple „Meistgespielt“</div></div><span class="badge">Liste</span></button>');
+    rows.push('<button class="list-item" data-albweek="global"><div><b>Globaler Alben-Chart (Top 10)</b><div class="muted">Apple „Meistgespielt“</div></div><span class="badge">Liste</span></button>');
+    rows.push('<div class="list-hint">Automatisches nach Deinem Geschmack</div>');
+    rows.push('<button class="list-item" data-spdisc="1"><div><b>Entdeckungen</b><div class="muted">Empfehlungen aus Deinen Bibliothek-Genres</div></div><span class="badge">Liste</span></button>');
+    rows.push('<div class="list-hint">Genre-Mix</div>' + SP_GENRES.map((g) =>
+      `<button class="chip" data-genre="${esc(g)}" style="margin:4px">${esc(g[0].toUpperCase() + g.slice(1))}-Mix</button>`).join(''));
+    rows.push('<div class="list-hint">Aus Deiner Sammlung</div>');
+    rows.push('<button class="list-item" data-local-jahre="1"><div><b>Jahre aus der eigenen Sammlung</b><div class="muted">lokal · Jahrzehnten-Ansicht</div></div><span class="badge">lokal</span></button>');
+    list.innerHTML = rows.join('');
+    list.querySelectorAll('[data-chart]').forEach((el) => el.addEventListener('click', () => spOpenChart(el.dataset.chart)));
+    list.querySelectorAll('[data-albweek]').forEach((el) => el.addEventListener('click', () => spOpenAlbumWeek(el.dataset.albweek)));
+    const disc = list.querySelector('[data-spdisc]');
+    if (disc) disc.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/discover', 'Entdeckungen'));
+    list.querySelectorAll('[data-genre]').forEach((el) => el.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/genre-auto/' + encodeURIComponent(el.getAttribute('data-genre')), el.getAttribute('data-genre')[0].toUpperCase() + el.getAttribute('data-genre').slice(1) + ' Mix')));
+    const jahre = list.querySelector('[data-local-jahre]');
+    if (jahre) jahre.addEventListener('click', () => { showScreen('local'); loadLocalCat('decades'); });
+  }
+
+  async function spOpenChart(key) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Chart …</div>';
+    try {
+      const d = await api('/api/streaming/charts/' + encodeURIComponent(key), {}, 20000);
+      spShowSubControls('charts', { uri: 'spotify:playlist:' + (d.playlistId || ''), name: d.title });
+      renderSpTracks(d.tracks || []);
+      const sEl = $('#sp-view-title');
+      if (sEl) sEl.textContent = (d.title || 'Chart') + (d.stand ? ' · Stand ' + d.stand.slice(0, 16).replace('T', ' ') : '');
+    } catch (e) {
+      list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  async function spOpenAlbumWeek(country) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Album-Chart …</div>';
+    try {
+      const d = await api('/api/streaming/charts-albums-week?country=' + encodeURIComponent(country), {}, 20000);
+      const sEl = $('#sp-view-title');
+      if (sEl) sEl.textContent = (d.title || 'Album-Chart') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16) : '');
+      list.innerHTML = (d.albums || []).length
+        ? (d.albums || []).map((a) => `<button class="list-item" data-albmatch="${esc(a.name)}" data-artist="${esc(a.artist)}"><div><b>${a.pos}. ${esc(a.name)}</b><div class="muted">${esc(a.artist)}</div></div><span class="badge">album ▸ Spotify</span></button>`).join('')
+        : '<div class="list-hint">Keine Alben.</div>';
+      list.querySelectorAll('[data-albmatch]').forEach((el) => el.addEventListener('click', () => spOpenAlbumTracks(el.dataset.albmatch, el.dataset.artist)));
+    } catch (e) {
+      list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  async function spOpenAlbumTracks(name, artist) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Suche „' + esc(name) + '“ auf Spotify …</div>';
+    try {
+      const d = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(name) + '&artist=' + encodeURIComponent(artist), {}, 25000);
+      renderSpTracks(d.tracks || []);
+      spShowSubControls('charts', d.albumId ? { uri: 'spotify:album:' + d.albumId, name } : {});
+    } catch (e) {
+      list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  async function spOpenRecommend(path, title) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Stelle Liste zusammen …</div>';
+    try {
+      const d = await api(path, {}, 25000);
+      renderSpTracks(d.tracks || []);
+      const sEl = $('#sp-view-title');
+      if (sEl) sEl.textContent = (d.title || title);
+    } catch (e) {
+      list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
+    }
+  }
+
   async function spLoadTab(tab) {
     if (tab === 'menu') return;
     const list = $('#spotify-list');
@@ -1549,6 +1639,8 @@
               id: p.id, title: p.name, sub1: p.tracks + ' Titel', cover: p.image, badge: 'Playlist',
             }, mode)).join('')
           : '<div class="list-hint">Keine Playlists gefunden.</div>';
+      } else if (tab === 'charts') {
+        spChartsMenu();
       } else if (tab === 'liked') {
         const data = await api('/api/streaming/liked');
         renderSpTracks(data.tracks || []);

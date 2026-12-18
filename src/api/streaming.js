@@ -232,4 +232,109 @@ router.post('/volume', async (req, res) => {
   catch (error) { sendErr(res, error); }
 });
 
+/* ══════════════ CHARTS & AUTOMATISCHES (Punkt 1) ══════════════ */
+const CH_CACHE = new Map();        // key → { ts, payload }
+const CH_TTL = 60 * 60 * 1000;     // 1 Stunde
+
+const musicLibrary = (() => { try { return require('../library').musicLibrary; } catch (e) { return null; } })();
+function topLibraryGenres(n = 3) {
+  try {
+    const counts = new Map();
+    ((musicLibrary && musicLibrary.db && musicLibrary.db.tracks) || []).forEach((t) => {
+      (t.genres || []).forEach((g) => { if (g) counts.set(g, (counts.get(g) || 0) + 1); });
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([g]) => g);
+  } catch (e) { return []; }
+}
+
+// Spotify-Chartlisten (Namen sind Spotify-Katalogbezeichnungen — Auflösung per Suche+Owner-Check)
+const CHART_KEYS = {
+  'top20-de':     { list: 'Top 50 - Deutschland', limit: 20, title: 'Weekly Singles Charts DE (Top 20)' },
+  'top20-global': { list: 'Top 50 - Global', limit: 20, title: 'Weekly Singles Charts Global (Top 20)' },
+  'top50-de':     { list: 'Top 50 - Deutschland', limit: 50, title: 'Top 50 – Deutschland' },
+  'viral50-global': { list: 'Viral 50 - Global', limit: 50, title: 'Viral 50 – Global' },
+  'viral50-de':     { list: 'Viral 50 - Deutschland', limit: 50, title: 'Viral 50 – Deutschland' },
+};
+
+router.get('/charts/:key', async (req, res) => {
+  const key = req.params.key;
+  const def = CHART_KEYS[key];
+  if (!def) return res.status(404).json({ status: 'error', message: 'Unbekannte Chartliste: ' + key });
+  const cacheKey = 'chart:' + key;
+  const c = CH_CACHE.get(cacheKey);
+  if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
+  try {
+    const out = await getSpotify().chartTracks(def.list, def.limit);
+    const payload = { title: def.title, playlistId: out.playlistId, listName: out.name, tracks: out.tracks, stand: new Date().toISOString() };
+    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    res.json({ status: 'success', ...payload });
+  } catch (error) {
+    if (c) return res.json({ status: 'success', ...c.payload, stale: true });   // Fallback: altes Material bei Ausfällen
+    sendErr(res, error);
+  }
+});
+
+// Wochen-Alben-Charts (Apple-RSS — ohne Account, mit Cover); land=de|global
+router.get('/charts-albums-week', async (req, res) => {
+  const country = (req.query.country === 'global') ? 'us' : (req.query.country || 'de');
+  const limit = Math.min(20, parseInt(req.query.limit, 10) || 10);
+  const cacheKey = 'albweek:' + country + ':' + limit;
+  const c = CH_CACHE.get(cacheKey);
+  if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
+  try {
+    const { exec } = require('child_process');
+    const url = 'https://rss.marketingtools.apple.com/api/v2/' +
+      (country === 'us' ? 'us' : country.toLowerCase()) + '/music/most-played/' + limit + '/albums.json';
+    const body = await new Promise((ok, fail) => {
+      require('https').get(url, (r) => {
+        if (r.statusCode !== 200) return fail(new Error('RSS HTTP ' + r.statusCode));
+        let buf = '';
+        r.on('data', (d) => (buf += d));
+        r.on('end', () => ok(buf));
+      }).on('error', fail);
+    });
+    const j = JSON.parse(body);
+    const albums = (j.feed && j.feed.results || []).slice(0, limit).map((r, i) => ({
+      pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: (r.artwork && r.artwork.url) || null,
+      storeUrl: r.url || null,
+    }));
+    const payload = { title: 'Weekly Albums Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', albums, stand: (j.feed && j.feed.updated || {}).label || new Date().toISOString() };
+    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    res.json({ status: 'success', ...payload });
+  } catch (error) {
+    if (c) return res.json({ status: 'success', ...c.payload, stale: true });
+    sendErr(res, error);
+  }
+});
+
+// Album-Schartitel: Chart-Album → Spotify-Titelliste (per Suchen)
+router.get('/charts/album-tracks', async (req, res) => {
+  try {
+    const name = String(req.query.name || ''), artist = String(req.query.artist || '');
+    if (!name) return res.status(400).json({ status: 'error', message: 'album name nötig' });
+    const aid = await getSpotify().albumIdBySearch(name, artist);
+    const tracks = await getSpotify().albumTracks(aid);
+    res.json({ status: 'success', albumId: aid, name, artist, tracks });
+  } catch (error) { sendErr(res, error); }
+});
+
+// ENTDECKUNGEN: Empfehlungen mit Genren aus der lokal-Bibliothek (Top-3)
+router.get('/charts/discover', async (req, res) => {
+  try {
+    const genres = (req.query.genres || topLibraryGenres(3).join(',')) === '' ?
+      ['pop'] : String(req.query.genres || topLibraryGenres(3).join(',')).split(',').filter(Boolean);
+    const tracks = await getSpotify().recommendations(genres, { limit: 25 });
+    res.json({ status: 'success', title: 'Entdeckungen', seeds: genres, tracks, stand: new Date().toISOString() });
+  } catch (error) { sendErr(res, error); }
+});
+
+// Genre-Mix: Empfehlungen pro Genre-Chip
+router.get('/charts/genre-auto/:genre', async (req, res) => {
+  try {
+    const genre = String(req.params.genre || 'pop').slice(0, 40);
+    const tracks = await getSpotify().recommendations([genre], { limit: 25 });
+    res.json({ status: 'success', title: (genre[0].toUpperCase() + genre.slice(1)) + ' Mix', genre, tracks, stand: new Date().toISOString() });
+  } catch (error) { sendErr(res, error); }
+});
+
 module.exports = router;
