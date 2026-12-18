@@ -7,6 +7,26 @@ const express = require('express');
 const path = require('path');
 const router = express.Router();
 
+// ═══ LAUTHEIT-ZIEL (LUFS) — gleichgezogen mit der Spotify-Normaleung ═══
+const LOUD_TARGET = -14;
+const LoudInProgress = new Set();   // laufende Pegel-Messungen (je Datei 1×)
+
+/** Misst die integrierte Lautstärke einer Datei (ffmpeg ebur128) → gainDb zum Erreichen des Ziels */
+function measureLoudness(file) {
+  return new Promise((res) => {
+    require('child_process').execFile('ffmpeg',
+      ['-nostats', '-hide_banner', '-i', file, '-af', 'ebur128', '-f', 'null', '-'],
+      { timeout: 90000, maxBuffer: 1024 * 1024 },
+      (e, so, se) => {
+        try {
+          const m = String(se || '').match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
+          if (!m || !isFinite(parseFloat(m[1])) || parseFloat(m[1]) <= -70) return res(null);   // kein Messwert
+          res(Math.round((LOUD_TARGET - parseFloat(m[1])) * 100) / 100);
+        } catch (err) { res(null); }
+      });
+  });
+}
+
 // Singleton SourcesManager instance
 const SourcesManager = require('../sources/sources');
 const { musicLibrary } = require('../library');
@@ -87,6 +107,27 @@ router.post('/play-file', async (req, res) => {
         req.body.title = req.body.title || path.basename(req.body.path).replace(/\.[^/.]+$/, '');
       }
     } catch (e) { /* Bibliothek nicht geladen — Dateiname als Titel */ }
+    // ═══ LAUTHEIT-ANGLEICH (LUFS-Ziel −14 wie die Spotify-Normaleung) — Track-Pegel einmal messen, gecached, faul ═══
+    let gainDb = (typeof req.body.gainDb === 'number' && isFinite(req.body.gainDb)) ? req.body.gainDb : null;
+    try {
+      const lib = musicLibrary.db.tracks.find((t) => t.path === req.body.path);
+      if (lib && typeof lib.gainDb === 'number' && isFinite(lib.gainDb)) gainDb = lib.gainDb;   // gecachte Messung
+      else if (lib && !LoudInProgress.has(req.body.path)) {
+        LoudInProgress.add(req.body.path);
+        // Messung HINTERGRUND (blockiert keinen Start) — beim NÄCHSTEN Play dieses Titels wirkt der Pegel
+        setTimeout(() => {
+          measureLoudness(req.body.path).then((db) => {
+            LoudInProgress.delete(req.body.path);
+            if (db != null) {
+              lib.gainDb = db;
+              try { musicLibrary.save(); } catch (se) {}
+              console.log('🎚️ Pegel gemessen: ' + (db > 0 ? '+' : '') + db.toFixed(2) + ' dB → ' + (lib.name || path.basename(req.body.path)).slice(0, 50));
+            }
+          }).catch(() => LoudInProgress.delete(req.body.path));
+        }, 2500);
+      }
+    } catch (e) { /* ohne Bibliothek — kein Wiederratschlag */ }
+    if (gainDb != null) req.body.gainDb = gainDb;
     // LÄNGE + CODEC SELBSTHEILEND: wenn der Bibliotheks-Eintrag sie nicht hat
     // (ältere Scans mit duration:false → durationSec 0), einmal aus der Datei lesen
     // und DURCH SCHREIBEN — die Bibliothek füllt sich bei jedem gespielten Titel von selbst.

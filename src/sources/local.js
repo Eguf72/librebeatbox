@@ -307,16 +307,21 @@ class LocalSource extends EventEmitter {
    * Raspberry Pi: mpg123 (MP3), ffplay (FLAC/OGG/WAV), aplay (WAV)
    * macOS (Dev):  afplay
    */
-  _resolvePlayer(filePath) {
+  _resolvePlayer(filePath, gainDb) {
     const ext = path.extname(filePath).toLowerCase();
     const isLinux = process.platform === 'linux';
 
     if (isLinux) {
+      // Lautstärke-Ausgleich: bei bekanntem LUFS-Unterschied alles durch ffplay mit
+      // Volume-Filter leiten (entschlüsselt mp3/m4a/flac und passt den Pegel an)
+      if (typeof gainDb === 'number' && isFinite(gainDb) && gainDb !== 0) {
+        return { cmd: 'ffplay', args: ['-nodisp', '-autoexit', '-loglevel', 'error', '-af', 'volume=' + gainDb.toFixed(2) + 'dB', filePath], gainDb };
+      }
       if (ext === '.mp3') return { cmd: 'mpg123', args: ['-a', 'default', filePath] };
       if (ext === '.wav') return { cmd: 'aplay', args: [filePath] };
       return { cmd: 'ffplay', args: ['-nodisp', '-autoexit', '-loglevel', 'quiet', filePath] };
     }
-    // macOS fallback for development
+    // macOS fallback for development (kein Pegel-Aufwert dort)
     return { cmd: 'afplay', args: [filePath] };
   }
 
@@ -351,8 +356,12 @@ class LocalSource extends EventEmitter {
       this.stop();
     }
 
-    const { cmd, args } = this._resolvePlayer(filePath);
-    
+    // LAUTSTÄRKE-AUSGLEICH: gespeicherten LUFS-Gewinn des Titels verwenden (falls gemessen)
+    const gainRaw = (track && typeof track === 'object') ? track.gainDb : null;
+    const gainDb = (typeof gainRaw === 'number' && isFinite(gainRaw)) ? gainRaw : null;
+    const { cmd, args } = this._resolvePlayer(filePath, gainDb);
+    if (gainDb != null && gainDb !== 0) console.log('🎚️ Pegel-Angleich: ' + (gainDb > 0 ? '+' : '') + gainDb.toFixed(1) + ' dB (' + path.basename(filePath) + ')');
+
     try {
       const { spawn } = require('child_process');
       this.playerProcess = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -373,8 +382,8 @@ class LocalSource extends EventEmitter {
       };
       // VORENREICHERUNG: Routen-Metadaten (Titel/Interpret/Album/Cover) BEFORE the playbackStarted emit
       if (track && typeof track === 'object') {
-        ['title', 'artist', 'album', 'cover', 'durationMs', 'format'].forEach((k) => {
-          if (track[k] != null && track[k] !== '' && !(k === 'cover' && !track[k])) this.currentTrack[k] = track[k];
+        ['title', 'artist', 'album', 'cover', 'durationMs', 'format', 'gainDb'].forEach((k) => {
+          if (track[k] != null && track[k] !== '' && !(k === 'cover' && !track[k]) && (k !== 'gainDb' || typeof track[k] === 'number')) this.currentTrack[k] = track[k];
         });
       }
       this.isPlaying = true;

@@ -57,6 +57,8 @@ credentials:
 server:
   enabled: true                  # lokale API :3680 → /auth/code
   port: 3680
+volume_normalisation: true    # LAUTHEIT-ANGLEICH: Spotify-Tracker auf ein Zielpegel
+normalisation_method: dynamic
 metadata:
   enabled: true            # Titel der Wiedergabeliste sichtbar
 audio_backend: alsa
@@ -109,8 +111,17 @@ else
   echo "── Spotify-Speaker: bereits installiert ✓"
 fi
 
-systemctl restart librebeatbox
+# ── Spotify-NORMALEUNG nachtragen (alte Konfigs ohne die Zeilen) ──
+GOLR_CONF_EXIST="/opt/librebeatbox/data/go-librespot/config.yml"
+if [ -f "$GOLR_CONF_EXIST" ] && ! grep -q '^volume_normalisation' "$GOLR_CONF_EXIST"; then
+  sed -i '/^audio_backend:/i volume_normalisation: true\nnormalisation_method: dynamic\n' "$GOLR_CONF_EXIST"
+  bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
+  systemctl restart librebeatbox-connect 2>/dev/null || true
+  bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
+  echo "── Spotify-Lautstärke-Normalisierung aktiviert ✓"
+fi
 
+systemctl restart librebeatbox
 # ── Anmeldedaten-Schutz: nach allen Neustarts Selbstwiederherstellung falls state.json weg/leer ──
 if [ -f /opt/librebeatbox/scripts/golr-protect.sh ]; then
   bash /opt/librebeatbox/scripts/golr-protect.sh backup    || true
