@@ -298,13 +298,30 @@ class StreamingSource extends EventEmitter {
     }));
   }
 
-  /** CHARTS & AUTOMATISCHES: Spotify-eigene Chartliste per Suche+Owner-Check auflösen (umbenenn-dicht) */
+  /** CHARTS & AUTOMATISCHES: Spotify-eigene Chartlisten — STABILITY: bekannte Liste-IDs zuerst
+   *  (die Top-50-Listen von Spotify sind stabil und öffentlich), Suche nur als Fallback */
   async chartPlaylistId(name) {
     this.requireConn();
+    const KNOWN = {
+      'Top 50 - Global': '37i9dQZF1DXcBWIGoYBM5M',
+      'Top 50 - Deutschland': '37i9dQZF1DX0XUsuxWHRQd',
+      'Viral 50 - Global': '37i9dQZF1DX10zKzsJ2jva',
+    };
+    if (KNOWN[name]) return KNOWN[name];
     const data = await this._api(`/search?q=${encodeURIComponent(name)}&type=playlist&limit=10`);
-    const items = (data.playlists && data.playlists.items) || [];
-    const hit = items.find((p) => p && p.owner && p.owner.id === 'spotify') || null;
-    if (!hit) throw new Error('Chartliste "' + name + '" nicht gefunden (Besitzer nicht Spotify)');
+    // Form-tolerieren: klassisch data.playlists.items, Feb-2026 ggf. data.items
+    let items = [];
+    try {
+      items = (data.playlists && (data.playlists.items || data.playlists.results)) || data.items || [];
+    } catch (e) { items = []; }
+    const isOfficial = (p) => {
+      const oid = (p && p.owner && String(p.owner.id || '').toLowerCase()) || '';
+      const oname = (p && p.owner && String(p.owner.name || p.owner.display_name || '').toLowerCase()) || '';
+      return oid === 'spotify' || oname === 'spotify';
+    };
+    const eqName = (s) => (String(s || '').toLowerCase().replace(/\s+/g, ' ').trim());
+    const hit = items.find(isOfficial) || items.find((p) => eqName(p && p.name) === eqName(name)) || null;
+    if (!hit) throw new Error('Chartliste "' + name + '" nicht gefunden (keine offizielle Spotify-Liste in der Suche)');
     return hit.id;
   }
 
