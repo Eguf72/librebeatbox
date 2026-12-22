@@ -414,34 +414,33 @@ class StreamingSource extends EventEmitter {
       if (rows.length) break;
     }
     if (!rows.length) {
-      this._lastPlaylistDiag = (() => {
-        const o = { id, keys: Object.keys(data), head: JSON.stringify(data).slice(0, 300), spalt: [], nested: [] };
-        try {
-          const dig = (obj, pathD, depth, bag) => {
-            if (!obj || typeof obj !== 'object' || depth > 4) return;
-            if (Array.isArray(obj) && obj.length && obj[0] && (obj[0].uri || obj[0].item || obj[0].track)) {
-              bag.push({ at: pathD, len: obj.length, head: JSON.stringify(obj).slice(0, 200) });
-              return;
-            }
-            for (const k of Object.keys(obj)) dig(obj[k], pathD + '.' + k, depth + 1, bag);
-          };
-          dig(data, 'root', 0, o.spalt);
-          let nestedArr = null;
-          const dig2 = (obj, pathD, depth) => {
-            if (!obj || typeof obj !== 'object' || depth > 4 || nestedArr) return;
-            if (Array.isArray(obj) && obj.length && obj[0] && (obj[0].uri || obj[0].item || obj[0].track)) { nestedArr = obj; return; }
-            for (const k of Object.keys(obj)) dig2(obj[k], pathD + '.' + k, depth + 1);
-          };
-          dig2(data, 'root', 0);
-          if (nestedArr) {
-            o.nested = nestedArr.map((v) => {
-              const t = (v && (v.track || v.item)) || v;
-              return (t && (t.uri || t.id || t.name)) ? _trackMap(t) : null;
-            }).filter(Boolean);
+      // Gesammelte Endpoint-Fehler (mit Spotify-Antwortkörpern) nicht verlieren:
+      const errs = (this._lastPlaylistDiag && this._lastPlaylistDiag.errs) || [];
+      try {
+        let spalt = [], nestedArr = null;
+        const dig = (obj, pathD, depth, bag) => {
+          if (!obj || typeof obj !== 'object' || depth > 4) return;
+          if (Array.isArray(obj) && obj.length && obj[0] && (obj[0].uri || obj[0].item || obj[0].track)) {
+            bag.push({ at: pathD, len: obj.length, head: JSON.stringify(obj).slice(0, 200) });
+            return;
           }
-        } catch (e) { o.err = String(e.message || e); }
-        return o;
-      })();
+          for (const k of Object.keys(obj)) dig(obj[k], pathD + '.' + k, depth + 1, bag);
+        };
+        const dig2 = (obj, pathD, depth) => {
+          if (!obj || typeof obj !== 'object' || depth > 4 || nestedArr) return;
+          if (Array.isArray(obj) && obj.length && obj[0] && (obj[0].uri || obj[0].item || obj[0].track)) { nestedArr = obj; return; }
+          for (const k of Object.keys(obj)) dig2(obj[k], pathD + '.' + k, depth + 1);
+        };
+        dig(data, 'root', 0, spalt);
+        dig2(data, 'root', 0);
+        const nested = (nestedArr || []).map((v) => {
+          const t = (v && (v.track || v.item)) || v;
+          return (t && (t.uri || t.id || t.name)) ? _trackMap(t) : null;
+        }).filter(Boolean);
+        this._lastPlaylistDiag = { id, errs, keys: Object.keys(data), head: JSON.stringify(data).slice(0, 300), spalt, nested };
+      } catch (e) {
+        this._lastPlaylistDiag = { id, errs, head: 'diag-fehler: ' + String(e.message || e).slice(0, 100) };
+      }
       console.warn(`[spotify] playlistTracks(${id}): leere Erkennung — Keys:`, JSON.stringify(Object.keys(data)), '· Kopf:', JSON.stringify(data).slice(0, 260));
     }
     return rows;
