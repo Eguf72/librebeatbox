@@ -385,7 +385,10 @@ class StreamingSource extends EventEmitter {
     for (const p of [
       `/playlists/${eid}/items?limit=100`,
       `/playlists/${eid}/tracks?limit=100`,
-      `/playlists/${eid}`,                       // Ganzes List-Objekt — items/tracks im Körper
+      `/playlists/${eid}`,
+      `/playlist/${eid}/items?limit=100`,        // Feb-2026?: Singular-Form
+      `/playlist/${eid}/tracks?limit=100`,       // Feb-2026?: Singular-Form
+      `/playlist/${eid}`,                        // Feb-2026?: Singular-Bare
       `/me/playlists/${eid}/items?limit=100`,    // Me-Form (Feb-2026?)
     ]) {
       tried.push(p);
@@ -405,6 +408,33 @@ class StreamingSource extends EventEmitter {
     }
     if (!rows.length) {
       console.warn(`[spotify] playlistTracks(${id}): leere Erkennung — Keys:`, JSON.stringify(Object.keys(data)), '· Kopf:', JSON.stringify(data).slice(0, 260));
+      // Feb-2026-Notfall-Zusatz: die Liste-Objekt-freien Formen — items unter einem NEST?
+      // Tiefen-Suche: finde das ERSTE Array mit Track-artigen Objekten (uri/name) im JSON:
+      const dig = (o, path, depth) => {
+        if (!o || typeof o !== 'object' || depth > 4) return null;
+        if (Array.isArray(o) && o.length && o[0] && (o[0].uri || o[0].item || o[0].track)) {
+          console.log(`[spotify] playlistTracks(${id}): Spalt-Array bei`, path, '· Länge', o.length);
+          return o;
+        }
+        for (const k of Object.keys(o)) {
+          const r = dig(o[k], path + '.' + k, depth + 1);
+          if (r) return r;
+        }
+        return null;
+      };
+      const nested = dig(data, 'root', 0);
+      if (nested) {
+        try {
+          console.log(`[spotify] playlistTracks(${id}): Nested-Bucket überlebt:`, JSON.stringify(nested).slice(0, 200));
+          const mapd = nested.map((v) => {
+            const t = (v && (v.track || v.item)) || v;
+            const id2 = (t && (t.uri || t.id)) || null;
+            return (t && (t.uri || t.id || t.name)) ? _trackMap(t) : null;
+          }).filter(Boolean);
+          if (mapd.length) console.log(`[spotify] playlistTracks(${id}): Nested-Titelfelder erkannt ✓`);
+          return mapd;
+        } catch (e) { console.warn('[spotify] nested-Map fehl:', e.message); }
+      }
     }
     return rows;
   }
