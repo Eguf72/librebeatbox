@@ -265,7 +265,7 @@ router.get('/charts/:key', async (req, res) => {
   if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
   try {
     const out = await getSpotify().chartTracks(def.list, def.limit);
-    const payload = { title: def.title, playlistId: out.playlistId, listName: out.name, tracks: out.tracks, stand: new Date().toISOString() };
+    const payload = { title: def.title, playlistId: out.playlistId, listName: out.name, tracks: out.tracks, stand: new Date().toISOString(), diag: (getSpotify()._lastPlaylistDiag && getSpotify()._lastPlaylistDiag.id === out.playlistId) ? getSpotify()._lastPlaylistDiag : null };
     CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
     res.json({ status: 'success', ...payload });
   } catch (error) {
