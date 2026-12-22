@@ -378,6 +378,9 @@ class StreamingSource extends EventEmitter {
   async playlistTracks(id) {
     this.requireConn();
     // Feb-2026: Endpunkte wechseln — VIELE Varianten probieren (items/tracks/Bare-Objekt/Me-Form)
+    // und die Fehler (mit Spotify-Antwortkörpern) in die DIAG schieben — damit die Form
+    // aus der REALEN Antwort lesbar ist statt geraten
+    this._lastPlaylistDiag = { id, errs: [] };
     let data = null;
     let lastErr = null;
     const tried = [];
@@ -393,7 +396,11 @@ class StreamingSource extends EventEmitter {
     ]) {
       tried.push(p);
       try { data = await this._api(p); break; }
-      catch (e) { lastErr = e; }
+      catch (e) {
+        lastErr = e;
+        const diag = this._lastPlaylistDiag;
+        if (diag && diag.errs) diag.errs.push({ p: p.slice(0, 80), msg: String(e.message).slice(0, 240) });
+      }
     }
     if (!data) throw new Error('Playlist ' + id + ' nicht lesbar; versucht: ' + tried.join(' · ') + (lastErr ? ' — ' + lastErr.message : ''));
     const buckets = [data.items, data.tracks, Array.isArray(data) ? data : null];
