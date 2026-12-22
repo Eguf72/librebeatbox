@@ -1536,11 +1536,10 @@
 
   /** CHARTS & AUTOMATIK: Menü + Untenansichten (Punkt 1) */
   const SP_CHART_ITEMS = [
-    { key: 'top20-de', label: 'Weekly Singles Charts DE (Top 20)', sub: 'Spotify-Chartliste' },
-    { key: 'top20-global', label: 'Weekly Singles Charts Global (Top 20)', sub: 'Spotify-Chartliste' },
-    { key: 'top50-de', label: 'Top 50 – Deutschland', sub: 'Spotify-Chartliste' },
-    { key: 'viral50-global', label: 'Viral 50 – Global', sub: 'was gerade hochgeht' },
-    { key: 'viral50-de', label: 'Viral 50 – Deutschland', sub: 'was gerade hochgeht' },
+    { key: 'songs-week-de', label: 'Weekly Singles Charts DE (Top 20)', sub: 'Apple „Meistgespielt“ · auf Spotify gemappt' },
+    { key: 'songs-week-global', label: 'Weekly Singles Charts Global (Top 20)', sub: 'Apple „Meistgespielt“ · auf Spotify gemappt' },
+    { key: 'top50-de', label: 'Top 50 – Deutschland', sub: '»Liste abspielen« spielt die Chartliste' },
+    { key: 'viral50-global', label: 'Viral 50 – Global', sub: '»Liste abspielen« spielt die Chartliste' },
   ];
   const SP_GENRES = ['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance', 'country'];
 
@@ -1570,6 +1569,17 @@
 
   async function spOpenChart(key) {
     const list = $('#spotify-list');
+    if (key.startsWith('songs-week')) {
+      const country = key.endsWith('global') ? 'global' : 'de';
+      list.innerHTML = '<div class="list-hint">Lade Charts …</div>';
+      try {
+        const d = await api('/api/streaming/charts-songs-week?country=' + country, {}, 30000);
+        renderSpTracks(d.tracks || []);
+        const sEl = $('#sp-view-title');
+        if (sEl) sEl.textContent = (d.title || 'Charter') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
+      } catch (e) { list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>'; }
+      return;
+    }
     list.innerHTML = '<div class="list-hint">Lade Chart …</div>';
     try {
       const d = await api('/api/streaming/charts/' + encodeURIComponent(key), {}, 20000);
@@ -1578,7 +1588,10 @@
       const sEl = $('#sp-view-title');
       if (sEl) sEl.textContent = (d.title || 'Chart') + (d.stand ? ' · Stand ' + d.stand.slice(0, 16).replace('T', ' ') : '');
     } catch (e) {
-      list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
+      // Feb-2026: die Titelliste fremder Chartlisten kann nicht gelesen werden —
+      // aber «Liste abspielen» spielt sie über Connect (Playlist-URI braucht kein Lesen)
+      spShowSubControls('charts', { name: 'Chartliste' });
+      list.innerHTML = '<div class="list-hint">Die Titelliste fremder Chartlisten kann Feb-2026 nicht gelesen werden — <b>»Liste abspielen« oben spielt die Chartliste über Connect ✓</b></div>';
     }
   }
 

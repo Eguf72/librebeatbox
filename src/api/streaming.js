@@ -307,14 +307,62 @@ router.get('/charts-albums-week', async (req, res) => {
   }
 });
 
-// Album-Schartitel: Chart-Album → Spotify-Titelliste (per Suchen)
+// WOCHEN-SINGLES (Apple-RSS „Meistgespielt“) → auf Spotify TRACKS gemappt (Suche), anspielbar
+router.get('/charts-songs-week', async (req, res) => {
+  const country = (req.query.country === 'global') ? 'us' : (req.query.country || 'de');
+  const limit = Math.min(20, parseInt(req.query.limit, 10) || 20);
+  const cacheKey = 'songsweek:' + country + ':' + limit;
+  const c = CH_CACHE.get(cacheKey);
+  if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
+  try {
+    const url = 'https://rss.marketingtools.apple.com/api/v2/' +
+      (country === 'us' ? 'us' : country.toLowerCase()) + '/music/most-played/' + limit + '/songs.json';
+    const body = await new Promise((ok, fail) => {
+      require('https').get(url, (r) => {
+        if (r.statusCode !== 200) return fail(new Error('RSS HTTP ' + r.statusCode));
+        let buf = '';
+        r.on('data', (d) => (buf += d));
+        r.on('end', () => ok(buf));
+      }).on('error', fail);
+    });
+    const j = JSON.parse(body);
+    const sp = getSpotify();
+    const songs = (j.feed && j.feed.results || []).slice(0, limit).map((r, i) => ({
+      pos: i + 1, name: r.name || '', artist: r.artistName || '', album: r.albumName || '',
+      cover: (r.artwork && r.artwork.url) || null,
+    }));
+    // Jeder Apple-Song → Spotify-Track per Suche (Feb-2026: Suchen bleiben frei ✓)
+    const tracks = [];
+    for (const s of songs) {
+      try {
+        const m = await sp.search(`track:"${s.name}" artist:"${s.artist}"`, { type: 'track', limit: 1 });
+        const t = m[0] || null;
+        tracks.push(t ? {
+          uri: t.uri, name: t.name, artist: t.artist, album: t.album || s.album,
+          cover: t.cover || s.cover, duration: t.duration,
+          chartPos: s.pos, chartName: s.name,
+        } : { ...s, uri: null, name: s.name });
+      } catch (e) { tracks.push({ ...s, uri: null }); }
+    }
+    const mapped = tracks.filter((t) => t.uri).length;
+    const payload = { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks, stand: new Date().toISOString(), mapped };
+    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    res.json({ status: 'success', ...payload });
+  } catch (error) {
+    if (c) return res.json({ status: 'success', ...c.payload, stale: true });
+    sendErr(res, error);
+  }
+});
 router.get('/charts/album-tracks', async (req, res) => {
   try {
     const name = String(req.query.name || ''), artist = String(req.query.artist || '');
     if (!name) return res.status(400).json({ status: 'error', message: 'album name nötig' });
-    const aid = await getSpotify().albumIdBySearch(name, artist);
-    const tracks = await getSpotify().albumTracks(aid);
-    res.json({ status: 'success', albumId: aid, name, artist, tracks });
+    // Feb-2026-Freundlich: KEIN Album-Objekt-Lesen (Forbidden-Risiko) — die TRACKS des Albums
+    // kommen aus der TRACK-SUCHE (album:"…" artist:"…"), die frei bleibt
+    const q = `${artist ? 'artist:"' + artist + '" ' : ''}album:"${name}"`;
+    const m = await getSpotify().search(q, { type: 'track', limit: 10 });
+    const tracks = m.filter((t) => t && t.uri && (t.album || '').toLowerCase().startsWith(name.toLowerCase().slice(0, Math.max(6, name.length - 3))));
+    res.json({ status: 'success', name, artist, tracks: (tracks.length ? tracks : m.filter((t) => t && t.uri).slice(0, 10)) });
   } catch (error) { sendErr(res, error); }
 });
 

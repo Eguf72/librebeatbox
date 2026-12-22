@@ -481,11 +481,10 @@ async function renderSpotify() {
   $('#area').innerHTML = `
     <div class="card"><h3>Charts &amp; Automatik</h3>
       <div class="btns" style="flex-wrap:wrap; gap:8px">
-        <button data-chart="top20-de">Singles DE (Top 20)</button>
-        <button data-chart="top20-global">Singles Global (Top 20)</button>
+        <button data-chart="songs-week-de">Singles DE (Top 20)</button>
+        <button data-chart="songs-week-global">Singles Global (Top 20)</button>
         <button data-chart="top50-de">Top 50 – Deutschland</button>
         <button data-chart="viral50-global">Viral 50 – Global</button>
-        <button data-chart="viral50-de">Viral 50 – DE</button>
         <button data-chart="albweek-de">Album-Chart DE</button>
         <button data-chart="albweek-global">Album-Chart Global</button>
         <button data-chart="discover">Entdeckungen</button>
@@ -577,17 +576,32 @@ async function renderSpotify() {
     }).catch((e) => { clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   };
   const CHARTS_PATH = {
-    'top20-de': '/api/streaming/charts/top20-de', 'top20-global': '/api/streaming/charts/top20-global',
     'top50-de': '/api/streaming/charts/top50-de', 'viral50-global': '/api/streaming/charts/viral50-global',
-    'viral50-de': '/api/streaming/charts/viral50-de', discover: '/api/streaming/charts/discover',
+    discover: '/api/streaming/charts/discover',
+  };
+  const openSongsWeek = (country) => {
+    if (!clist) return;
+    clist.innerHTML = '<div class="muted">Lade Weekly-Singles …</div>';
+    api('/api/streaming/charts-songs-week?country=' + encodeURIComponent(country), {}, 40000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   };
   document.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.chart;
     if (v === 'albweek-de') return openAlbumChart('de');
     if (v === 'albweek-global') return openAlbumChart('global');
+    if (v === 'songs-week-de') return openSongsWeek('de');
+    if (v === 'songs-week-global') return openSongsWeek('global');
     if (!clist) return;
     clist.innerHTML = '<div class="muted">Lade …</div>';
-    api(CHARTS_PATH[v] || '', {}, 25000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+    api(CHARTS_PATH[v] || '', {}, 25000).then((d) => {
+      // Feb-2026: fremde Chartlisten haben keine lesbare Titelliste — Connect spielt die Liste:
+      if (d.playlistId) {
+        if (cstand) cstand.textContent = '';
+        clist.innerHTML = '<div class="muted">Die Titelliste fremder Chartlisten kann Feb-2026 nicht gelesen werden — <b>»Liste abspielen«: Spotify-Playlist «' + esc(d.listName || '') + '» läuft über Connect</b></div>';
+        api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: 'spotify:playlist:' + d.playlistId }) }).then(() => setTimeout(playerPoll, 800)).catch((e2) => toast(e2.message, 'err'));
+        return;
+      }
+      paintChartTracks(d.tracks, d);
+    }).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   }));
   document.querySelectorAll('[data-genremix]').forEach((b) => b.addEventListener('click', () => {
     if (!clist) return;
