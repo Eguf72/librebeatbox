@@ -224,7 +224,12 @@ class StreamingSource extends EventEmitter {
       e.__rate = true; e.retryAfter = wait;
       throw e;
     }
-    if (res.status === 404) throw new Error('Kein Spotify-Gerät verfügbar – Spotify-App öffnen oder spotifyd prüfen (systemctl status spotifyd)');
+    if (res.status === 404) {
+      // 404 = Endpunkt/Objekt nicht gefunden — mit PFAD + Antwortkörper sprechen (Feb-2026-Diagnose)
+      const body = await res.text().catch(() => '');
+      if (p.startsWith('/me/player')) throw new Error('Kein Spotify-Gerät verfügbar – Spotify-App öffnen oder spotifyd prüfen (systemctl status spotifyd)');
+      throw new Error('404 für ' + p + (body ? ' · ' + body.slice(0, 160) : ''));
+    }
     if (res.status === 403) {
       // 403 = Spotify verweigert: Scope fehlt ODER Free-Account. Echter Grund, nicht pauschal "Premium"
       const t = await res.json().catch(() => ({}));
@@ -372,34 +377,36 @@ class StreamingSource extends EventEmitter {
 
   async playlistTracks(id) {
     this.requireConn();
-    // Spotify Feb-2026-Migration: /playlists/{id}/tracks wurde ENTFERNT → /items
-    let data;
-    try {
-      data = await this._api(`/playlists/${encodeURIComponent(id)}/items?limit=100`);
-    } catch (e) {
-      const m = String(e.message);
-      if (m.includes('404') || m.includes('Invalid')) {
-        // Falls eine alte API-Stage /items noch nicht kennt → klassischer Track-Endpunkt
-        data = await this._api(`/playlists/${encodeURIComponent(id)}/tracks?limit=100`);
-      } else if (m.includes('Forbidden') || m.includes('verweigert')) {
-        throw new Error('Playlist nicht lesbar (Spotify: nur eigene/kollaborierte Playlists) — Tipp: In der Spotify-App „Zu Playlist hinzufügen" → eigene Kopie erstellen');
-      } else {
-        throw e;
-      }
+    // Feb-2026: Endpunkte wechseln — VIELE Varianten probieren (items/tracks/Bare-Objekt/Me-Form)
+    let data = null;
+    let lastErr = null;
+    const tried = [];
+    const eid = encodeURIComponent(id);
+    for (const p of [
+      `/playlists/${eid}/items?limit=100`,
+      `/playlists/${eid}/tracks?limit=100`,
+      `/playlists/${eid}`,                       // Ganzes List-Objekt — items/tracks im Körper
+      `/me/playlists/${eid}/items?limit=100`,    // Me-Form (Feb-2026?)
+    ]) {
+      tried.push(p);
+      try { data = await this._api(p); break; }
+      catch (e) { lastErr = e; }
     }
-    return (data.items || []).map((v) => {
-      // Spotify Feb-2026: items.items.item (neu) — früher items[.track]
-      const t = v.item || v.track;
-      if (!t || !t.uri) return null;
-      return {
-        uri: t.uri,
-        name: t.name,
-        artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
-        album: (t.album && t.album.name) || '',
-        cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
-        duration: Math.round((t.duration_ms || 0) / 1000),
-      };
-    }).filter(Boolean);
+    if (!data) throw new Error('Playlist ' + id + ' nicht lesbar; versucht: ' + tried.join(' · ') + (lastErr ? ' — ' + lastErr.message : ''));
+    const buckets = [data.items, data.tracks, Array.isArray(data) ? data : null];
+    let rows = [];
+    for (const b of buckets) {
+      if (!Array.isArray(b)) continue;
+      rows = b.map((v) => {
+        const t = (v && (v.track || v.item)) || v;
+        return (t && t.uri) ? _trackMap(t) : null;
+      }).filter(Boolean);
+      if (rows.length) break;
+    }
+    if (!rows.length) {
+      console.warn(`[spotify] playlistTracks(${id}): leere Erkennung — Keys:`, JSON.stringify(Object.keys(data)), '· Kopf:', JSON.stringify(data).slice(0, 260));
+    }
+    return rows;
   }
 
   async myLiked(limit = 50) {
