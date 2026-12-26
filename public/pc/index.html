@@ -231,8 +231,17 @@ button.primary { background: var(--blue); border-color: var(--blue); }
     <h1>Lädt …</h1>
   </main>
 </div>
+<div id="boot-splash">LibreBeatbox Steuerung startet …</div>
 <div class="toast" id="toast"></div>
 <script src="/oscilloscope.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
+
+/* Boot-Splash (PC) + Warteschlange füllend */
+#boot-splash { position: fixed; inset: 0; z-index: 99; background: #12121f; color: #eef0f7;
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px;
+  transition: opacity .4s ease; opacity: 1; }
+#boot-splash.gone { opacity: 0; pointer-events: none; }
+.pp-queue .liq { padding: 11px 13px; border-radius: 8px; font-size: 14.5px; }
+.pp-queue { min-height: 46px; }
