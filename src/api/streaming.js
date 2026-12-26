@@ -266,6 +266,52 @@ router.post('/volume', async (req, res) => {
 const CH_CACHE = new Map();        // key → { ts, payload }
 const CH_TTL = 12 * 60 * 60 * 1000;  // 12 Stunden — die Suchbudget-Quelle schützen
 
+/* ── Lokaler NAS-Treffer für Chart-Titel ohne Spotify-URI (Feb-2026-Suchbudget) —
+   die Zeile bleibt damit IMMER abspielbar, wenn die Musik in der eigenen Bibliothek liegt ── */const LOCAL_MATCH0 = (name, artist) => {
+  try {
+    const ml0 = musicLibrary || ((ml0 = null), require('../library').musicLibrary);
+    if (!ml0 || !ml0.queryTracks) return null;
+    const n0 = String(name || '').toLowerCase().trim();
+    if (!n0) return null;
+    const pool0 = ((ml0.queryTracks({ q: String(name || '').slice(0, 30), limit: 80 }) || {}).tracks) || [];
+    let best0 = null, sBest0 = 0;
+    for (const t0 of pool0) {
+      const tn0 = String(t0.name || '').toLowerCase().trim();
+      const ta0 = String(t0.artist || '').toLowerCase().trim();
+      if (!tn0) continue;
+      let s0 = 0;
+      if (tn0 === n0) s0 = 100;
+      else if ((tn0.includes(n0.slice(0, 18)) || n0.includes(tn0.slice(0, 18)))) s0 = 60;
+      if (!s0) continue;
+      const a0 = String(artist || '').toLowerCase().trim();
+      if (a0) {
+        if (ta0 === a0) s0 += 40;
+        else if (ta0 && a0 && (ta0.includes(a0.split(' ')[0]) || a0.includes(ta0.split(' ')[0]))) s0 += 25;
+        else s0 -= 10;
+      }
+      if (s0 > sBest0) { sBest0 = s0; best0 = t0; }
+    }
+    if (!best0 || sBest0 < 60) return null;
+    return { path: best0.path, name: best0.name || name, artist: best0.artist || artist, album: best0.album || '', cover: best0.cover || null, duration: best0.durationSec || 0 };
+  } catch (e) { return null; }
+};
+
+/* ── Chart-Cache PERSISTENT: Mappings überleben Service-Neustarts (nie wieder verbrennen!) ── */
+const CH_FS0 = require('fs'), CH_PATH0 = require('path');
+const CH_FILE0 = CH_PATH0.join(__dirname, '..', '..', 'data', 'charts-cache.json');
+try {
+  const j0 = JSON.parse(CH_FS0.readFileSync(CH_FILE0, 'utf8'));
+  for (const [k0, v0] of Object.entries(j0 || {})) { if (v0 && typeof v0 === 'object' && v0.ts) chSet0(k0, v0); }
+  console.log('📦 Chart-Cache geladen: ' + CH_CACHE.size + ' Einträge');
+} catch (e) { /* erster Start — noch keine Datei */ }
+const chSet0 = (k0, v0) => {
+  chSet0(k0, v0);
+  try {
+    clearTimeout(chSet0._t0);
+    chSet0._t0 = setTimeout(() => { try { CH_FS0.writeFileSync(CH_FILE0, JSON.stringify(Object.fromEntries(CH_CACHE))); } catch (e) { /* egal */ } }, 2000);
+  } catch (e) { /* egal */ }
+};
+
 const musicLibrary = (() => { try { return require('../library').musicLibrary; } catch (e) { return null; } })();
 function topLibraryGenres(n = 3) {
   try {
@@ -327,7 +373,7 @@ router.get('/charts/discover', async (req, res) => {
     }
     const title0 = 'Entdeckungen' + (fellBack ? ' · lokal' : '');
     const payload = { status: 'success', title: title0, tracks: tracks || [], stand: new Date().toISOString(), errs, fellBack: !!fellBack };
-    CH_CACHE.set('chart:discover', { ts: Date.now(), payload });
+    chSet0('chart:discover', { ts: Date.now(), payload });
     res.json(payload);
   } catch (error) { sendErr(res, error); }
 });
@@ -345,7 +391,7 @@ router.get('/charts/album-tracks', async (req, res) => {
     const q = (artist ? ('artist:"' + artist + '" ') : '') + ('album:"' + name + '"');
     const m = await getSpotify().search(q, { type: 'track', limit: 10 });
     const tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(name.toLowerCase().slice(0, 8))));
-    if (tracks.length) CH_CACHE.set(ck0, { ts: Date.now(), payload: tracks });
+    if (tracks.length) chSet0(ck0, { ts: Date.now(), payload: tracks });
     res.json({ status: 'success', name, artist, tracks });
   } catch (error) { sendErr(res, error); }
 });
@@ -363,7 +409,7 @@ router.get('/charts/:key', async (req, res) => {
   try {
     const out = await getSpotify().chartTracks(def.list, def.limit);
     const payload = { title: def.title, playlistId: out.playlistId, listName: out.name, tracks: out.tracks, stand: new Date().toISOString(), diag: (getSpotify()._lastPlaylistDiag && getSpotify()._lastPlaylistDiag.id === out.playlistId) ? getSpotify()._lastPlaylistDiag : null };
-    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    chSet0(cacheKey, { ts: Date.now(), payload });
     res.json({ status: 'success', ...payload });
   } catch (error) {
     if (c) return res.json({ status: 'success', ...c.payload, stale: true });   // Fallback: altes Material bei Ausfällen
@@ -396,7 +442,7 @@ router.get('/charts-albums-week', async (req, res) => {
       storeUrl: r.url || null,
     }));
     const payload = { title: 'Weekly Albums Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', albums, stand: (j.feed && j.feed.updated || {}).label || new Date().toISOString() };
-    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    chSet0(cacheKey, { ts: Date.now(), payload });
     res.json({ status: 'success', ...payload });
   } catch (error) {
     if (c) return res.json({ status: 'success', ...c.payload, stale: true });
@@ -449,9 +495,15 @@ router.get('/charts-songs-week', async (req, res) => {
     }
     const partial0 = broke0;
     while (partial0 && tracks.length < songs.length) tracks.push({ ...songs[tracks.length], uri: null, name: songs[tracks.length].name });   // komplette Apple-Reihenfolge — NIE ein 1-Titel-Torso
+    for (const t0 of tracks) {   // URIs-lose Zeilen nach NAS-Treffer durchsuchen → Zeile bleibt abspielbar (lokal)
+      if (!t0.uri && t0.name && !t0.localTrack) {
+        const hit0 = LOCAL_MATCH0(t0.name, t0.artist);
+        if (hit0) { t0.localTrack = hit0; t0.path = hit0.path; t0.cover = t0.cover || hit0.cover; t0.local = true; }
+      }
+    }
     const mapped = tracks.filter((t) => t.uri).length;
     const payload = { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks, stand: new Date().toISOString(), mapped, partial: partial0 };
-    CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
+    chSet0(cacheKey, { ts: Date.now(), payload });
     res.json({ status: 'success', ...payload });
   } catch (error) {
     if (c) return res.json({ status: 'success', ...c.payload, stale: true });
@@ -530,12 +582,18 @@ const PREWARM0 = async () => {
               mapped.push(t0 || { uri: null, name: s0w.name, artist: s0w.artistName, album: s0w.albumName || '', cover: null, duration: 0 });
             } catch (e) { mapped.push({ uri: null, name: s0w.name, artist: s0w.artistName, duration: 0 }); }
           }
+          for (const t2 of mapped) {   // URIs-lose Zeilen → NAS-Treffer anreichern
+            if (!t2.uri && t2.name && !t2.localTrack) {
+              const hit2 = LOCAL_MATCH0(t2.name, t2.artist);
+              if (hit2) { t2.localTrack = hit2; t2.path = hit2.path; t2.cover = t2.cover || hit2.cover; t2.local = true; }
+            }
+          }
           let partial0 = broke0;
           while (partial0 && mapped.length < as0.length) {   // TEILLISTE mit der kompletten Apple-Reihenfolge auffüllen (UI zeigt alles, Cover vom Apple-Feed)
             const sz0 = as0[mapped.length];
             mapped.push({ uri: null, name: sz0.name, artist: sz0.artistName, album: sz0.albumName || '', cover: (sz0.artwork && sz0.artwork.url) || null, duration: 0 });
           }
-          CH_CACHE.set('songsweek:' + country + ':' + limit, { ts: Date.now(), payload: { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks: mapped, stand: new Date().toISOString(), mapped: mapped.filter((x) => x.uri).length, partial: partial0 } });
+          chSet0('songsweek:' + country + ':' + limit, { ts: Date.now(), payload: { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks: mapped, stand: new Date().toISOString(), mapped: mapped.filter((x) => x.uri).length, partial: partial0 } });
           console.log('🔥 Vorwärmen: ' + ckey + ' · ' + mapped.filter((x) => x.uri).length + '/' + as0.length + ' gemappt' + (broke0 ? ' · TEIL (Suchbudget)' : ''));
         } catch (e) { /* weiter zum nächsten */ }
       }
@@ -544,7 +602,7 @@ const PREWARM0 = async () => {
         if (r2.ok) {
           const j2 = JSON.parse(await r2.text());
           const albums = (j2.feed.results || []).slice(0, 10).map((r, i) => ({ pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: (r.artwork && r.artwork.url) || null }));
-          CH_CACHE.set('albweek:de:10', { ts: Date.now(), payload: { title: 'Weekly Albums Charts (DE, Top 10)', albums, stand: new Date().toISOString() } });
+          chSet0('albweek:de:10', { ts: Date.now(), payload: { title: 'Weekly Albums Charts (DE, Top 10)', albums, stand: new Date().toISOString() } });
           console.log('🔥 Vorwärmen: albweek de · ' + albums.length);
         }
       } catch (e) { /* offline */ }

@@ -1626,6 +1626,12 @@
         if (items.length) {
           list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + items.length + ' Titel)</button>');
           list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+        } else {
+          const loc0 = (d.tracks || []).filter((t) => t && !t.uri && t.path);
+          if (loc0.length) {
+            list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchartlocal="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + loc0.length + ' · lokal)</button>');
+            list.querySelector('[data-playchartlocal]').addEventListener('click', () => spChartLocalAll(loc0));
+          }
         }
         const sEl2 = $('#sp-view-title');
         if (sEl2) sEl2.textContent = (d.title || 'Chart') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
@@ -1642,6 +1648,12 @@
         if (items.length) {
           list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + items.length + ' Titel)</button>');
           list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+        } else {
+          const loc0 = (d.tracks || []).filter((t) => t && !t.uri && t.path);
+          if (loc0.length) {
+            list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchartlocal="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + loc0.length + ' · lokal)</button>');
+            list.querySelector('[data-playchartlocal]').addEventListener('click', () => spChartLocalAll(loc0));
+          }
         }
         const sEl = $('#sp-view-title');
         if (sEl) sEl.textContent = (d.title || 'Charter')
@@ -1678,6 +1690,22 @@
       // Erster Titel + die SERVER-Warteschlange mitgeben → ⏭/⏮ springt in der Liste überall
       await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name, queue: queueBody, queueIndex: 0 }) });
       toast('▶ ' + (first.name || 'Liste') + ' — ' + (items.length - 1) + ' weitere in der Warteschlange', 'ok');
+    } catch (e) {
+      toast(e.message || 'Liste startet nicht', 'err');
+    }
+  }
+
+  /** ▶ LISTE ABSPIELEN (lokal): nur NAS-Treffer — kein Spotify-Budget nötig */
+  async function spChartLocalAll(items) {
+    try {
+      const first = items[0];
+      state.track = { title: first.name, artist: first.artist || '', album: first.album || '', source: 'local', cover: first.cover || null };
+      state.activeSource = 'local';
+      state.isPlaying = true;
+      state.playStartAt = Date.now();
+      renderTrackUI();
+      await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: first.path, title: first.name, artist: first.artist || '', album: first.album || '', cover: first.cover || null, durationMs: (first.duration || 0) * 1000, queue: items.map((x) => ({ path: x.path, title: x.name, artist: x.artist || '', album: x.album || '', durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }, 20000);
+      toast('▶ ' + (first.name || 'Liste') + ' — ' + (items.length - 1) + ' weitere (lokal)', 'ok');
     } catch (e) {
       toast(e.message || 'Liste startet nicht', 'err');
     }
@@ -1907,9 +1935,9 @@
 
   /** Track-Zeile in der gewählten Ansicht (badge überschreibt die Dauer) */
   function spTrackRow(t, mode, badge) {
-    const attr = `data-sp-uri="${esc(t.uri)}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}"`
+    const attr = `data-sp-uri="${esc(t.uri)}" data-sp-path="${esc(t.path || '')}" data-name="${esc(t.name)}" data-artist="${esc(t.artist)}"`
       + ` data-cover="${esc(t.cover || '')}" data-dur="${esc(t.duration || '')}" data-album="${esc(t.album || '')}"`;
-    const b = badge || (t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '–');
+    const b = badge || (t.pos ? String(t.pos) : (t.local ? 'lokal' : (t.duration ? Math.floor(t.duration / 60) + ':' + String(t.duration % 60).padStart(2, '0') : '')));
     if (mode === 'gross') {
       return `<button class="sp-tile" ${attr}>
         ${coverHTML(t.cover, true)}
@@ -3266,7 +3294,19 @@
         return;
       }
       const tr = e.target.closest('[data-sp-uri]');
-      if (tr) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist, tr.dataset.cover, tr.dataset.dur, tr.dataset.album);
+      if (tr) {
+        if (tr.dataset.spUri) playSpUri(tr.dataset.spUri, tr.dataset.name, tr.dataset.artist, tr.dataset.cover, tr.dataset.dur, tr.dataset.album);
+        else if (tr.dataset.spPath) {
+          state.track = { title: tr.dataset.name, artist: tr.dataset.artist || '', album: tr.dataset.album || '', durationMs: (parseFloat(tr.dataset.dur) || 0) * 1000, source: 'local', cover: tr.dataset.cover || null };
+          state.activeSource = 'local';
+          state.isPlaying = true;
+          state.playStartAt = Date.now();
+          renderTrackUI();
+          api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: tr.dataset.spPath, title: tr.dataset.name, artist: tr.dataset.artist || '', album: tr.dataset.album || '', cover: tr.dataset.cover || null, durationMs: (parseFloat(tr.dataset.dur) || 0) * 1000 }) }, 20000).then(() => { openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify'); toast('Musik: ' + tr.dataset.name, 'ok'); }).catch((e2) => toast(e2.message || 'startet nicht', 'err'));
+        } else {
+          toast('Ohne Spotify-Titel — spielbar, sobald das Suchbudget wieder frei ist', 'err');
+        }
+      }
     });
     const spShuffle = $('#sp-shuffle');
     if (spShuffle) spShuffle.addEventListener('click', async () => {

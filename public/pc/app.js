@@ -557,27 +557,38 @@ async function renderSpotify() {
   const cstand = $('#charts-stand');
   let chartItems = [];   // die gemappte Chartliste für „▶ ALLES“
   const paintChartTracks = (tracks, d) => {
-    chartItems = (tracks || []).filter((t) => t && t.uri);
+    const all0 = (tracks || []);
+    chartItems = all0.filter((t) => t && t.uri);                   // Spotify-abspielbar (ALLES-Knopf wie gewohnt)
+    const locals0 = all0.filter((t) => t && !t.uri && t.path);     // lokal abspielbar (NAS-Treffer)
     if (cstand) cstand.textContent = 'Stand: ' + (d && d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?');
-    clist.innerHTML = (chartItems.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + chartItems.length + ' Titel)</button></div>' : '')
-      + (chartItems.length
-      ? chartItems.map((t) => `<div class="li" data-uris="${esc(t.uri || '')}" data-lpath="${esc(t.path || '')}" data-lnm="${esc(t.name)}" style="cursor:pointer"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">${t.uri ? 'Spotify' : 'lokal'}</span></div>`).join('')
+    clist.innerHTML = (chartItems.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + chartItems.length + ' Titel)</button></div>'
+      : locals0.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + locals0.length + ' Titel · lokal)</button></div>' : '')
+      + (all0.length
+      ? all0.map((t) => `<div class="li" ${t.uri ? 'data-uris="' + esc(t.uri) + '" data-lnm="' + esc(t.name) + '"' : (t.path ? 'data-lpath="' + esc(t.path) + '" data-lnm="' + esc(t.name) + '" data-lar="' + esc(t.artist || '') + '" data-lal="' + esc(t.album || '') + '" data-lcv="' + esc(t.cover || '') + '" data-ldur="' + (t.duration || 0) + '"' : '')} style="cursor:pointer"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">${t.uri ? 'Spotify' : (t.path ? 'lokal' : 'bald wieder')}</span></div>`).join('')
       : '<div class="muted">Keine Titel.</div>');
     clist.querySelectorAll('.li').forEach((li) => li.addEventListener('click', () => {
-      const it = chartItems[parseInt(li.dataset.qidx, 10) ?? 0] || chartItems[chartItems.map((x) => x.name).indexOf(li.dataset.lnm)];
-      if (!it) return;
-      const body = it.uri ? { uri: it.uri, name: it.name, queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, durationMs: x.durationMs } : { path: x.path, title: x.name, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(it) } : { path: it.path, title: it.name, queue: chartItems.map((x) => ({ path: x.path, title: x.name, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(it) };
-      api(it.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 25000).then(() => toast('▶ ' + (it.name || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'));
+      if (li.dataset.uris) {
+        api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: li.dataset.uris, queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, durationMs: (x.duration || 0) * 1000 } : { path: x.path, title: x.name, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }, 25000).then(() => toast('▶ ' + (li.dataset.lnm || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'));
+      } else if (li.dataset.lpath) {
+        const ls0 = all0.filter((x) => !x.uri && x.path);
+        api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: li.dataset.lpath, title: li.dataset.lnm, artist: li.dataset.lar, album: li.dataset.lal, cover: li.dataset.lcv || null, durationMs: (parseFloat(li.dataset.ldur) || 0) * 1000, queue: ls0.map((x) => ({ path: x.path, title: x.name, artist: x.artist || '', album: x.album || '', durationMs: (x.duration || 0) * 1000 })), queueIndex: Math.max(0, ls0.findIndex((x) => x.name === li.dataset.lnm)) }) }, 20000).then(() => toast('▶ ' + li.dataset.lnm + ' — auf der Box (lokal)')).catch((e) => toast(e.message, 'err'));
+      } else {
+        toast('Ohne Spotify-Titel — spielbar, sobald das Suchbudget wieder frei ist', 'err');
+      }
     }));
-    clist.querySelectorAll('[data-uris]').forEach((b) => b.addEventListener('click', () => api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.uris }) }).then(() => toast('▶ ' + (b.dataset.nm || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'))));
     const pa = clist.querySelector('#chart-playall');
     if (pa) pa.addEventListener('click', async () => {
       try {
-        const first = chartItems[0];
-        const firstBody = first.uri ? { uri: first.uri, name: first.name } : { path: first.path, title: first.name, queue: chartItems.map((x) => ({ path: x.path || '', title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 };
-        await api(first.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(firstBody) });
-        await api('/api/streaming/queue-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 } : { path: x.path, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }).catch(() => {});
-        toast('▶ ' + (chartItems[0].name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere in der Warteschlange', 'ok');
+        const useSpotify = chartItems.length > 0;
+        const first = useSpotify ? chartItems[0] : locals0[0];
+        if (useSpotify) {
+          await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name }) });
+          await api('/api/streaming/queue-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queue: chartItems.map((x) => ({ uri: x.uri, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }).catch(() => {});
+          toast('▶ ' + (first.name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere in der Warteschlange', 'ok');
+        } else {
+          await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: first.path, title: first.name, artist: first.artist || '', album: first.album || '', cover: first.cover || null, queue: locals0.map((x) => ({ path: x.path, title: x.name, artist: x.artist || '', album: x.album || '', durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }, 20000);
+          toast('▶ ' + (first.name || 'Liste') + ' — ' + (locals0.length - 1) + ' weitere (lokal)', 'ok');
+        }
         setTimeout(() => {
           show('ueber');   // Sprung zum VOLLFLÄCHIGEN Player im Dashboard (Wunsch)
           setTimeout(playerPoll, 600);
