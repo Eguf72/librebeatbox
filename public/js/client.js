@@ -196,6 +196,11 @@
       const bs = $('#boot-splash');
       if (bs) { bs.classList.add('gone'); setTimeout(() => bs.remove(), 700); }
     });
+    // Wenn die Box nach 30 s NICHT verbindet: Hinweis auf dem Splash (nicht ewig warten):
+    setTimeout(() => {
+      const bs = $('#boot-splash');
+      if (bs) { const sub = bs.querySelector('.boot-sub'); if (sub) sub.textContent = '⛔ Box verbindet nicht — LibreBeatbox-Dienst prüfen'; }
+    }, 30000);
     if (state.connectInstalling) {
       state.connectInstalling = false;
       setTimeout(() => { loadConnectStatus(); toast('Spotify-Connect eingerichtet ✓'); }, 2500);
