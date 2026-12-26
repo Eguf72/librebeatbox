@@ -2809,7 +2809,7 @@
         if (serverQueue.length) {
           // SERVER-Warteschlange zuerst (Chartlisten/Alben/lokal)
           const qi = st.queueIndex != null ? st.queueIndex : -1;
-          list.innerHTML = serverQueue.map((t, i) => `<div class="li" data-qpick="${i}" style="cursor:pointer"><div><b>${esc((t.title || t.name || '').slice(0, 60))}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div><span class="badge">${i === qi ? '▮' : '▶'}</span></div>`).join('');
+          list.innerHTML = serverQueue.map((t, i) => `<div class="li" data-qpick="${i}" style="cursor:pointer"><div><b>${esc((t.title || t.name || '').slice(0, 60))}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div><span class="badge">${i === qi ? '▮' : 'Titel'}</span></div>`).join('');
           list.querySelectorAll('[data-qpick]').forEach((el2) => el2.addEventListener('click', () => {
             const pick = serverQueue[parseInt(el2.dataset.qpick, 10)];
             if (!pick) return;

@@ -560,9 +560,14 @@ async function renderSpotify() {
     if (cstand) cstand.textContent = 'Stand: ' + (d && d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?');
     clist.innerHTML = (chartItems.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + chartItems.length + ' Titel)</button></div>' : '')
       + (chartItems.length
-      ? chartItems.map((t) => `<div class="li"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><button class="primary" ${t.uri ? (`data-uris="${esc(t.uri)}" data-nm="${esc(t.name)}"`) : (`data-lpath="${esc(t.path || '')}" data-lnm="${esc(t.name)}"`)}>▶</button></div>`).join('')
+      ? chartItems.map((t) => `<div class="li" data-uris="${esc(t.uri || '')}" data-lpath="${esc(t.path || '')}" data-lnm="${esc(t.name)}" style="cursor:pointer"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">${t.uri ? 'Spotify' : 'lokal'}</span></div>`).join('')
       : '<div class="muted">Keine Titel.</div>');
-    clist.querySelectorAll('[data-lpath]').forEach((b) => b.addEventListener('click', () => api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: b.dataset.lpath, title: b.dataset.lnm, queue: chartItems.map((x) => ({ path: x.path || '', title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(b.dataset.lpath ? chartItems.find((x) => x.path === b.dataset.lpath) : null) }) }).then(() => toast('▶ ' + (b.dataset.lnm || '') + ' — lokal auf der Box')).catch((e) => toast(e.message, 'err'))));
+    clist.querySelectorAll('.li').forEach((li) => li.addEventListener('click', () => {
+      const it = chartItems[parseInt(li.dataset.qidx, 10) ?? 0] || chartItems[chartItems.map((x) => x.name).indexOf(li.dataset.lnm)];
+      if (!it) return;
+      const body = it.uri ? { uri: it.uri, name: it.name, queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, durationMs: x.durationMs } : { path: x.path, title: x.name, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(it) } : { path: it.path, title: it.name, queue: chartItems.map((x) => ({ path: x.path, title: x.name, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(it) };
+      api(it.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 25000).then(() => toast('▶ ' + (it.name || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'));
+    }));
     clist.querySelectorAll('[data-uris]').forEach((b) => b.addEventListener('click', () => api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.uris }) }).then(() => toast('▶ ' + (b.dataset.nm || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'))));
     const pa = clist.querySelector('#chart-playall');
     if (pa) pa.addEventListener('click', async () => {
