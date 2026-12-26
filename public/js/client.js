@@ -1621,17 +1621,15 @@
   async function spChartPlayAll(items) {
     try {
       const first = items[0];
-      await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name }) });
+      const queueBody = items.map((x) => ({ uri: x.uri, title: x.name, artist: x.artist || '', album: x.album || '', durationMs: (x.duration || 0) * 1000 }));
       state.track = { title: first.name, artist: first.artist || '', source: 'spotify', cover: first.cover || null, format: 'OGG' };
       state.activeSource = 'spotify';
       state.isPlaying = true;
       state.playStartAt = Date.now();
       renderTrackUI();
+      // Erster Titel + die SERVER-Warteschlange mitgeben → ⏭/⏮ springt in der Liste überall
+      await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name, queue: queueBody, queueIndex: 0 }) });
       toast('▶ ' + (first.name || 'Liste') + ' — ' + (items.length - 1) + ' weitere in der Warteschlange', 'ok');
-      for (const rest of items.slice(1)) {
-        await api('/api/streaming/queue-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: rest.uri }) }).catch(() => {});
-      }
-      toast('Warteschlange gefüllt ✓', 'ok');
     } catch (e) {
       toast(e.message || 'Liste startet nicht', 'err');
     }

@@ -200,7 +200,7 @@ class SourcesManager extends EventEmitter {
 
   /** SERVER-WARTESCHLANGESCHUTZ für lokal gespielte Alben/Playlisten */
   setPlayQueue(queue, index) {
-    this.playQueue = (Array.isArray(queue) ? queue : []).filter((it) => it && it.path);
+    this.playQueue = (Array.isArray(queue) ? queue : []).filter((it) => it && (it.path || it.uri));
     this.playQueueIndex = Number.isInteger(index) ? index : -1;
   }
 
@@ -208,9 +208,17 @@ class SourcesManager extends EventEmitter {
   async playFromQueue(dir) {
     const q = this.playQueue || [];
     let i = this.playQueueIndex + dir;
-    if (i < 0 || i >= q.length) return { done: true, index: q.length - 1 };
+    if (i < 0 || i >= q.length) return { done: true, index: Math.max(0, q.length - 1) };
     this.playQueueIndex = i;
     const item = q[i];
+    if (item.uri && !item.path) {
+      // SPOTIFY-ELEMENT (Chartlisten): über Connect abspielen
+      try { await this.sources.spotify.play({ uri: item.uri }); } catch (e) { /* Speaker evtl. aus */ }
+      this.isPlaying = true;
+      this.currentTrack = this.currentTrack || { title: item.title || item.uri, source: 'spotify' };
+      this.updateHomeAssistant();
+      return { done: false, index: i };
+    }
     const local = this.sources.local;
     if (!local) return { done: true };
     await local.play({

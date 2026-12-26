@@ -196,6 +196,11 @@ router.post('/play', async (req, res) => {
       if (sourcesMgr.sources.local && sourcesMgr.sources.local.isPlaying) sourcesMgr.sources.local.stop();
       if (sourcesMgr.sources.radio && sourcesMgr.sources.radio.isPlaying) sourcesMgr.sources.radio.stop();
     } catch (e) { /* robust */ }
+    // SERVER-WARTESCHLANGESCHUTZ mitgeben (Chartlisten/Playlists → Titelsprung funktioniert überall)
+    try {
+      const sourcesMgr0 = require('../sources/sources').getInstance();
+      if (Array.isArray(req.body.queue)) sourcesMgr0.setPlayQueue(req.body.queue, parseInt(req.body.queueIndex, 10) || 0);
+    } catch (e) { /* robust */ }
     await getSpotify().play({
       uri: req.body.uri,
       playlistId: req.body.playlistId,
@@ -234,6 +239,14 @@ router.post('/seek', async (req, res) => {
 });
 
 const COVER_CACHE = new Map();
+
+router.post('/queue-set', async (req, res) => {
+  try {
+    const sourcesMgr = require('../sources/sources').getInstance();
+    sourcesMgr.setPlayQueue(req.body.queue, Number.isInteger(req.body.queueIndex) ? req.body.queueIndex : parseInt(req.body.queueIndex, 10) || 0);
+    res.json({ status: 'success', queue: sourcesMgr.playQueue, queueIndex: sourcesMgr.playQueueIndex });
+  } catch (error) { sendErr(res, error); }
+});
 
 router.post('/queue-add', async (req, res) => {
   try {

@@ -568,10 +568,8 @@ async function renderSpotify() {
         const first = chartItems[0];
         const firstBody = first.uri ? { uri: first.uri, name: first.name } : { path: first.path, title: first.name, queue: chartItems.map((x) => ({ path: x.path || '', title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 };
         await api(first.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(firstBody) });
-        toast('▶ ' + (chartItems[0].name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere spulen …', 'ok');
-        for (const rest of chartItems.slice(0).filter((x) => x.uri)) {
-          await api('/api/streaming/queue-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: rest.uri }) }).catch(() => {});
-        }
+        await api('/api/streaming/queue-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 } : { path: x.path, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }).catch(() => {});
+        toast('▶ ' + (chartItems[0].name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere in der Warteschlange', 'ok');
         setTimeout(playerPoll, 900);
       } catch (e) { toast(e.message, 'err'); }
     });
@@ -977,7 +975,7 @@ async function playerPoll() {
       try {
         const span = title.firstChild;
         const long = txt.length > 24 || (span && span.scrollWidth > title.clientWidth + 6);
-        if (long) { span.textContent = txt + '\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0' + txt; title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
+        if (long) { span.textContent = (txt + ' \u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0 ') + (txt + ' \u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0 '); title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
         else { title.classList.remove('mq'); }
       } catch (e) {}
     });
