@@ -728,14 +728,18 @@ class StreamingSource extends EventEmitter {
       })();
 
     // ── 1) BOX-SPEAKER DIREKT — Titel laufen IMMER auf der Box (Stufe 1) ──
-    try {
-      const playBody = context ? { uri: context } : { uri };
-      if (!context && positionMs > 0) playBody.position = positionMs;
-      await this._goApi('/player/play', playBody, 5000);
-      this._markProvenPremium();
-      this._pauseOthersIfPlaying();   // Spotify-Semantik: nur EINE Box plays — andere aktive Geräte pausieren
-      return true;
-    } catch (e) { /* Box-Speaker nicht erreichbar → Web-API-Kaskade (Stufe 2) */ }
+    const golrBodies = [];
+    if (context) { golrBodies.push({ context_uri: context }); golrBodies.push({ uri: context }); }
+    golrBodies.push({ uri });
+    for (const playBody of golrBodies) {
+      try {
+        await this._goApi('/player/play', playBody, 5000);
+        this._markProvenPremium();
+        this._pauseOthersIfPlaying();   // Spotify-semantisch: nur EINE Box spielt
+        return true;
+      } catch (e) { /* nächste Körperform */ }
+    }
+    /* Box-Speaker nicht erreichbar → Web-API-Kaskade (Stufe 2) */
 
     // Web-API braucht es nur noch für Ausgabe auf ANDERE Geräte
     this.requireConn();

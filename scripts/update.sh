@@ -97,11 +97,15 @@ GOLRUNIT
       fi
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
-      # ── BOOT-LOGO installieren (Ansi-Bootscreen) ──
+      # ── BOOT-LOGO installieren (Ansi-Bootscreen) + Unit auf sysinit-Frühstart aktualisieren ──
 install -m 0755 /opt/librebeatbox/scripts/boot-logo.sh /usr/local/bin/librebeatbox-bootlogo 2>/dev/null || true
 cp /opt/librebeatbox/scripts/boot-logo.service /etc/systemd/system/librebeatbox-bootlogo.service 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
+if [ -f /boot/firmware/cmdline.txt ] && ! grep -q 'loglevel=' /boot/firmware/cmdline.txt; then
+  sed -i 's/$/ quiet loglevel=3 systemd.show_status=auto/' /boot/firmware/cmdline.txt
+fi
+systemctl daemon-reload 2>/dev/null || true
 
 systemctl restart librebeatbox-connect
       bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true

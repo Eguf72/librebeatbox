@@ -547,6 +547,10 @@ EOF
   cp "$INSTALL_DIR/scripts/boot-logo.service" /etc/systemd/system/librebeatbox-bootlogo.service
   systemctl daemon-reload
   systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
+  # Boot-Texte STUMM schalten (sonst überschreiben die Systemd-Zeilen das Logo):
+  if [ -f /boot/firmware/cmdline.txt ] && ! grep -q 'loglevel=' /boot/firmware/cmdline.txt; then
+    sed -i 's/$/ quiet loglevel=3 systemd.show_status=auto/' /boot/firmware/cmdline.txt
+  fi
   systemctl daemon-reload
   systemctl enable "$SERVICE_NAME" -q
   systemctl restart "$SERVICE_NAME"
