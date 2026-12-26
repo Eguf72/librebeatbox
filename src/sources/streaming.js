@@ -819,10 +819,25 @@ class StreamingSource extends EventEmitter {
   /** Steuerbefehl → wirft bei 404 (kein aktives Gerät) einmalig mit Auto-Ziel nachgeschickt */
   async _ctrl(p, { method = 'PUT' } = {}) {
     // 1) Box-Speaker lokal (go-librespot) — Steuerung ohne Web-API
+    // Feb-2026-robust: die golr-Sprungendpunkte werden ERKANNT (next/skip_next …) statt geraten
+    const golrTry = async (candidates) => {
+      for (const cand of candidates) {
+        const path2 = (typeof cand === 'string') ? cand : cand.path;
+        try { await this._goApi(path2, body !== undefined ? body : {}, 4000); return true; } catch (e) { /* nächste Form */ }
+      }
+      return false;
+    };
     if (p === '/me/player/pause')    { try { await this._goApi('/player/pause', null, 5000); return true; } catch (e) {} }
-    if (p === '/me/player/play')     { try { await this._goApi('/player/resume', null, 5000); return true; } catch (e) {} }
-    if (p === '/me/player/next')     { try { await this._goApi('/player/next', null, 5000); return true; } catch (e) {} }
-    if (p === '/me/player/previous') { try { await this._goApi('/player/prev', null, 5000); return true; } catch (e) {} }
+    if (p === '/me/player/play')     {
+      try { await this._goApi('/player/resume', null, 4000); return true; } catch (e) {}
+      try { await this._goApi('/player/play', body !== undefined ? body : {}, 4000); return true; } catch (e) {}
+    }
+    if (p === '/me/player/next')     {
+      if (await golrTry(['/player/next', '/player/skip_next', '/player/skipNext'])) return true;
+    }
+    if (p === '/me/player/previous') {
+      if (await golrTry(['/player/prev', '/player/skip_prev', '/player/skipPrev', '/player/previous'])) return true;
+    }
     if (p.startsWith('/me/player/seek')) {
       const msn = Math.round(parseInt(p.split('position_ms=')[1], 10) || 0);
       try { await this._goApi('/player/seek', { position: msn }, 5000); return true; } catch (e) {}
