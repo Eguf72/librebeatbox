@@ -479,7 +479,7 @@ async function renderSpotify() {
   const cred = await api('/api/config/spotify-creds').catch(() => null);
   const sp = await api('/api/streaming').catch(() => null);
   $('#area').innerHTML = `
-    <div class="card"><h3>Charts &amp; Automatik</h3>
+    <div class="card"><h3>Charts &amp; Automatik</h3><div class="row"><button id="charts-back">↶ Zurück zu Spotify-Kategorien</button></div>
       <div class="btns" style="flex-wrap:wrap; gap:8px">
         <button data-chart="songs-week-de">Singles DE (Top 20)</button>
         <button data-chart="songs-week-global">Singles Global (Top 20)</button>
@@ -603,6 +603,7 @@ async function renderSpotify() {
   document.querySelectorAll('[data-playlist2]').forEach((b) => b.addEventListener('click', () => {
     api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.playlist2, name: b.dataset.playlistname }) }).then(() => { if (cstand) cstand.textContent = 'Feb-2026: fremde Chartlisten-Titellisten nicht lesbar — Connect spielt die Liste ✓'; if (clist) clist.innerHTML = ''; setTimeout(playerPoll, 800); }).catch((e) => toast(e.message, 'err'));
   }));
+  $('#charts-back').onclick = () => show('spotify');
   document.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.chart;
     if (v === 'albweek-de') return openAlbumChart('de');
@@ -976,7 +977,7 @@ async function playerPoll() {
       try {
         const span = title.firstChild;
         const long = txt.length > 24 || (span && span.scrollWidth > title.clientWidth + 6);
-        if (long) { span.textContent = txt + '\u00A0\u00A0·\u00A0\u00A0' + txt; title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
+        if (long) { span.textContent = txt + '\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0' + txt; title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
         else { title.classList.remove('mq'); }
       } catch (e) {}
     });

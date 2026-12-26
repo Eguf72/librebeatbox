@@ -234,6 +234,53 @@ if (require.main === module) {
     };
     spBridge.start();
 
+    // ── GOLR-/STATUS-UMFRAGE (Feb-2026-Fallback: wenn die Ereignisbrücke keine Metadaten liefert) ──
+    // 1.5-s-Umfahrt auf http://localhost:3680/status → Quellen-Zustand + trackPlaying/trackPaused
+    let golrLastSig = ''; let golrHadTrack = false;
+    const golrPoll = setInterval(() => {
+      try {
+        require('http').get('http://localhost:3680/status', (r2) => {
+          let buf = '';
+          r2.on('data', (d) => (buf += d));
+          r2.on('end', () => {
+            try {
+              const j = JSON.parse(buf);
+              const pl = j.player || j.playback || {};
+              const tr = j.track || pl.track || pl.item || {};
+              const name = tr.name || tr.track_name || '';
+              const artist = (tr.artist_names || []).join(', ') || tr.artist || (Array.isArray(tr.artists) ? tr.artists.map((a) => a.name).join(', ') : '') || '';
+              const cover = tr.imageUri || tr.image_url || tr.cover || tr.image || (tr.album && (tr.album.images || tr.album_cover_url)) || null;
+              const durMs = tr.duration || tr.durationMs || 0;
+              const posMs = tr.trackTime || pl.trackTime || 0;
+              const pausedNow = !!(pl.paused || (j.playback && j.playback.paused));
+              const sig = [name, artist, cover || '', pausedNow ? 'p' : 'l', posMs].join('|');
+              if (sig === golrLastSig) return;
+              golrLastSig = sig;
+              let smx; try { smx = require('./sources/sources').getInstance(); } catch (e) { return; }
+              if (!name) {
+                if (golrHadTrack) {
+                  golrHadTrack = false;
+                  smx.isPlaying = false;
+                  io.emit('trackPaused', { source: 'spotify', stopped: true });
+                }
+                return;
+              }
+              golrHadTrack = true;
+              if (smx.sources.local && smx.sources.local.isPlaying) smx.sources.local.stop();
+              if (smx.sources.radio && smx.sources.radio.isPlaying) smx.sources.radio.stop();
+              smx.currentTrack = { title: name, artist, album: (tr.album && tr.album.name) || tr.album || '', cover: cover, durationMs: durMs, source: 'spotify', positionMs: posMs };
+              smx.activeSourceId = 'spotify';
+              smx.isPlaying = !pausedNow;
+              io.emit('trackPlaying', { track: smx.currentTrack, source: 'spotify' });
+              io.emit('spPosition', { position: posMs, duration: durMs });
+            } catch (e) { /* Formular ändern sich — still */ }
+          });
+        }).on('error', () => {});
+      } catch (e) {}
+    }, 1500);
+    if (golrPoll.unref) golrPoll.unref();
+
+
     // SourcesManager singleton eager-load
     const SourcesManager = require('./sources/sources');
     const sourcesManager = SourcesManager.getInstance();

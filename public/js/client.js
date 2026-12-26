@@ -511,7 +511,7 @@
           if (!span) return;
           const longTitle = txt.length > 26;                     // heuristisch (font-breite ~27px)
           if (longTitle || span.scrollWidth > el.clientWidth + 6) {
-            span.textContent = txt + '\u00A0\u00A0·\u00A0\u00A0' + txt;   // nahtloser Loop (2×Text)
+            span.textContent = txt + '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' + txt;   // nahtloser Loop (2×Text)
             el.classList.add('mq');
             span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's';
           } else {
@@ -1596,7 +1596,8 @@
           list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
         }
         const sEl = $('#sp-view-title');
-        if (sEl) sEl.textContent = (d.title || 'Charter') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
+        if (sEl) sEl.textContent = (d.title || 'Charter')
+        spShowSubControls('charts');   // Zurück zu Charts & Automatik + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
       } catch (e) { list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>'; }
       return;
     }
@@ -1648,6 +1649,7 @@
       const d = await api('/api/streaming/charts-albums-week?country=' + encodeURIComponent(country), {}, 20000);
       const sEl = $('#sp-view-title');
       if (sEl) sEl.textContent = (d.title || 'Album-Chart') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16) : '');
+      spShowSubControls('charts');   // Zurück
       list.innerHTML = (d.albums || []).length
         ? (d.albums || []).map((a) => `<button class="list-item" data-albmatch="${esc(a.name)}" data-artist="${esc(a.artist)}"><div><b>${a.pos}. ${esc(a.name)}</b><div class="muted">${esc(a.artist)}</div></div><span class="badge">album ▸ Spotify</span></button>`).join('')
         : '<div class="list-hint">Keine Alben.</div>';
@@ -1703,6 +1705,7 @@
       }
       const sEl = $('#sp-view-title');
       if (sEl) sEl.textContent = (d.title || title);
+      spShowSubControls('charts');   // Zurück
     } catch (e) {
       list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
     }
