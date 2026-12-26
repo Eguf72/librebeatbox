@@ -485,8 +485,9 @@ async function renderSpotify() {
       <div class="btns" style="flex-wrap:wrap; gap:8px">
         <button data-chart="songs-week-de">Singles DE (Top 20)</button>
         <button data-chart="songs-week-global">Singles Global (Top 20)</button>
-        <button data-playlist2="spotify:playlist:37i9dQZF1DX0XUsuxWHRQd" data-playlistname="Top 50 – Deutschland">Top 50 – Deutschland</button>
-        <button data-playlist2="spotify:playlist:37i9dQZF1DX10zKzsJ2jva" data-playlistname="Viral 50 – Global">Viral 50 – Global</button>
+        <button data-chart="songs50-de">Chart-Singles DE (Top 50)</button>
+        <button data-playlist2="spotify:playlist:37i9dQZF1DX0XUsuxWHRQd" data-playlistname="► Top 50 – Deutschland (Feb-2026: nur Abspielen)">► Top 50 – DE</button>
+        <button data-playlist2="spotify:playlist:37i9dQZF1DX10zKzsJ2jva" data-playlistname="► Viral 50 – Global (Feb-2026: nur Abspielen)">► Viral 50 – Global</button>
         <button data-chart="albweek-de">Album-Chart DE</button>
         <button data-chart="albweek-global">Album-Chart Global</button>
         <button data-chart="discover">Entdeckungen</button>
@@ -603,10 +604,10 @@ async function renderSpotify() {
   const CHARTS_PATH = {
     discover: '/api/streaming/charts/discover',
   };
-  const openSongsWeek = (country) => {
+  const openSongsWeek = (country, limit) => {
     if (!clist) return;
     clist.innerHTML = '<div class="muted">Lade Weekly-Singles …</div>';
-    api('/api/streaming/charts-songs-week?country=' + encodeURIComponent(country), {}, 40000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
+    api('/api/streaming/charts-songs-week?country=' + encodeURIComponent(country) + (limit ? '&limit=' + limit : ''), {}, 45000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   };
   document.querySelectorAll('[data-playlist2]').forEach((b) => b.addEventListener('click', () => {
     api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.playlist2, name: b.dataset.playlistname }) }).then(() => { if (cstand) cstand.textContent = 'Feb-2026: fremde Chartlisten-Titellisten nicht lesbar — Connect spielt die Liste ✓'; if (clist) clist.innerHTML = ''; setTimeout(playerPoll, 800); }).catch((e) => toast(e.message, 'err'));
@@ -618,6 +619,8 @@ async function renderSpotify() {
     if (v === 'albweek-global') return openAlbumChart('global');
     if (v === 'songs-week-de') return openSongsWeek('de');
     if (v === 'songs-week-global') return openSongsWeek('global');
+    if (v === 'songs50-de') return openSongsWeek('de', 50);
+    if (v === 'songs50-global') return openSongsWeek('global', 50);
     if (!clist) return;
     clist.innerHTML = '<div class="muted">Lade …</div>';
     api(CHARTS_PATH[v] || '', {}, 25000).then((d) => {

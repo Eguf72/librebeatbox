@@ -542,6 +542,11 @@ SupplementaryGroups=audio
 [Install]
 WantedBy=multi-user.target
 EOF
+  # ── BOOT-LOGO (Ansi auf der Boot-Konsole — während des Linux-Boots sichtbar) ──
+  install -m 0755 "$INSTALL_DIR/scripts/boot-logo.sh" /usr/local/bin/librebeatbox-bootlogo
+  cp "$INSTALL_DIR/scripts/boot-logo.service" /etc/systemd/system/librebeatbox-bootlogo.service
+  systemctl daemon-reload
+  systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
   systemctl daemon-reload
   systemctl enable "$SERVICE_NAME" -q
   systemctl restart "$SERVICE_NAME"

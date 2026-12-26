@@ -97,7 +97,13 @@ GOLRUNIT
       fi
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
-      systemctl restart librebeatbox-connect
+      # ── BOOT-LOGO installieren (Ansi-Bootscreen) ──
+install -m 0755 /opt/librebeatbox/scripts/boot-logo.sh /usr/local/bin/librebeatbox-bootlogo 2>/dev/null || true
+cp /opt/librebeatbox/scripts/boot-logo.service /etc/systemd/system/librebeatbox-bootlogo.service 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
+
+systemctl restart librebeatbox-connect
       bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
       echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
     else

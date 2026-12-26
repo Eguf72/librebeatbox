@@ -1,0 +1,12 @@
+[Unit]
+Description=LibreBeatbox Boot-Logo (Ansi auf tty1)
+After=systemd-vconsole-setup.service
+Before=librebeatbox.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/librebeatbox-bootlogo
+
+[Install]
+WantedBy=multi-user.target

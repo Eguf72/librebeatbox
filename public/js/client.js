@@ -1574,10 +1574,12 @@
 
   /** CHARTS & AUTOMATIK: Menü + Untenansichten (Punkt 1) */
   const SP_CHART_ITEMS = [
-    { key: 'songs-week-de', label: 'Weekly Singles Charts DE (Top 20)', sub: 'Apple „Meistgespielt“ · auf Spotify gemappt' },
-    { key: 'songs-week-global', label: 'Weekly Singles Charts Global (Top 20)', sub: 'Apple „Meistgespielt“ · auf Spotify gemappt' },
-    { key: 'top50-de', label: 'Top 50 – Deutschland', sub: '»Liste abspielen« spielt die Chartliste' },
-    { key: 'viral50-global', label: 'Viral 50 – Global', sub: '»Liste abspielen« spielt die Chartliste' },
+    { key: 'songs-week-de', label: 'Wochen-Singles DE (Top 20, Apple)', sub: 'auf Spotify gemappt · anspielbar' },
+    { key: 'songs-week-global', label: 'Wochen-Singles Global (Top 20, Apple)', sub: 'auf Spotify gemappt · anspielbar' },
+    { key: 'songs50-de', label: 'Chart-Singles DE (Top 50, Apple)', sub: 'auf Spotify gemappt · anspielbar' },
+    { key: 'songs50-global', label: 'Chart-Singles Global (Top 50, Apple)', sub: 'auf Spotify gemappt · anspielbar' },
+    { key: 'play:top50-de', label: '► Top 50 – Deutschland (Chartliste)', sub: 'Feb-2026: nur Abspielen — Connect übernimmt' },
+    { key: 'play:viral50-global', label: '► Viral 50 – Global (Chartliste)', sub: 'Feb-2026: nur Abspielen — Connect übernimmt' },
   ];
   const SP_GENRES = ['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance', 'country'];
 
@@ -1607,6 +1609,13 @@
 
   async function spOpenChart(key) {
     const list = $('#spotify-list');
+    if (key.startsWith('play:')) {
+      // Feb-2026: Spotify-Chartliste DIREKT über Connect spielen (Playlist-URI braucht kein Lesen)
+      const uri = 'spotify:playlist:' + key.slice(5);
+      await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri }) }).catch((e2) => toast(e2.message || e2, 'err'));
+      list.innerHTML = '<div class="list-hint">🎵 Die Chartliste läuft über Connect — die laufenden Titel stehen in der <b>Warteschlange</b></div>';
+      return;
+    }
     if (key.startsWith('songs50')) {
       const country2 = key.endsWith('global') ? 'global' : 'de';
       list.innerHTML = '<div class="list-hint">Lade Chart (50 Titel) …</div>';
