@@ -2,9 +2,13 @@
 # ═══ LibreBeatbox BOOT-LOGO: Bild über fbi direkt auf den Framebuffer ═══
 # (wirkt auch im DRM-Zeitalter; der Browser überdeckt es später automatisch)
 FB=/dev/fb0
-IMG=/opt/librebeatbox/public/boot-logo.png
-LOGO=/usr/local/lib/librebeatbox/boot-logo.png
+IMG=/opt/librebeatbox/public/boot-logo.bmp
+LOGO=/usr/local/lib/librebeatbox/boot-logo.bmp
 if [ ! -f "$IMG" ] && [ -f "$LOGO" ]; then IMG="$LOGO"; fi
+if [ ! -f "$IMG" ]; then
+  IMG=/opt/librebeatbox/public/boot-logo.png
+  [ -f "$IMG" ] || IMG=/usr/local/lib/librebeatbox/boot-logo.png
+fi
 
 if command -v fbi >/dev/null 2>&1 && [ -f "$IMG" ]; then
   exec /usr/bin/fbi -T 1 -noverbose -a -d "$FB" "$IMG" >/dev/null 2>&1
