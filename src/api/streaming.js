@@ -301,11 +301,11 @@ const CH_FS0 = require('fs'), CH_PATH0 = require('path');
 const CH_FILE0 = CH_PATH0.join(__dirname, '..', '..', 'data', 'charts-cache.json');
 try {
   const j0 = JSON.parse(CH_FS0.readFileSync(CH_FILE0, 'utf8'));
-  for (const [k0, v0] of Object.entries(j0 || {})) { if (v0 && typeof v0 === 'object' && v0.ts) chSet0(k0, v0); }
+  for (const [k0, v0] of Object.entries(j0 || {})) { if (v0 && typeof v0 === 'object' && v0.ts) CH_CACHE.set(k0, v0); }
   console.log('📦 Chart-Cache geladen: ' + CH_CACHE.size + ' Einträge');
 } catch (e) { /* erster Start — noch keine Datei */ }
 const chSet0 = (k0, v0) => {
-  chSet0(k0, v0);
+  CH_CACHE.set(k0, v0);
   try {
     clearTimeout(chSet0._t0);
     chSet0._t0 = setTimeout(() => { try { CH_FS0.writeFileSync(CH_FILE0, JSON.stringify(Object.fromEntries(CH_CACHE))); } catch (e) { /* egal */ } }, 2000);
