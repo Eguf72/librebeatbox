@@ -585,6 +585,38 @@ router.get('/charts/history/:year', async (req, res) => {
   }
 });
 
+// EINZEL-PLAY NACH NAME (Historische-Charts-Zeilen): ① NAS-Treffer · ② 1 kleine Spotify-Suche (budget-gesichert)
+router.get('/charts/play-by-name', async (req, res) => {
+  try {
+    const name0 = String(req.query.name || '').trim();
+    const artist0 = String(req.query.artist || '').trim();
+    if (!name0) return res.status(400).json({ status: 'error', message: 'name nötig' });
+    // ① LOKAL: liegt der Titel in der eigenen Sammlung → direkt spielen (kein Suchbudget!)
+    const hit0 = LOCAL_MATCH0(name0, artist0);
+    if (hit0) {
+      const sources0 = require('../sources/sources').getInstance();
+      await sources0.play({ path: hit0.path, filename: hit0.path, title: hit0.name, artist: hit0.artist, album: hit0.album, cover: hit0.cover, durationMs: (hit0.duration || 0) * 1000, format: CH_PATH0.extname(hit0.path).replace('.', '') });
+      return res.json({ status: 'success', provider: 'local', name: hit0.name, artist: hit0.artist, path: hit0.path });
+    }
+    // ② SPOTIFY: Track-Suche limit 1 (die Such-DROSSEL im search() schützt das Tageslimit)
+    let t0 = null;
+    try {
+      const m0 = await getSpotify().search('track:"' + name0 + '"' + (artist0 ? ' artist:"' + artist0 + '"' : ''), { type: 'track', limit: 1 });
+      t0 = (m0 || [])[0];
+    } catch (eX) {
+      if (!(eX && eX.__rate)) { /* weiter mit Name-only */ }
+      else throw eX;
+    }
+    if (!t0 && artist0) {
+      const m1 = await getSpotify().search('track:"' + name0 + '"', { type: 'track', limit: 1 });
+      t0 = (m1 || [])[0];
+    }
+    if (!t0 || !t0.uri) throw new Error('Kein Titel gefunden für „' + name0 + '"' + (artist0 ? ' – ' + artist0 : ''));
+    await getSpotify().play({ uri: t0.uri, name: t0.name });
+    res.json({ status: 'success', provider: 'spotify', uri: t0.uri, name: t0.name, artist: t0.artist });
+  } catch (error) { sendErr(res, error); }
+});
+
 // ── VORWÄRMEN: Charts beim Dienst-Start in den Cache (kein Warten am Display) ──
 const PREWARM0 = async () => {
     try {

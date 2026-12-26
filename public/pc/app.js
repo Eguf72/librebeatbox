@@ -569,7 +569,7 @@ async function renderSpotify() {
     clist.innerHTML = (chartItems.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + chartItems.length + ' Titel)</button></div>'
       : locals0.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + locals0.length + ' Titel · lokal)</button></div>' : '')
       + (all0.length
-      ? all0.map((t) => `<div class="li" ${t.uri ? 'data-uris="' + esc(t.uri) + '" data-lnm="' + esc(t.name) + '"' : (t.path ? 'data-lpath="' + esc(t.path) + '" data-lnm="' + esc(t.name) + '" data-lar="' + esc(t.artist || '') + '" data-lal="' + esc(t.album || '') + '" data-lcv="' + esc(t.cover || '') + '" data-ldur="' + (t.duration || 0) + '"' : '')} style="cursor:pointer"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">${t.uri ? 'Spotify' : (t.path ? 'lokal' : 'bald wieder')}</span></div>`).join('')
+      ? all0.map((t) => `<div class="li" data-lnm="${esc(t.name)}" data-lar="${esc(t.artist || '')}" ${t.uri ? 'data-uris="' + esc(t.uri) + '"' : (t.path ? 'data-lpath="' + esc(t.path) + '" data-lal="' + esc(t.album || '') + '" data-lcv="' + esc(t.cover || '') + '" data-ldur="' + (t.duration || 0) + '"' : '')} style="cursor:pointer"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist || '')}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">${t.uri ? 'Spotify' : (t.path ? 'lokal' : 'bald wieder')}</span></div>`).join('')
       : '<div class="muted">Keine Titel.</div>');
     clist.querySelectorAll('.li').forEach((li) => li.addEventListener('click', () => {
       if (li.dataset.uris) {
@@ -578,7 +578,12 @@ async function renderSpotify() {
         const ls0 = all0.filter((x) => !x.uri && x.path);
         api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: li.dataset.lpath, title: li.dataset.lnm, artist: li.dataset.lar, album: li.dataset.lal, cover: li.dataset.lcv || null, durationMs: (parseFloat(li.dataset.ldur) || 0) * 1000, queue: ls0.map((x) => ({ path: x.path, title: x.name, artist: x.artist || '', album: x.album || '', durationMs: (x.duration || 0) * 1000 })), queueIndex: Math.max(0, ls0.findIndex((x) => x.name === li.dataset.lnm)) }) }, 20000).then(() => toast('▶ ' + li.dataset.lnm + ' — auf der Box (lokal)')).catch((e) => toast(e.message, 'err'));
       } else {
-        toast('Ohne Spotify-Titel — spielbar, sobald das Suchbudget wieder frei ist', 'err');
+        const nm1 = li.dataset.lnm || '', ar1 = li.dataset.lar || '';
+        toast('Suche „' + nm1 + '“ …');
+        api('/api/streaming/charts/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
+          toast((r.provider === 'local' ? '▶ lokal: ' : '▶ Spotify: ') + (r.name || nm1) + ' — auf der Box');
+          setTimeout(playerPoll, 800);
+        }).catch((e) => toast(e.message, 'err'));
       }
     }));
     const pa = clist.querySelector('#chart-playall');

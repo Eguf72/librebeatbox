@@ -3341,7 +3341,19 @@
           renderTrackUI();
           api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: tr.dataset.spPath, title: tr.dataset.name, artist: tr.dataset.artist || '', album: tr.dataset.album || '', cover: tr.dataset.cover || null, durationMs: (parseFloat(tr.dataset.dur) || 0) * 1000 }) }, 20000).then(() => { openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify'); toast('Musik: ' + tr.dataset.name, 'ok'); }).catch((e2) => toast(e2.message || 'startet nicht', 'err'));
         } else {
-          toast('Ohne Spotify-Titel — spielbar, sobald das Suchbudget wieder frei ist', 'err');
+          const nm1 = tr.dataset.name, ar1 = tr.dataset.artist || '';
+          toast('Suche „' + nm1 + '“ …');
+          api('/api/streaming/charts/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
+            if (r.provider === 'spotify') {
+              state.track = { title: r.name || nm1, artist: r.artist || ar1, source: 'spotify', cover: null, format: 'OGG' };
+              state.activeSource = 'spotify';
+              state.isPlaying = true;
+              state.playStartAt = Date.now();
+              renderTrackUI();
+              openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify');
+            }
+            toast((r.provider === 'local' ? '▶ lokal: ' : '▶ Spotify: ') + (r.name || nm1), 'ok');
+          }).catch((e1) => toast(e1.message || 'nicht gefunden', 'err'));
         }
       }
     });
