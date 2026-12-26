@@ -2779,6 +2779,13 @@
       const list = $('#queue-list');
       try {
         const st = await api('/api/sources/status', {}, 8000);
+        const serverQueue = ((st.queue || []).filter((t) => t && (t.path || t.uri)));
+        if (serverQueue.length) {
+          // SERVER-Warteschlange zuerst (Chartlisten/Alben/lokal)
+          const qi = st.queueIndex != null ? st.queueIndex : -1;
+          list.innerHTML = serverQueue.map((t, i) => `<div class="li"><div><b>${esc((t.title || t.name || '').slice(0, 60))}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div>${i === qi ? '<span class="badge">▮</span>' : ''}</div>`).join('');
+          return;
+        }
         if ((st.activeSource || '') === 'spotify') {
           // Spotify: die CONNECT-Warteschlange (go-librespot auf der Box)
           const d = await api('/api/streaming/speaker-queue', {}, 8000);

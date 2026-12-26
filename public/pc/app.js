@@ -1030,6 +1030,21 @@ async function ppQueuePaint(src) {
   const q = $('#pp-queue');
   if (!q) return;
   const active = (src && src.activeSource) || '';
+  const serverQueue = (src && src.queue || []).filter((t) => t && (t.path || t.uri));
+  const sQi = Number.isInteger(src && src.queueIndex) ? src.queueIndex : -1;
+  if (serverQueue.length) {
+    // SERVER-Warteschlange ist die Wahrheit (Chartlisten/Alben/lokale Listen — jede UI abspielt hier rein)
+    q.innerHTML = serverQueue.map((t, i) =>
+      '<div class="liq' + (i === sQi ? ' now' : '') + '"><div>' + esc(i + 1 + '. ' + (t.title || t.name || t.uri)) + '</div><button data-qset="' + i + '">▶</button></div>').join('');
+    q.querySelectorAll('[data-qset]').forEach((b) => b.addEventListener('click', () => {
+      const i = parseInt(b.dataset.qset, 10);
+      const it = serverQueue[i];
+      if (!it) return;
+      api(it.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(it.uri ? { uri: it.uri, queue: serverQueue, queueIndex: i } : { path: it.path, title: it.title || it.name, queue: serverQueue, queueIndex: i }) }, 20000)
+        .then(() => setTimeout(playerPoll, 500)).catch((e2) => toast(e2.message, 'err'));
+    }));
+    return;
+  }
   if (active === 'spotify') {
     try {
       const d = await api('/api/streaming/speaker-queue', {}, 8000);
