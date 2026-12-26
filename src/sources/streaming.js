@@ -733,6 +733,9 @@ class StreamingSource extends EventEmitter {
     const golrBodies = [];
     if (context) { golrBodies.push({ context_uri: context }); golrBodies.push({ uri: context }); }
     golrBodies.push({ uri });
+    // SITZUNGSÜBERNAHME: go-librespot nimmt Steuerknöpfe nur aus der aktiven Übernahme an —
+    // ohne die Aktivierung ignoriert es Chart-/Quell-Wechsel (bis zum Neustart!)
+    try { await this._goApi('/player/activate', {}, 4000); } catch (e) { /* ältere golr-Version: egal */ }
     for (const playBody of golrBodies) {
       try {
         await this._goApi('/player/play', playBody, 5000);
@@ -839,9 +842,11 @@ class StreamingSource extends EventEmitter {
       try { await this._goApi('/player/play', body !== undefined ? body : {}, 4000); return true; } catch (e) {}
     }
     if (p === '/me/player/next')     {
+      try { await this._goApi('/player/activate', {}, 4000); } catch (e) {}
       if (await golrTry(['/player/next', '/player/skip_next', '/player/skipNext'])) return true;
     }
     if (p === '/me/player/previous') {
+      try { await this._goApi('/player/activate', {}, 4000); } catch (e) {}
       if (await golrTry(['/player/prev', '/player/skip_prev', '/player/skipPrev', '/player/previous'])) return true;
     }
     if (p.startsWith('/me/player/seek')) {
