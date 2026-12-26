@@ -600,9 +600,11 @@ class StreamingSource extends EventEmitter {
     return rows;
   }
 
-  /** Aktuelle Warteschlange (currently_playing + queue) */
+  /** Aktuelle Warteschlange (currently_playing + queue) — Feb-2026: golr /player/queue direkt (die Web-API-Formular fehlen) */
   async myQueue() {
     this.requireConn();
+    try { return await this._goApi('/player/queue', undefined, 6000); }
+    catch (e) { /* Web-API-Fallback */ }
     const data = await this._api('/me/player/queue');
     return {
       current: (data.currently_playing && data.currently_playing.uri)
