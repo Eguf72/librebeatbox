@@ -358,8 +358,13 @@
     updateNPB();
   }
 
-  /** Im Listen-Kontext blättern (Next/Prev) */
-  function skip(dir) {
+  /** Im Listen-Kontext blättern (Next/Prev) — zuerst die SERVER-Warteschlange (übergreifend) */
+  async function skip(dir) {
+    try {
+      const r = await api('/api/sources/queue/' + (dir > 0 ? 'next' : 'previous'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 8000);
+      if (r && r.done) throw new Error('queue-leer');
+      return;
+    } catch (e) { /* Fallback */ }
     if (state.activeSource === 'spotify') {
       api('/api/streaming/' + (dir > 0 ? 'next' : 'previous'), { method: 'POST' })
         .catch((e) => toast(e.message || e, 'err'));
@@ -2804,7 +2809,13 @@
         if (serverQueue.length) {
           // SERVER-Warteschlange zuerst (Chartlisten/Alben/lokal)
           const qi = st.queueIndex != null ? st.queueIndex : -1;
-          list.innerHTML = serverQueue.map((t, i) => `<div class="li"><div><b>${esc((t.title || t.name || '').slice(0, 60))}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div>${i === qi ? '<span class="badge">▮</span>' : ''}</div>`).join('');
+          list.innerHTML = serverQueue.map((t, i) => `<div class="li" data-qpick="${i}" style="cursor:pointer"><div><b>${esc((t.title || t.name || '').slice(0, 60))}</b><div class="muted">${esc([t.artist, t.album].filter(Boolean).join(' · '))}${i === qi ? ' · läuft gerade' : ''}</div></div><span class="badge">${i === qi ? '▮' : '▶'}</span></div>`).join('');
+          list.querySelectorAll('[data-qpick]').forEach((el2) => el2.addEventListener('click', () => {
+            const pick = serverQueue[parseInt(el2.dataset.qpick, 10)];
+            if (!pick) return;
+            if (pick.uri) api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: pick.uri, queue: serverQueue, queueIndex: parseInt(el2.dataset.qpick, 10) }) }).catch((e2) => toast(e2.message || e2, 'err'));
+            else api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: pick.path, title: pick.title || pick.name, queue: serverQueue, queueIndex: parseInt(el2.dataset.qpick, 10) }) }).catch((e2) => toast(e2.message || e2, 'err'));
+          }));
           return;
         }
         if ((st.activeSource || '') === 'spotify') {
