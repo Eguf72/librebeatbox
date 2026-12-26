@@ -3,7 +3,11 @@ Stand: 18.12.2026 · Einträge kommen von Oliver — Bauauftrag erfolgt einzeln 
 
 ## Von Oliver (18.12.2026)
 
-### 1. Spotify: „Charts & Automatisches“ — ✅ GEBUT (18.12.2026) — Umfang siehe Bestätigung oben
+### 1. Spotify: „Charts & Automatisches“ — ✅ GEBUT (18.12./20.12.2026) + Feb-2026-Erweiterung (26.12.)
+- Wochens-Songs/Album-Charts laufen vom Apple-RSS-Feed (kein Account) + Spotify-Track-Suche
+- Top50/Viral50: Feb-2026 liest fremde Chartlisten NICHT (404 items / Forbidden tracks — bewiesen) → «Alles abspielen» = Connect-Playlist-URI (ein Knopf läuft)
+- Entdeckungen & Genre-Mix: Spotify-Empfehlungen Feb-2026 eingeschränkt → Fallback = eigener Katalog nach Genre (Lokale Liste ✓ anspielbar)
+- Cover fehlt bei Spotify-Feb-2026-Trackern → Cover-Nachschlage über Track-Suche (Display+PC)
 Karte in der Spotify-Ansicht (Display + PC) mit diesen Listen je Zeile:
 - **Wochen-Singles Top 20** — Spotify-Chartliste „Top 50 – Global/Deutschland“, auf 20 gekürzt
   (Liste zur Laufzeit per Suche + Owner-Check auf Spotify — unempfindlich gegen Namens-/ID-Änderungen)
