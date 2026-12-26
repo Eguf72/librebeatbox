@@ -1117,3 +1117,6 @@ function pcFeedQueue(items) {   // aktuelle Musik-Liste zur Wiedergabeliste mach
 }
 
 show('ueber');
+// BOOT-SPLASH (PC) ausblenden sobald die erste Ansicht steht:
+const pcSplash = document.getElementById('boot-splash');
+if (pcSplash) { pcSplash.classList.add('gone'); setTimeout(() => pcSplash.remove(), 500); }
