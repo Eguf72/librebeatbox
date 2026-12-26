@@ -573,9 +573,12 @@
     }
 
     $('#btn-play-pause').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
-    $('#btn-prev').disabled = !(state.listContext.type && state.listContext.index > 0);
-    $('#btn-next').disabled = !(state.listContext.type && state.listContext.index >= 0
+    const spotifyActive = (state.activeSource === 'spotify');
+    // Bei Spotify-Connect-Playback kann IMMER gesprungen werden (go-librespot steuert selbst) —
+    // die Disabled-Impfung gilt nur für lokale Listen (listContext)
+    $('#btn-next').disabled = !spotifyActive && !(state.listContext.type && state.listContext.index >= 0
       && state.listContext.index < state.listContext.items.length - 1);
+    $('#btn-prev').disabled = !spotifyActive && !(state.listContext.type && state.listContext.index > 0);
 
     syncVolumeUI();
   }
