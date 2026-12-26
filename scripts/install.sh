@@ -147,7 +147,7 @@ log "Basis-Pakete installiert"
 
 # ── Schritt 2: Audio-Pakete (echte Abspieler für Local & Radio) ─────────────
 step "2/9  Audio-Abhängigkeiten installieren"
-apt-get install -y -qq alsa-utils ffmpeg mpg123 > /dev/null
+apt-get install -y -qq alsa-utils ffmpeg mpg123 fbi > /dev/null
 log "alsa-utils, ffmpeg (ffplay), mpg123 installiert"
 
 # ── Schritt 3: Node.js LTS ──────────────────────────────────────────────────
@@ -544,6 +544,8 @@ WantedBy=multi-user.target
 EOF
   # ── BOOT-LOGO (Ansi auf der Boot-Konsole — während des Linux-Boots sichtbar) ──
   install -m 0755 "$INSTALL_DIR/scripts/boot-logo.sh" /usr/local/bin/librebeatbox-bootlogo
+  mkdir -p /usr/local/lib/librebeatbox
+  install -m 0644 "$INSTALL_DIR/public/boot-logo.png" /usr/local/lib/librebeatbox/boot-logo.png
   cp "$INSTALL_DIR/scripts/boot-logo.service" /etc/systemd/system/librebeatbox-bootlogo.service
   systemctl daemon-reload
   systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true

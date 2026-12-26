@@ -1,12 +1,12 @@
 [Unit]
-Description=LibreBeatbox Boot-Logo (Ansi, tty1, wÃ¤hrent des Bootens)
-After=systemd-vconsole-setup.service
-Before=basic.target
+Description=LibreBeatbox Boot-Logo (Bild am Framebuffer)
+After=systemd-vconsole-setup.service systemd-tmpfiles-setup.service
 
 [Service]
-Type=oneshot
-RemainAfterExit=yes
+Type=simple
 ExecStart=/usr/local/bin/librebeatbox-bootlogo
+Restart=on-failure
+RestartSec=2
 
 [Install]
-WantedBy=sysinit.target
+WantedBy=basic.target
