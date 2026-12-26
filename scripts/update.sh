@@ -97,21 +97,7 @@ GOLRUNIT
       fi
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
-      # ── BOOT-LOGO installieren (Ansi-Bootscreen) + Unit auf sysinit-Frühstart aktualisieren ──
-install -m 0755 /opt/librebeatbox/scripts/boot-logo.sh /usr/local/bin/librebeatbox-bootlogo 2>/dev/null || true
-mkdir -p /usr/local/lib/librebeatbox 2>/dev/null || true
-install -m 0644 /opt/librebeatbox/public/boot-logo.png /usr/local/lib/librebeatbox/boot-logo.png 2>/dev/null || true
-install -m 0644 /opt/librebeatbox/public/boot-logo.bmp /usr/local/lib/librebeatbox/boot-logo.bmp 2>/dev/null || true
-install -m 0644 /opt/librebeatbox/public/boot-logo.raw565 /usr/local/lib/librebeatbox/boot-logo.raw565 2>/dev/null || true
-cp /opt/librebeatbox/scripts/boot-logo.service /etc/systemd/system/librebeatbox-bootlogo.service 2>/dev/null || true
-systemctl daemon-reload 2>/dev/null || true
-systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
-if [ -f /boot/firmware/cmdline.txt ] && ! grep -q 'loglevel=' /boot/firmware/cmdline.txt; then
-  sed -i 's/$/ quiet loglevel=3 systemd.show_status=auto/' /boot/firmware/cmdline.txt
-fi
-systemctl daemon-reload 2>/dev/null || true
-
-systemctl restart librebeatbox-connect
+      systemctl restart librebeatbox-connect 2>/dev/null || true
       bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
       echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
     else
@@ -156,5 +142,18 @@ install -m 0755 /opt/librebeatbox/scripts/update.sh /usr/local/bin/librebeatbox-
 install -m 0755 /opt/librebeatbox/scripts/power.sh  /usr/local/bin/librebeatbox-power  2>/dev/null || true
 install -m 0755 /opt/librebeatbox/scripts/wifi.sh   /usr/local/bin/librebeatbox-wifi   2>/dev/null || true
 install -m 0755 /opt/librebeatbox/scripts/audio-share.sh /usr/local/bin/librebeatbox-audio-share 2>/dev/null || true
+
+# ── BOOT-LOGO installieren (jedes Update — oberste Ebene, nicht mehr im Spotify-Zweig) ──
+install -m 0755 /opt/librebeatbox/scripts/boot-logo.sh /usr/local/bin/librebeatbox-bootlogo 2>/dev/null || true
+mkdir -p /usr/local/lib/librebeatbox 2>/dev/null || true
+install -m 0644 /opt/librebeatbox/public/boot-logo.raw565 /usr/local/lib/librebeatbox/boot-logo.raw565 2>/dev/null || true
+install -m 0644 /opt/librebeatbox/public/boot-logo.bmp /usr/local/lib/librebeatbox/boot-logo.bmp 2>/dev/null || true
+install -m 0644 /opt/librebeatbox/public/boot-logo.png /usr/local/lib/librebeatbox/boot-logo.png 2>/dev/null || true
+cp /opt/librebeatbox/scripts/boot-logo.service /etc/systemd/system/librebeatbox-bootlogo.service 2>/dev/null || true
+systemctl daemon-reload 2>/dev/null || true
+systemctl enable librebeatbox-bootlogo -q 2>/dev/null || true
+if [ -f /boot/firmware/cmdline.txt ] && ! grep -q 'loglevel=' /boot/firmware/cmdline.txt; then
+  sed -i 's/$/ quiet loglevel=3 systemd.show_status=auto/' /boot/firmware/cmdline.txt
+fi
 
 echo "UPDATE OK"
