@@ -255,6 +255,8 @@ if (require.main === module) {
               const pausedNow = !!(pl.paused || (j.playback && j.playback.paused));
               const sig = [name, artist, cover || '', pausedNow ? 'p' : 'l', posMs].join('|');
               if (sig === golrLastSig) return;
+              golrLastSig = sig;     // (für JOURNAL: Trackwechsel protokoll)
+              try { console.log('🎧 golr-status: ' + name.slice(0, 40) + ' · Cover: ' + (cover || 'KEINS') + ' · Position: ' + posMs); } catch (eL) {}
               golrLastSig = sig;
               let smx; try { smx = require('./sources/sources').getInstance(); } catch (e) { return; }
               if (!name) {

@@ -503,22 +503,28 @@
     const t = state.track || {};
     $$('.player-track-title').forEach((el) => {
       const txt = t.title || '–';
-      el.innerHTML = '<span class="lb-marquee">' + esc(txt) + '</span>';
-      // LAUFBAND: bei zu langem Titel duplizieren + gleichmäßig scrollen, sonst statisch
+      // GUARD: nur bei Titelwechsel umbauen — ein laufendes LAUFBAND läuft ungestört weiter
+      // (jeder Neubau startet die Animation neu → sichtbarer Sprung)
+      if (el.dataset.lbt === txt) return;
+      el.dataset.lbt = txt;
+      el.classList.remove('mq');
+      const SEP = ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 ';
+      el.innerHTML = '<span class="lb-marquee">' + esc(txt + SEP + txt + SEP) + '</span>';
+      // 2× (Text+Trenner) → translateX(-50%) ist der NAHTLOSE Umlauf (kein Sprung ins Leere)
       requestAnimationFrame(() => {
         try {
           const span = el.firstChild;
           if (!span) return;
-          const longTitle = txt.length > 26;                     // heuristisch (font-breite ~27px)
-          if (longTitle || span.scrollWidth > el.clientWidth + 6) {
-            span.textContent = txt + '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0' + txt;   // nahtloser Loop (2×Text)
+          const longTitle = txt.length > 26 || span.scrollWidth > el.clientWidth + 6;
+          if (longTitle) {
             el.classList.add('mq');
-            span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's';
+            span.style.animationDuration = Math.max(12, Math.round(txt.length * 0.42)) + 's';
           } else {
             el.classList.remove('mq');
             span.style.animationDuration = '';
+            el.innerHTML = '<span class="lb-marquee">' + esc(txt) + '</span>';
           }
-        } catch (e) { /* Titel bleibt einfach stehen */ }
+        } catch (e) { /* Titel bleibt stehen */ }
       });
     });
     $$('.player-artist').forEach((el) => { el.textContent = t.artist || ' '; });
@@ -1584,6 +1590,22 @@
 
   async function spOpenChart(key) {
     const list = $('#spotify-list');
+    if (key.startsWith('songs50')) {
+      const country2 = key.endsWith('global') ? 'global' : 'de';
+      list.innerHTML = '<div class="list-hint">Lade Chart (50 Titel) …</div>';
+      try {
+        const d = await api('/api/streaming/charts-songs-week?country=' + country2 + '&limit=50', {}, 60000);
+        renderSpTracks(d.tracks || []);
+        const items = (d.tracks || []).filter((t) => t && t.uri);
+        if (items.length) {
+          list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + items.length + ' Titel)</button>');
+          list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+        }
+        const sEl2 = $('#sp-view-title');
+        if (sEl2) sEl2.textContent = (d.title || 'Chart') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
+      } catch (e) { list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>'; }
+      return;
+    }
     if (key.startsWith('songs-week')) {
       const country = key.endsWith('global') ? 'global' : 'de';
       list.innerHTML = '<div class="list-hint">Lade Charts …</div>';

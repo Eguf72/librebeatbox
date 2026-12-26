@@ -288,8 +288,12 @@ router.get('/charts/cover-lookup', async (req, res) => {
     const m = await getSpotify().search(`track:"${name}" artist:"${artist}"`, { type: 'track', limit: 1 });
     const cover = (m && m[0] && m[0].cover) || null;
     COVER_CACHE.set(key, cover);
+    console.log('🖼️ Cover-Lookup: «' + name.slice(0, 40) + '» → ' + (cover ? 'Cover ✓' : 'KEINS'));
     res.json({ status: 'success', cover });
-  } catch (error) { sendErr(res, error); }
+  } catch (error) {
+    console.log('🖼️ Cover-Lookup FEHLER: ' + String(error.message).slice(0, 120));
+    sendErr(res, error);
+  }
 });
 const CHART_KEYS = {
   'top20-de':     { list: 'Top 50 - Deutschland', limit: 20, title: 'Weekly Singles Charts DE (Top 20)' },
@@ -365,7 +369,7 @@ router.get('/charts/:key', async (req, res) => {
 // Wochen-Alben-Charts (Apple-RSS — ohne Account, mit Cover); land=de|global
 router.get('/charts-albums-week', async (req, res) => {
   const country = (req.query.country === 'global') ? 'us' : (req.query.country || 'de');
-  const limit = Math.min(20, parseInt(req.query.limit, 10) || 10);
+  const limit = Math.min(50, parseInt(req.query.limit, 10) || 10);
   const cacheKey = 'albweek:' + country + ':' + limit;
   const c = CH_CACHE.get(cacheKey);
   if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
@@ -398,7 +402,7 @@ router.get('/charts-albums-week', async (req, res) => {
 // WOCHEN-SINGLES (Apple-RSS „Meistgespielt“) → auf Spotify TRACKS gemappt (Suche), anspielbar
 router.get('/charts-songs-week', async (req, res) => {
   const country = (req.query.country === 'global') ? 'us' : (req.query.country || 'de');
-  const limit = Math.min(20, parseInt(req.query.limit, 10) || 20);
+  const limit = Math.min(50, parseInt(req.query.limit, 10) || 20);
   const cacheKey = 'songsweek:' + country + ':' + limit;
   const c = CH_CACHE.get(cacheKey);
   if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });

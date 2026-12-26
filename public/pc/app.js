@@ -975,7 +975,7 @@ async function playerPoll() {
       try {
         const span = title.firstChild;
         const long = txt.length > 24 || (span && span.scrollWidth > title.clientWidth + 6);
-        if (long) { span.textContent = (txt + ' \u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0 ') + (txt + ' \u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0 '); title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
+        if (long) { span.textContent = (txt + ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 ') + (txt + ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 '); title.classList.add('mq'); span.style.animationDuration = Math.max(10, Math.round(txt.length * 0.45)) + 's'; }
         else { title.classList.remove('mq'); }
       } catch (e) {}
     });
