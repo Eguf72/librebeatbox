@@ -291,16 +291,35 @@ class StreamingSource extends EventEmitter {
 
   async search(q, { type = 'track', limit = 30 } = {}) {
     this.requireConn();
-    // Spotify Feb-2026: /search limit max 10 (vorher 50)
-    const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=${type}&limit=${Math.min(10, Math.max(1, limit))}`);
-    return (data.tracks && data.tracks.items || []).map((t) => ({
-      uri: t.uri,
-      name: t.name,
-      artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
-      album: (t.album && t.album.name) || '',
-      cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
-      duration: Math.round((t.duration_ms || 0) / 1000),
-    }));
+    // ── Such-DROSSEL: schützt das enge Feb-2026-Suchbudget (429 = Tageslimit!) ──
+    const now0 = Date.now();
+    if ((this._searchCooldownUntil || 0) > now0) {
+      const min0 = Math.max(1, Math.round(((this._searchCooldownUntil - now0) / 60000)));
+      throw new Error('Spotify-Suche pausiert (Suchbudget) — wieder in ~' + min0 + ' min. Wiedergabe und «Liste abspielen» über Connect laufen weiter ✓');
+    }
+    const last0 = this._lastSearchAt || 0;
+    if (last0 && now0 - last0 < 3500) await new Promise((r) => setTimeout(r, Math.min(3500 - (now0 - last0), 10000)));
+    try {
+      this._lastSearchAt = Date.now();
+      // Spotify Feb-2026: /search limit max 10 (vorher 50)
+      const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=${type}&limit=${Math.min(10, Math.max(1, limit))}`);
+      return (data.tracks && data.tracks.items || []).map((t) => ({
+        uri: t.uri,
+        name: t.name,
+        artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
+        album: (t.album && t.album.name) || '',
+        cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
+        duration: Math.round((t.duration_ms || 0) / 1000),
+      }));
+    } catch (e0) {
+      if (e0 && e0.__rate) {
+        const sec0 = Math.min(Math.max(e0.retryAfter || 0, 300), 86400);
+        this._searchCooldownUntil = Date.now() + sec0 * 1000;
+        const min0 = Math.max(1, Math.round(sec0 / 60));
+        throw new Error('Spotify-Suche pausiert (Suchbudget) — wieder in ~' + min0 + ' min. Wiedergabe und «Liste abspielen» über Connect laufen weiter ✓');
+      }
+      throw e0;
+    }
   }
 
   /** CHARTS & AUTOMATISCHES: Spotify-eigene Chartlisten — STABILITY: bekannte Liste-IDs zuerst

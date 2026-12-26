@@ -264,7 +264,7 @@ router.post('/volume', async (req, res) => {
 
 /* ══════════════ CHARTS & AUTOMATISCHES (Punkt 1) ══════════════ */
 const CH_CACHE = new Map();        // key → { ts, payload }
-const CH_TTL = 60 * 60 * 1000;     // 1 Stunde
+const CH_TTL = 12 * 60 * 60 * 1000;  // 12 Stunden — die Suchbudget-Quelle schützen
 
 const musicLibrary = (() => { try { return require('../library').musicLibrary; } catch (e) { return null; } })();
 function topLibraryGenres(n = 3) {
@@ -337,10 +337,15 @@ router.get('/charts/album-tracks', async (req, res) => {
   try {
     const name = String(req.query.name || ''), artist = String(req.query.artist || '');
     if (!name) return res.status(400).json({ status: 'error', message: 'album name nötig' });
+    const ck0 = 'chart:albtracks:' + name;
+    const c0 = CH_CACHE.get(ck0);
+    if (c0 && Date.now() - c0.ts < 86400000 && Array.isArray(c0.payload) && c0.payload.length) {
+      return res.json({ status: 'success', name, artist, tracks: c0.payload, cached: true });
+    }
     const q = (artist ? ('artist:"' + artist + '" ') : '') + ('album:"' + name + '"');
     const m = await getSpotify().search(q, { type: 'track', limit: 10 });
     const tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(name.toLowerCase().slice(0, 8))));
-    CH_CACHE.set('chart:albtracks:' + name, { ts: Date.now(), payload: tracks });
+    if (tracks.length) CH_CACHE.set(ck0, { ts: Date.now(), payload: tracks });
     res.json({ status: 'success', name, artist, tracks });
   } catch (error) { sendErr(res, error); }
 });
@@ -427,6 +432,8 @@ router.get('/charts-songs-week', async (req, res) => {
     const tracks = [];
     for (const s of songs) {
       try {
+        if ((sp._searchCooldownUntil || 0) > Date.now()) break;        // Budget zu — nicht weiterabwerfen
+        await new Promise((r0) => setTimeout(r0, 4000));               // 4 s Abstand
         const m = await sp.search(`track:"${s.name}" artist:"${s.artist}"`, { type: 'track', limit: 1 });
         const t = m[0] || null;
         tracks.push(t ? {
@@ -457,15 +464,22 @@ router.get('/charts/genre-auto/:genre', async (req, res) => {
       if (!tracks || !tracks.length) errs.push('recommendations leer (Feb-2026)');
     } catch (e) { errs.push(String(e.message).slice(0, 160)); }
     if (!tracks || !tracks.length) {
-      // Fallback: EIGENER Katalog nach Genre aus der Bibliothek (kein Spotify-Lesen nötig)
+      // Fallback: EIGENER KATALOG (kein Spotify-Lesen nötig) — 3 Stufen: Genre-Tag → Breitensuche (Genre-Text)
+      // → gemischte Liste aus dem ganzen Katalog — der Mix bleibt so IMMER anspielbar, NIE leer
       try {
         const musicLibrary0 = musicLibrary || ((musicLibrary0 = null), require('../library').musicLibrary);
-        const d = musicLibrary0.queryTracks ? musicLibrary0.queryTracks({ genre, limit: 25 }) : null;
-        tracks = (d && d.tracks || []).map((t) => ({
+        const toLocal0 = (t) => ({
           uri: null,   // lokal — wird über play-file gespielt
           local: true, path: t.path, name: t.name || t.title || '', artist: t.artist || '',
           album: t.album || '', cover: t.cover || null, duration: t.durationSec || 0,
-        }));
+        });
+        const pick0 = (params) => musicLibrary0.queryTracks ? ((musicLibrary0.queryTracks(params) || {}).tracks || []) : [];
+        let ts0 = pick0({ genre, limit: 60 });
+        if (!ts0.length) ts0 = pick0({ q: genre, limit: 60 });
+        if (!ts0.length) ts0 = pick0({ genre: 'pop', limit: 60 });
+        if (!ts0.length) ts0 = pick0({ limit: 60 });
+        for (let i0 = ts0.length - 1; i0 > 0; i0--) { const j0 = Math.floor(Math.random() * (i0 + 1)); [ts0[i0], ts0[j0]] = [ts0[j0], ts0[i0]]; }
+        tracks = ts0.slice(0, 25).map(toLocal0);
         fellBack = 'lokale Genre-Titel';
       } catch (e2) { errs.push(String(e2.message).slice(0, 160)); }
       title0 += (fellBack ? ' · lokal' : '');
@@ -477,8 +491,7 @@ router.get('/charts/genre-auto/:genre', async (req, res) => {
 });
 
 // ── VORWÄRMEN: Charts beim Dienst-Start in den Cache (kein Warten am Display) ──
-setTimeout(() => {
-  (async () => {
+const PREWARM0 = async () => {
     try {
       const sp0 = getSpotify();
       if (!sp0.tokens) return;
@@ -490,9 +503,13 @@ setTimeout(() => {
       };
       for (const [ckey, country, limit] of [['songs-week-de', 'de', 20], ['songs-week-global', 'us', 20], ['songs50-de', 'de', 50]]) {
         try {
+          const cfresh0 = CH_CACHE.get('songsweek:' + country + ':' + limit);
+          if (cfresh0 && Date.now() - cfresh0.ts < 20 * 3600 * 1000) { console.log('🔥 Vorwärmen: ' + ckey + ' · Cache frisch — übersprungen'); continue; }
           const mapped = [];
           for (const s0w of await appleSongs(country, limit)) {
             try {
+              if ((sp0._searchCooldownUntil || 0) > Date.now()) break;   // Budget zu — nicht weiterabwerfen
+              await new Promise((r0) => setTimeout(r0, 4000));            // 4 s Abstand zwischen Suchen
               const m0 = await sp0.search(`track:"${s0w.name}" artist:"${s0w.artistName}"`, { type: 'track', limit: 1 });
               const t0 = m0[0] || null;
               mapped.push(t0 || { uri: null, name: s0w.name, artist: s0w.artistName, album: s0w.albumName || '', cover: null, duration: 0 });
@@ -512,7 +529,16 @@ setTimeout(() => {
         }
       } catch (e) { /* offline */ }
     } catch (e) { /* Token noch nicht da — beim nächsten Dienst-Start */ }
-  })();
-}, 4000);
+    // Wenn das Suchbudget gerade zu ist: das Vorwärmen setzt sich selbst neu an, sobald es freigibt
+    try {
+      const spX = getSpotify();
+      if ((spX._searchCooldownUntil || 0) > Date.now() + 60000) {
+        const waitX = (spX._searchCooldownUntil - Date.now()) + 120000;
+        console.log('🔥 Vorwärmen: Suchbudget zu — neuer Anlauf in ~' + Math.round(waitX / 3600000 * 10) / 10 + ' h');
+        setTimeout(PREWARM0, waitX);
+      }
+    } catch (e) { /* egal */ }
+};
+setTimeout(PREWARM0, 4000);
 
 module.exports = router;
