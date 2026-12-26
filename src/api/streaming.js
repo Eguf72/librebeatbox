@@ -234,19 +234,6 @@ router.post('/seek', async (req, res) => {
 });
 
 const COVER_CACHE = new Map();
-router.get('/charts/cover-lookup', async (req, res) => {
-  const name = String(req.query.name || '').slice(0, 120);
-  const artist = String(req.query.artist || '').slice(0, 120);
-  const key = (name + '|' + artist).toLowerCase();
-  if (!name) return res.status(400).json({ status: 'error', message: 'name nötig' });
-  if (COVER_CACHE.has(key)) return res.json({ status: 'success', cover: COVER_CACHE.get(key) });
-  try {
-    const m = await getSpotify().search(`track:"${name}" artist:"${artist}"`, { type: 'track', limit: 1 });
-    const cover = (m && m[0] && m[0].cover) || null;
-    COVER_CACHE.set(key, cover);
-    res.json({ status: 'success', cover });
-  } catch (error) { sendErr(res, error); }
-});
 
 router.post('/queue-add', async (req, res) => {
   try {
@@ -278,6 +265,19 @@ function topLibraryGenres(n = 3) {
 }
 
 // Spotify-Chartlisten (Namen sind Spotify-Katalogbezeichnungen — Auflösung per Suche+Owner-Check)
+router.get('/charts/cover-lookup', async (req, res) => {
+  const name = String(req.query.name || '').slice(0, 120);
+  const artist = String(req.query.artist || '').slice(0, 120);
+  const key = (name + '|' + artist).toLowerCase();
+  if (!name) return res.status(400).json({ status: 'error', message: 'name nötig' });
+  if (COVER_CACHE.has(key)) return res.json({ status: 'success', cover: COVER_CACHE.get(key) });
+  try {
+    const m = await getSpotify().search(`track:"${name}" artist:"${artist}"`, { type: 'track', limit: 1 });
+    const cover = (m && m[0] && m[0].cover) || null;
+    COVER_CACHE.set(key, cover);
+    res.json({ status: 'success', cover });
+  } catch (error) { sendErr(res, error); }
+});
 const CHART_KEYS = {
   'top20-de':     { list: 'Top 50 - Deutschland', limit: 20, title: 'Weekly Singles Charts DE (Top 20)' },
   'top20-global': { list: 'Top 50 - Global', limit: 20, title: 'Weekly Singles Charts Global (Top 20)' },
