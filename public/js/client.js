@@ -504,24 +504,23 @@
     $$('.player-track-title').forEach((el) => {
       const txt = t.title || '–';
       // GUARD: nur bei Titelwechsel umbauen — ein laufendes LAUFBAND läuft ungestört weiter
-      // (jeder Neubau startet die Animation neu → sichtbarer Sprung)
       if (el.dataset.lbt === txt) return;
       el.dataset.lbt = txt;
       el.classList.remove('mq');
-      const SEP = ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 ';
-      el.innerHTML = '<span class="lb-marquee">' + esc(txt + SEP + txt + SEP) + '</span>';
-      // 2× (Text+Trenner) → translateX(-50%) ist der NAHTLOSE Umlauf (kein Sprung ins Leere)
+      // ERST den Einzeltext einsetzen und MESSEN (sonst scrollt alles):
+      el.innerHTML = '<span class="lb-marquee">' + esc(txt) + '</span>';
       requestAnimationFrame(() => {
         try {
           const span = el.firstChild;
           if (!span) return;
-          const longTitle = txt.length > 26 || span.scrollWidth > el.clientWidth + 6;
+          const SEP = ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0·\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 ';
+          const longTitle = (txt.length > 26) || (span.scrollWidth > el.clientWidth + 6);
           if (longTitle) {
+            // 2× (Text+Trenner) → translateX(-50%) wickelt NAHTLOS (kein Sprung)
+            span.textContent = (txt + SEP) + (txt + SEP);
             el.classList.add('mq');
             span.style.animationDuration = Math.max(12, Math.round(txt.length * 0.42)) + 's';
           } else {
-            el.classList.remove('mq');
-            span.style.animationDuration = '';
             el.innerHTML = '<span class="lb-marquee">' + esc(txt) + '</span>';
           }
         } catch (e) { /* Titel bleibt stehen */ }

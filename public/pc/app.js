@@ -169,9 +169,11 @@ async function renderPlayback() {
 /* ── Musik-Bibliothek: Kategorien · Interpreten/Alben/Titel · Genres · Jahre · Playlists ── */
 let musikCat = 'kategorien';
 
-async function musikPlay(path, titel, artist, album, cover, durMs) {
+async function musikPlay(path, titel, artist, album, cover, durMs, queue) {
   try {
-    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, title: titel, artist, album, cover, durationMs }) }, 20000);
+    const body = { path, title: titel, artist, album, cover, durationMs: durMs || 0 };
+    if (queue && queue.length) { body.queue = queue.filter((x) => x && x.path); body.queueIndex = queue.findIndex((x) => x && x.path === path); }
+    await api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 20000);
     toast('▶ ' + (titel || 'Titel') + ' — läuft auf der Box');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -194,7 +196,7 @@ function musikRows(items, onClick, rightLabel) {
         pcFeedQueue(items);          // ganze Liste → Wiedergabeliste des Player-Panels
         pcIdx = i;
         ppPlayStart = Date.now(); ppPlaying = true; ppPaintQueue();
-        musikPlay(x._play, x._titel, x._artist, x._album, x._cover, x._dur);   // Titelzeile: ganze Zeile spielt
+        musikPlay(x._play, x._titel, x._artist, x._album, x._cover, x._dur, pcQueue);   // + Serverschlangewarte
       }
       else onClick(x._key);                                                                // Kategorienzeile: öffnet die nächste Ebene
     });
