@@ -1060,7 +1060,7 @@ async function ppQueuePaint(src) {
   }
   if (active === 'spotify') {
     try {
-      const d = await api('/api/streaming/speaker-queue', {}, 8000);
+      const d = await api('/api/streaming/queue', {}, 8000);
       const qq = d.queue || {}, cur = qq.track;
       q.innerHTML = ((qq.next_tracks || []).length || cur)
         ? ((cur ? '<div class="liq now"><div>' + escSafe(cur.name || cur.uri) + '</div><span class="muted">läuft</span></div>' : '')

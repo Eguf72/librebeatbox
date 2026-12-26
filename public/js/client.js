@@ -2842,7 +2842,7 @@
         }
         if ((st.activeSource || '') === 'spotify') {
           // Spotify: die CONNECT-Warteschlange (go-librespot auf der Box)
-          const d = await api('/api/streaming/speaker-queue', {}, 8000);
+          const d = await api('/api/streaming/queue', {}, 8000);
           const q = d.queue || {};
           const cur = q.track;
           const curRow = cur ? `<div class="li"><div><b>${esc(cur.name || cur.uri)}</b><div class="muted">${esc((cur.artist_names || []).join(', '))} · läuft gerade</div></div></div>` : '';
