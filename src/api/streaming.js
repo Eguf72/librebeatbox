@@ -595,6 +595,8 @@ router.get('/play-by-name', async (req, res) => {
     const hit0 = LOCAL_MATCH0(name0, artist0);
     if (hit0) {
       const sources0 = require('../sources/sources').getInstance();
+      await sources0.setSource('local');                                            // Quelle WAHLEN (play-file-Muster)
+      try { await sources0.sources.spotify._goApi('/player/pause', null, 5000); } catch (e) { /* kein Speaker */ }   // Ein-Player-Regel
       await sources0.play({ path: hit0.path, filename: hit0.path, title: hit0.name, artist: hit0.artist, album: hit0.album, cover: hit0.cover, durationMs: (hit0.duration || 0) * 1000, format: CH_PATH0.extname(hit0.path).replace('.', '') });
       return res.json({ status: 'success', provider: 'local', name: hit0.name, artist: hit0.artist, path: hit0.path });
     }
