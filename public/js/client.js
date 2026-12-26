@@ -3343,7 +3343,7 @@
         } else {
           const nm1 = tr.dataset.name, ar1 = tr.dataset.artist || '';
           toast('Suche „' + nm1 + '“ …');
-          api('/api/streaming/charts/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
+          api('/api/streaming/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
             if (r.provider === 'spotify') {
               state.track = { title: r.name || nm1, artist: r.artist || ar1, source: 'spotify', cover: null, format: 'OGG' };
               state.activeSource = 'spotify';

@@ -580,7 +580,7 @@ async function renderSpotify() {
       } else {
         const nm1 = li.dataset.lnm || '', ar1 = li.dataset.lar || '';
         toast('Suche „' + nm1 + '“ …');
-        api('/api/streaming/charts/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
+        api('/api/streaming/play-by-name?name=' + encodeURIComponent(nm1) + '&artist=' + encodeURIComponent(ar1), {}, 30000).then((r) => {
           toast((r.provider === 'local' ? '▶ lokal: ' : '▶ Spotify: ') + (r.name || nm1) + ' — auf der Box');
           setTimeout(playerPoll, 800);
         }).catch((e) => toast(e.message, 'err'));

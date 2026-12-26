@@ -586,7 +586,7 @@ router.get('/charts/history/:year', async (req, res) => {
 });
 
 // EINZEL-PLAY NACH NAME (Historische-Charts-Zeilen): ① NAS-Treffer · ② 1 kleine Spotify-Suche (budget-gesichert)
-router.get('/charts/play-by-name', async (req, res) => {
+router.get('/play-by-name', async (req, res) => {
   try {
     const name0 = String(req.query.name || '').trim();
     const artist0 = String(req.query.artist || '').trim();
