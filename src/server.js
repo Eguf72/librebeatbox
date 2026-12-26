@@ -193,14 +193,25 @@ if (require.main === module) {
             } : null;
             switch (ev.type) {
               case 'metadata':
+                // EIN-PLAYER: Spotify-Start stoppt lokale/radio-Quellen
+                try {
+                  const sm0 = require('./sources/sources').getInstance();
+                  if (sm0.sources.local && sm0.sources.local.isPlaying) sm0.sources.local.stop();
+                  if (sm0.sources.radio && sm0.sources.radio.isPlaying) sm0.sources.radio.stop();
+                } catch (e9) {}
                 // BRIDGE → QUELLEN-ZUSTAND: Cover/Album/Länge am PC-Poll + Hauptmenü synchron
                 try {
-                  const sm2 = require('./sources/sources').getSources ? require('./sources/sources').getInstance() : null;
+                  const sm2 = require('./sources/sources').getInstance();
                   if (sm2 && track) { sm2.currentTrack = track; sm2.activeSourceId = 'spotify'; sm2.isPlaying = true; sm2.updateHomeAssistant ? sm2.updateHomeAssistant() : null; }
                 } catch (e2) {}
                 if (track) io.emit('trackPlaying', { track, source: 'spotify' }); break;
               case 'playing':
-                try { const sm3 = require('./sources/sources').getInstance(); sm3.isPlaying = true; } catch (e3) {}
+                try {
+                  const sm3 = require('./sources/sources').getInstance();
+                  if (sm3.sources.local && sm3.sources.local.isPlaying) sm3.sources.local.stop();
+                  if (sm3.sources.radio && sm3.sources.radio.isPlaying) sm3.sources.radio.stop();
+                  sm3.isPlaying = true;
+                } catch (e3) {}
                 io.emit('trackPlaying', { source: 'spotify' }); break;
               case 'paused':
                 try { const sm4 = require('./sources/sources').getInstance(); sm4.isPlaying = false; } catch (e4) {}

@@ -155,6 +155,8 @@ router.post('/play-file', async (req, res) => {
       (req.body.artist ? ' · ' + String(req.body.artist).slice(0, 40) : '') +
       (req.body.cover ? ' · Cover ✓' : ' · ohne Cover'));
     const success = await getSources().setSource('local');
+    // EIN-PLAYER-REGEL: Spotify-Connect-Lautsprecher Pausieren, bevor lokal gespielt wird
+    try { await getSources().sources.spotify._goApi('/player/pause', null, 5000); } catch (e) { /* kein Speaker */ }
     // SERVER-WARTESCHLANGESCHUTZ: Listen (Album/Playlist) mitliefern → jede UI sieht sie
     // (ohne queue → bestehende Liste BEHALTEN; queueIndex allein → nur die Zeigerposition setzen)
     const sm = getSources();

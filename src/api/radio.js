@@ -164,6 +164,8 @@ router.post('/play/:stationId', async (req, res) => {
   try {
     // Switch to radio source first
     await getSources().setSource('radio');
+    // EIN-PLAYER-REGEL: Spotify pausieren
+    try { await getSources().sources.spotify._goApi('/player/pause', null, 5000); } catch (e) { /* kein Speaker */ }
     let success = false;
     try {
       success = await getSources().sources.radio.playStation(req.params.stationId);

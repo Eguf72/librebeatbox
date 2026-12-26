@@ -190,6 +190,12 @@ router.post('/transfer', async (req, res) => {
 
 router.post('/play', async (req, res) => {
   try {
+    // EIN-PLAYER-REGEL: lokale/radio-Quellen stoppen, bevor Spotify-Connect spielt
+    try {
+      const sourcesMgr = require('../sources/sources').getInstance();
+      if (sourcesMgr.sources.local && sourcesMgr.sources.local.isPlaying) sourcesMgr.sources.local.stop();
+      if (sourcesMgr.sources.radio && sourcesMgr.sources.radio.isPlaying) sourcesMgr.sources.radio.stop();
+    } catch (e) { /* robust */ }
     await getSpotify().play({
       uri: req.body.uri,
       playlistId: req.body.playlistId,
