@@ -44,3 +44,4 @@ Stündlicher Cache + „Stand:-Zeitstempel“ · braucht nur die bestehende Spot
 - Multi-Room (mehrere Boxen gemeinsam)
 - Lossless/Soloist-Wege (groß)
 - ~~Ordner-Ausschluss beim Bibliotheks-Scan~~ — Gestrichen (18.12.2026, Oliver: ein Musik-Ordner mit nur Musik)
+- 26.12: Cover-Nachschlage (Lookup)-Route — zweite Wildcard-Schattensuche-Form entdeckt und beseitigt (Routen-Reihenfolge)
