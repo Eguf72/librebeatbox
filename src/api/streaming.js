@@ -233,6 +233,21 @@ router.post('/seek', async (req, res) => {
   catch (error) { sendErr(res, error); }
 });
 
+const COVER_CACHE = new Map();
+router.get('/charts/cover-lookup', async (req, res) => {
+  const name = String(req.query.name || '').slice(0, 120);
+  const artist = String(req.query.artist || '').slice(0, 120);
+  const key = (name + '|' + artist).toLowerCase();
+  if (!name) return res.status(400).json({ status: 'error', message: 'name nötig' });
+  if (COVER_CACHE.has(key)) return res.json({ status: 'success', cover: COVER_CACHE.get(key) });
+  try {
+    const m = await getSpotify().search(`track:"${name}" artist:"${artist}"`, { type: 'track', limit: 1 });
+    const cover = (m && m[0] && m[0].cover) || null;
+    COVER_CACHE.set(key, cover);
+    res.json({ status: 'success', cover });
+  } catch (error) { sendErr(res, error); }
+});
+
 router.post('/queue-add', async (req, res) => {
   try {
     const uri = String(req.body.uri || '');

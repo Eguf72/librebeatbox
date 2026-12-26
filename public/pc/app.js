@@ -916,6 +916,7 @@ let pcIdx = -1;
 let ppPlayStart = 0;
 let ppPlaying = false;
 let ppMeter = null;
+const ppCoverAsked = new Set();
 let ppPollTimer = null;
 
 function ppTimer() {
@@ -989,6 +990,15 @@ async function playerPoll() {
       ['Länge', (ct && ct.durationMs) ? Math.round(ct.durationMs / 1000) + ' s' : ((ct && ct.source === 'radio') ? 'Live' : '–')],
       ['Codec', (ct && ct.format) ? String(ct.format).toUpperCase() : ((ct && ct.source === 'spotify') ? 'OGG' : ((ct && ct.source === 'radio') ? 'STREAM' : '–'))],
     ].map(([k, v]) => '<span class="k">' + esc(k) + '</span><span>' + esc(v) + '</span>').join('');
+  }
+  // COVER-NACHSCHLAGE (Feb-2026: golr-Metadaten liefern teils kein Cover):
+  const cvimg = $('#pp-cover-img');
+  if (cvimg && ct && ct.source === 'spotify' && ct.title && !ct.cover && !ppCoverAsked.has((ct.title + '|' + ct.artist).toLowerCase())) {
+    const kk = (ct.title + '|' + ct.artist).toLowerCase();
+    ppCoverAsked.add(kk);
+    api('/api/streaming/charts/cover-lookup?name=' + encodeURIComponent(ct.title) + '&artist=' + encodeURIComponent(ct.artist || ''), {}, 12000).then((r2) => {
+      if (r2.cover) { const im2 = $('#pp-cover-img'); if (im2) { im2.src = r2.cover; im2.classList.remove('hidden'); } if (window.__ppCt === ct || (window.__ppCt && window.__ppCt.title === ct.title)) { window.__ppCt.cover = r2.cover; } }
+    }).catch(() => {});
   }
   const play = $('#pp-play');
   if (play) play.innerHTML = playing

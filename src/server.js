@@ -191,6 +191,9 @@ if (require.main === module) {
               position: d.position || 0,
               source: 'spotify',
             } : null;
+            try {
+              if (ev.type === 'metadata') console.log('🎧 golr-Metadaten: ' + (d.name || '—') + ' · Cover: ' + (d.album_cover_url || 'KEINS') + (d.artist_names ? ' · ' + d.artist_names.join(', ') : ''));
+            } catch (eL) {}
             switch (ev.type) {
               case 'metadata':
                 // EIN-PLAYER: Spotify-Start stoppt lokale/radio-Quellen

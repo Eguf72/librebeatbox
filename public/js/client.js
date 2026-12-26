@@ -489,6 +489,8 @@
     $('#npb-toggle-play').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
   }
 
+  const spCoverAsked = new Set();   // Cover-Nachschlage: einmal je Titel
+
   function renderPlayer() {
     // ANSICHT: cover | meter — deck umschalten + cover/meter in den aktiven Deck verschieben
     const pui = state.playerUi || 'cover';
@@ -545,6 +547,19 @@
     if (img2) {
       if (t.cover) { img2.src = t.cover; img2.classList.remove('hidden'); fb2 && fb2.classList.add('hidden'); }
       else { img2.classList.add('hidden'); fb2 && fb2.classList.remove('hidden'); }
+    }
+    // COVER-NACHSCHLAGE (Feb-2026: golr-Metadaten liefern teils kein Albumcover):
+    if (t.source === 'spotify' && t.title && !t.cover && !spCoverAsked.has((t.title + '|' + (t.artist || '')).toLowerCase())) {
+      const kk = (t.title + '|' + (t.artist || '')).toLowerCase();
+      spCoverAsked.add(kk);
+      api('/api/streaming/charts/cover-lookup?name=' + encodeURIComponent(t.title) + '&artist=' + encodeURIComponent(t.artist || ''), {}, 12000).then((r) => {
+        if (r && r.cover && state.track && state.track.source === 'spotify') {
+          state.track.cover = r.cover;
+          const im1 = $('#player-cover-img'), im21 = $$('.player-cover-img2')[0];
+          if (im1) { im1.src = r.cover; im1.classList.remove('hidden'); fb && fb.classList.add('hidden'); }
+          if (im21) { im21.src = r.cover; im21.classList.remove('hidden'); fb2 && fb2.classList.add('hidden'); }
+        }
+      }).catch(() => {});
     }
 
     $('#btn-play-pause').innerHTML = LB.get(state.isPlaying ? 'pause' : 'play');
