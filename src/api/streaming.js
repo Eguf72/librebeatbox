@@ -548,6 +548,43 @@ router.get('/charts/genre-auto/:genre', async (req, res) => {
   } catch (error) { sendErr(res, error); }
 });
 
+// HISTORISCHE CHARTS: deutsche Jahres-Single-Charts (chartsurfer.de-Archiv — kein Spotify-Budget nötig)
+router.get('/charts/history/:year', async (req, res) => {
+  const year = parseInt(req.params.year, 10);
+  if (!year || year < 1950 || year > 2026) return res.status(400).json({ status: 'error', message: 'Jahr 1950–2026 angeben' });
+  const ck0 = 'history-jahr:' + year;
+  const c0 = CH_CACHE.get(ck0);
+  if (c0 && Date.now() - c0.ts < 30 * 24 * 3600 * 1000) return res.json({ status: 'success', ...c0.payload });   // Jahres-Liste ändert sich nie
+  try {
+    const url0 = 'https://www.chartsurfer.de/musik/single-charts-deutschland/jahrescharts/hits-' + year + '/top-100';
+    const body0 = await new Promise((ok, fail) => {
+      require('https').get(url0, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept': 'text/html' } }, (r0) => {
+        if (r0.statusCode !== 200) return fail(new Error('Archiv HTTP ' + r0.statusCode));
+        let b0 = ''; r0.on('data', (d0) => (b0 += d0)); r0.on('end', () => ok(b0));
+      }).on('error', fail);
+    });
+    const clean0 = (s0) => s0.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+    const re0 = /<div class="place">(\d+)<\/div>[\s\S]*?<a class="[^"]*style-1[^"]*" href="[^"]*">([\s\S]*?)<\/a>[\s\S]*?<a class="[^"]*style-2[^"]*" href="[^"]*">([\s\S]*?)<\/a>/g;
+    const tracks = [];
+    let m0;
+    while ((m0 = re0.exec(body0)) && tracks.length < 100) {
+      const name0 = clean0(m0[2]), artist0 = clean0(m0[3]);
+      if (!name0 || !artist0) continue;
+      const row0 = { pos: parseInt(m0[1], 10) || tracks.length + 1, name: name0, artist: artist0, album: '', cover: null, duration: 0, uri: null };
+      const hit0 = LOCAL_MATCH0(name0, artist0);   // NAS-Treffer → Zeile abspielbar (kein Suchbudget!)
+      if (hit0) { row0.path = hit0.path; row0.cover = hit0.cover; row0.album = hit0.album || ''; row0.duration = hit0.duration || 0; row0.local = true; }
+      tracks.push(row0);
+    }
+    if (!tracks.length) throw new Error('Archiv-Auswertung leer für ' + year + ' (dieses Jahr hat keine Daten)');
+    const payload = { title: 'Jahres-Charts ' + year + ' · Singles (DE, Top ' + tracks.length + ')', tracks, stand: new Date().toISOString() };
+    chSet0(ck0, { ts: Date.now(), payload });
+    res.json({ status: 'success', ...payload });
+  } catch (error) {
+    if (c0) return res.json({ status: 'success', ...c0.payload, stale: true });
+    sendErr(res, error);
+  }
+});
+
 // ── VORWÄRMEN: Charts beim Dienst-Start in den Cache (kein Warten am Display) ──
 const PREWARM0 = async () => {
     try {

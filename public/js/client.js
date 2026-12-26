@@ -1595,6 +1595,8 @@
     rows.push('<button class="list-item" data-spdisc="1"><div><b>Entdeckungen</b><div class="muted">Empfehlungen aus Deinen Bibliothek-Genres</div></div><span class="badge">Liste</span></button>');
     rows.push('<div class="list-hint">Genre-Mix</div>' + SP_GENRES.map((g) =>
       `<button class="chip" data-genre="${esc(g)}" style="margin:4px">${esc(g[0].toUpperCase() + g.slice(1))}-Mix</button>`).join(''));
+    rows.push('<div class="list-hint">Historische Charts</div>');
+    rows.push('<button class="list-item" data-sp-hist="1"><div><b>Jahres-Charts (Singles)</b><div class="muted">Deutschland · 1955–2026 · Jahr für Jahr</div></div><span class="badge">Liste</span></button>');
     rows.push('<div class="list-hint">Aus Deiner Sammlung</div>');
     rows.push('<button class="list-item" data-local-jahre="1"><div><b>Jahre aus der eigenen Sammlung</b><div class="muted">lokal · Jahrzehnten-Ansicht</div></div><span class="badge">lokal</span></button>');
     list.innerHTML = rows.join('');
@@ -1603,8 +1605,43 @@
     const disc = list.querySelector('[data-spdisc]');
     if (disc) disc.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/discover', 'Entdeckungen'));
     list.querySelectorAll('[data-genre]').forEach((el) => el.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/genre-auto/' + encodeURIComponent(el.getAttribute('data-genre')), el.getAttribute('data-genre')[0].toUpperCase() + el.getAttribute('data-genre').slice(1) + ' Mix')));
+    const hist = list.querySelector('[data-sp-hist]');
+    if (hist) hist.addEventListener('click', () => spChartsYears());
     const jahre = list.querySelector('[data-local-jahre]');
     if (jahre) jahre.addEventListener('click', () => { showScreen('local'); loadLocalCat('decades'); });
+  }
+
+  /** Historische Charts: Jahres-Auswahl */
+  function spChartsYears() {
+    const list = $('#spotify-list');
+    const years = [];
+    for (let y = 2026; y >= 1955; y--) years.push(y);
+    list.innerHTML = years.map((y) => `<button class="list-item" data-sphist-year="${y}"><div><b>Jahres-Charts ${y}</b><div class="muted">Deutsche Single-Charts · Top 100</div></div><span class="badge">${String(y).slice(0, 3)}0er</span></button>`).join('');
+    const sEl = $('#sp-view-title');
+    if (sEl) sEl.textContent = 'Historische Charts';
+    spShowSubControls('charts');
+    list.querySelectorAll('[data-sphist-year]').forEach((el) => el.addEventListener('click', () => spChartsYear(parseInt(el.dataset.sphistYear, 10))));
+  }
+
+  async function spChartsYear(year) {
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Jahres-Charts ' + year + ' …</div>';
+    try {
+      const d = await api('/api/streaming/charts/history/' + year, {}, 30000);
+      renderSpTracks(d.tracks || []);
+      const items = (d.tracks || []).filter((t) => t && t.uri);
+      if (items.length) {
+        list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + items.length + ' Titel)</button>');
+        list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+      }
+      const loc0 = (d.tracks || []).filter((t) => t && !t.uri && t.path);
+      if (loc0.length) {
+        list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchartlocal="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + loc0.length + ' lokal)</button>');
+        list.querySelector('[data-playchartlocal]').addEventListener('click', () => spChartLocalAll(loc0));
+      }
+      const sEl = $('#sp-view-title');
+      if (sEl) sEl.textContent = d.title || ('Jahres-Charts ' + year);
+    } catch (e) { list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>'; }
   }
 
   async function spOpenChart(key) {

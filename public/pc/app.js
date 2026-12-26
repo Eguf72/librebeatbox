@@ -495,6 +495,11 @@ async function renderSpotify() {
       <div id="genre-chips" class="btns" style="margin-top:10px; flex-wrap:wrap; gap:8px">
         ${['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance'].map((g) => '<button data-genremix="' + g + '">' + g[0].toUpperCase() + g.slice(1) + '-Mix</button>').join('')}
       </div>
+      <div id="hist-row" class="btns" style="margin-top:10px; gap:8px">
+        <span class="muted">Jahres-Charts (Historie, DE):</span>
+        <input id="hist-year" type="number" min="1955" max="2026" step="1" value="2000" style="max-width:110px" />
+        <button id="hist-load">Laden</button>
+      </div>
       <div class="muted" id="charts-stand" style="margin-top:8px">Stand: …</div>
       <div class="list" id="charts-list"><div class="muted">Chart wählen — Titel antippen spielt über die Box.</div></div>
     </div>
@@ -645,6 +650,17 @@ async function renderSpotify() {
       paintChartTracks(d.tracks, d);
     }).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   }));
+  $('#hist-load').onclick = async () => {
+    const y0 = parseInt(($('#hist-year').value || '').trim(), 10);
+    if (!y0 || y0 < 1950 || y0 > 2026) { toast('Jahr 1950–2026 angeben', 'err'); return; }
+    clist.innerHTML = '<div class="muted">Lade Jahres-Charts ' + y0 + ' …</div>';
+    try {
+      const d = await api('/api/streaming/charts/history/' + y0, {}, 30000);
+      if (cstand) cstand.textContent = 'Historie · ' + (d.title || ('Jahres-Charts ' + y0));
+      paintChartTracks(d.tracks, d);
+    } catch (e) { clist.innerHTML = '<div class="muted">' + escSafe(String(e.message || e).slice(0, 80)) + '</div>'; }
+  };
+
   document.querySelectorAll('[data-genremix]').forEach((b) => b.addEventListener('click', () => {
     if (!clist) return;
     clist.innerHTML = '<div class="muted">Stelle ' + esc(b.dataset.genremix) + '-Mix zusammen …</div>';
