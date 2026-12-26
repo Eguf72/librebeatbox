@@ -577,7 +577,10 @@ async function renderSpotify() {
         await api(first.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(firstBody) });
         await api('/api/streaming/queue-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ queue: chartItems.map((x) => (x.uri ? { uri: x.uri, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 } : { path: x.path, title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 }) }).catch(() => {});
         toast('▶ ' + (chartItems[0].name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere in der Warteschlange', 'ok');
-        setTimeout(playerPoll, 900);
+        setTimeout(() => {
+          show('ueber');   // Sprung zum VOLLFLÄCHIGEN Player im Dashboard (Wunsch)
+          setTimeout(playerPoll, 600);
+        }, 450);
       } catch (e) { toast(e.message, 'err'); }
     });
   };

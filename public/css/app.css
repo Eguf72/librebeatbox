@@ -1167,3 +1167,25 @@ input[type="range"]::-webkit-slider-thumb {
 .osk-special.osk-active { background: var(--accent); color: #fff; }
 .osk-space { flex: 5; }
 .osk-enter { flex: 3; color: #08120c; font-weight: 700; background: linear-gradient(145deg, #1ed760, #2fdc7f); }
+
+/* ═══ BOOT-SPLASH (Logo beim Start statt Inhaltsliste) ═══ */
+#boot-splash {
+  position: fixed; inset: 0; z-index: 9999;
+  background: radial-gradient(circle at 50% 34%, #1d1d36 0%, #12121f 62%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  transition: opacity 0.65s ease; opacity: 1;
+}
+#boot-splash.gone { opacity: 0; pointer-events: none; }
+.boot-logo { font-size: 44px; font-weight: 800; letter-spacing: 1px; color: #eef0f7; }
+.boot-logo span { color: #7a47ef; }
+.boot-sub { font-size: 15px; color: #9aa0b5; letter-spacing: 2px; text-transform: uppercase; }
+.boot-dots { display: flex; gap: 8px; margin-top: 18px; }
+.boot-dots i { width: 10px; height: 10px; border-radius: 50%; background: #7a47ef; opacity: 0.35; animation: bootpulse 1.1s ease-in-out infinite; }
+.boot-dots i:nth-child(2) { animation-delay: 0.18s; }
+.boot-dots i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes bootpulse { 0%, 100% { opacity: 0.3; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* ═══ WARTESCHLANGE FORMAT-FÜLLEND (PC-Panel) ═══ */
+.pp-queue .liq { padding: 11px 13px; border-radius: 8px; font-size: 14.5px; }
+.pp-queue .liq .muted { font-size: 12px; }
+.pp-queue { min-height: 46px; }

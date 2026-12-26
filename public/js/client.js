@@ -190,7 +190,12 @@
 
     state.socket = io({ transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 2000, timeout: 8000 });
 
-    state.socket.on('connect', () => { setConn('connected'); state.socket.emit('client/build', buildKnown); refreshCurrentTrack(); });
+    state.socket.on('connect', () => {
+      setConn('connected'); state.socket.emit('client/build', buildKnown); refreshCurrentTrack();
+      // BOOT-SPLASH weg sobald die Box verbunden ist:
+      const bs = $('#boot-splash');
+      if (bs) { bs.classList.add('gone'); setTimeout(() => bs.remove(), 700); }
+    });
     if (state.connectInstalling) {
       state.connectInstalling = false;
       setTimeout(() => { loadConnectStatus(); toast('Spotify-Connect eingerichtet ✓'); }, 2500);

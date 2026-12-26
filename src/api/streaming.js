@@ -476,4 +476,40 @@ router.get('/charts/genre-auto/:genre', async (req, res) => {
   } catch (error) { sendErr(res, error); }
 });
 
+// ── VORWÄRMEN: Chartlisten beim Dienst-Start in den Cache (kein Warten am Display) ──
+setTimeout(() => {
+  (async () => {
+    for (const key of ['top20-de', 'top50-de', 'viral50-global', 'top20-global']) {
+      try {
+        const def = CHART_KEYS[key];
+        const sp0 = getSpotify();
+        if (!sp0.tokens) break;
+        const out0 = await sp0.chartTracks(def.list, def.limit);
+        CH_CACHE.set('chart:' + key, { ts: Date.now(), payload: { title: def.title, playlistId: out0.playlistId, listName: out0.name, tracks: out0.tracks, stand: new Date().toISOString() } });
+        console.log('🔥 Vorwärmen: ' + key + ' · ' + (out0.tracks || []).length + ' Titel');
+      } catch (e) { break; }
+    }
+    try {
+      const r = await fetch('https://rss.marketingtools.apple.com/api/v2/de/music/most-played/20/songs.json', { signal: AbortSignal.timeout(15000) });
+      if (r.ok) {
+        const j = JSON.parse(await r.text());
+        const sp0 = getSpotify();
+        if (sp0.tokens) {
+          const mapped = [];
+          for (const s0w of (j.feed.results || []).slice(0, 20)) {
+            try {
+              const m0 = await sp0.search(`track:"${s0w.name}" artist:"${s0w.artistName}"`, { type: 'track', limit: 1 });
+              const t0 = m0[0] || null;
+              mapped.push(t0 || { uri: null, name: s0w.name, artist: s0w.artistName, album: s0w.albumName || '', cover: null, duration: 0, chartPos: s0w.id || '' });
+            } catch (e) { mapped.push({ uri: null, name: s0w.name, artist: s0w.artistName, duration: 0 }); }
+          }
+          CH_CACHE.set('songsweek:de:20', { ts: Date.now(), payload: { title: 'Weekly Singles Charts (DE, Top 20)', tracks: mapped, stand: new Date().toISOString(), mapped: mapped.filter((x) => x.uri).length } });
+          console.log('🔥 Vorwärmen: songs-week de · ' + mapped.filter((x) => x.uri).length + ' gemappt');
+        }
+      }
+    } catch (e) { /* offline — Cache füllt sich später von selbst */ }
+  })();
+}, 4000);
+if (typeof this !== 'undefined') { /* keep */ }
+
 module.exports = router;
