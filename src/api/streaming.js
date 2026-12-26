@@ -410,7 +410,10 @@ router.get('/charts-songs-week', async (req, res) => {
   const limit = Math.min(50, parseInt(req.query.limit, 10) || 20);
   const cacheKey = 'songsweek:' + country + ':' + limit;
   const c = CH_CACHE.get(cacheKey);
-  if (c && Date.now() - c.ts < CH_TTL) return res.json({ status: 'success', ...c.payload });
+  if (c) {
+    const ttl0 = (c.payload && c.payload.partial) ? (30 * 60 * 1000) : CH_TTL;   // Teillisten (Suchbudget zu) früher neu versuchen
+    if (Date.now() - c.ts < ttl0) return res.json({ status: 'success', ...c.payload });
+  }
   try {
     const url = 'https://rss.marketingtools.apple.com/api/v2/' +
       (country === 'us' ? 'us' : country.toLowerCase()) + '/music/most-played/' + limit + '/songs.json';
@@ -430,9 +433,10 @@ router.get('/charts-songs-week', async (req, res) => {
     }));
     // Jeder Apple-Song → Spotify-Track per Suche (Feb-2026: Suchen bleiben frei ✓)
     const tracks = [];
+    let broke0 = false;
     for (const s of songs) {
+      if ((sp._searchCooldownUntil || 0) > Date.now()) { broke0 = true; break; }   // Budget zu — nicht weiterabwerfen
       try {
-        if ((sp._searchCooldownUntil || 0) > Date.now()) break;        // Budget zu — nicht weiterabwerfen
         await new Promise((r0) => setTimeout(r0, 4000));               // 4 s Abstand
         const m = await sp.search(`track:"${s.name}" artist:"${s.artist}"`, { type: 'track', limit: 1 });
         const t = m[0] || null;
@@ -443,8 +447,10 @@ router.get('/charts-songs-week', async (req, res) => {
         } : { ...s, uri: null, name: s.name });
       } catch (e) { tracks.push({ ...s, uri: null }); }
     }
+    const partial0 = broke0;
+    while (partial0 && tracks.length < songs.length) tracks.push({ ...songs[tracks.length], uri: null, name: songs[tracks.length].name });   // komplette Apple-Reihenfolge — NIE ein 1-Titel-Torso
     const mapped = tracks.filter((t) => t.uri).length;
-    const payload = { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks, stand: new Date().toISOString(), mapped };
+    const payload = { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks, stand: new Date().toISOString(), mapped, partial: partial0 };
     CH_CACHE.set(cacheKey, { ts: Date.now(), payload });
     res.json({ status: 'success', ...payload });
   } catch (error) {
@@ -495,6 +501,12 @@ const PREWARM0 = async () => {
     try {
       const sp0 = getSpotify();
       if (!sp0.tokens) return;
+      if ((sp0._searchCooldownUntil || 0) > Date.now()) {
+        const waitZ = (sp0._searchCooldownUntil - Date.now()) + 120000;
+        console.log('🔥 Vorwärmen: Suchbudget zu — neuer Anlauf in ~' + (Math.round(waitZ / 3600000 * 10) / 10) + ' h');
+        setTimeout(PREWARM0, waitZ);
+        return;
+      }
       const appleSongs = async (country, limit) => {
         const r = await fetch('https://rss.marketingtools.apple.com/api/v2/' + country + '/music/most-played/' + limit + '/songs.json', { signal: AbortSignal.timeout(15000) });
         if (!r.ok) throw new Error('RSS HTTP ' + r.status);
@@ -504,19 +516,27 @@ const PREWARM0 = async () => {
       for (const [ckey, country, limit] of [['songs-week-de', 'de', 20], ['songs-week-global', 'us', 20], ['songs50-de', 'de', 50]]) {
         try {
           const cfresh0 = CH_CACHE.get('songsweek:' + country + ':' + limit);
-          if (cfresh0 && Date.now() - cfresh0.ts < 20 * 3600 * 1000) { console.log('🔥 Vorwärmen: ' + ckey + ' · Cache frisch — übersprungen'); continue; }
+          const pFresh0 = cfresh0 && cfresh0.payload && cfresh0.payload.partial;
+          if (cfresh0 && ((!pFresh0 && Date.now() - cfresh0.ts < 20 * 3600 * 1000) || (pFresh0 && Date.now() - cfresh0.ts < 30 * 60 * 1000))) { console.log('🔥 Vorwärmen: ' + ckey + ' · Cache frisch — übersprungen'); continue; }
+          let broke0 = false;
           const mapped = [];
-          for (const s0w of await appleSongs(country, limit)) {
+          const as0 = await appleSongs(country, limit);
+          for (const s0w of as0) {
             try {
-              if ((sp0._searchCooldownUntil || 0) > Date.now()) break;   // Budget zu — nicht weiterabwerfen
+              if ((sp0._searchCooldownUntil || 0) > Date.now()) { broke0 = true; break; }  // Budget zu — nicht weiterabwerfen
               await new Promise((r0) => setTimeout(r0, 4000));            // 4 s Abstand zwischen Suchen
               const m0 = await sp0.search(`track:"${s0w.name}" artist:"${s0w.artistName}"`, { type: 'track', limit: 1 });
               const t0 = m0[0] || null;
               mapped.push(t0 || { uri: null, name: s0w.name, artist: s0w.artistName, album: s0w.albumName || '', cover: null, duration: 0 });
             } catch (e) { mapped.push({ uri: null, name: s0w.name, artist: s0w.artistName, duration: 0 }); }
           }
-          CH_CACHE.set('songsweek:' + country + ':' + limit, { ts: Date.now(), payload: { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks: mapped, stand: new Date().toISOString(), mapped: mapped.filter((x) => x.uri).length } });
-          console.log('🔥 Vorwärmen: ' + ckey + ' · ' + mapped.filter((x) => x.uri).length + '/' + limit + ' gemappt');
+          let partial0 = broke0;
+          while (partial0 && mapped.length < as0.length) {   // TEILLISTE mit der kompletten Apple-Reihenfolge auffüllen (UI zeigt alles, Cover vom Apple-Feed)
+            const sz0 = as0[mapped.length];
+            mapped.push({ uri: null, name: sz0.name, artist: sz0.artistName, album: sz0.albumName || '', cover: (sz0.artwork && sz0.artwork.url) || null, duration: 0 });
+          }
+          CH_CACHE.set('songsweek:' + country + ':' + limit, { ts: Date.now(), payload: { title: 'Weekly Singles Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', tracks: mapped, stand: new Date().toISOString(), mapped: mapped.filter((x) => x.uri).length, partial: partial0 } });
+          console.log('🔥 Vorwärmen: ' + ckey + ' · ' + mapped.filter((x) => x.uri).length + '/' + as0.length + ' gemappt' + (broke0 ? ' · TEIL (Suchbudget)' : ''));
         } catch (e) { /* weiter zum nächsten */ }
       }
       try {
