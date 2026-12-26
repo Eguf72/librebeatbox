@@ -483,8 +483,8 @@ async function renderSpotify() {
       <div class="btns" style="flex-wrap:wrap; gap:8px">
         <button data-chart="songs-week-de">Singles DE (Top 20)</button>
         <button data-chart="songs-week-global">Singles Global (Top 20)</button>
-        <button data-chart="top50-de">Top 50 – Deutschland</button>
-        <button data-chart="viral50-global">Viral 50 – Global</button>
+        <button data-playlist2="spotify:playlist:37i9dQZF1DX0XUsuxWHRQd" data-playlistname="Top 50 – Deutschland">Top 50 – Deutschland</button>
+        <button data-playlist2="spotify:playlist:37i9dQZF1DX10zKzsJ2jva" data-playlistname="Viral 50 – Global">Viral 50 – Global</button>
         <button data-chart="albweek-de">Album-Chart DE</button>
         <button data-chart="albweek-global">Album-Chart Global</button>
         <button data-chart="discover">Entdeckungen</button>
@@ -552,12 +552,29 @@ async function renderSpotify() {
   // ── CHARTS & AUTOMATIK-Verkabelung ──
   const clist = $('#charts-list');
   const cstand = $('#charts-stand');
+  let chartItems = [];   // die gemappte Chartliste für „▶ ALLES“
   const paintChartTracks = (tracks, d) => {
-    if (cstand) cstand.textContent = 'Stand: ' + (d && d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?') + (d && d.playlistId ? ' · ▸ Liste abspielen: Spotify-Playlist «' + (d.listName || '') + '»' : '');
-    clist.innerHTML = (tracks || []).length
-      ? (tracks || []).map((t) => `<div class="li"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><button class="primary" data-uris="${esc(t.uri)}" data-nm="${esc(t.name)}">▶</button></div>`).join('')
-      : '<div class="muted">Keine Titel.</div>';
+    chartItems = (tracks || []).filter((t) => t && t.uri);
+    if (cstand) cstand.textContent = 'Stand: ' + (d && d.stand ? String(d.stand).slice(0, 16).replace('T', ' ') : '?');
+    clist.innerHTML = (chartItems.length ? '<div class="btns" style="margin-bottom:8px"><button class="primary" id="chart-playall">▶ ALLES abspielen (' + chartItems.length + ' Titel)</button></div>' : '')
+      + (chartItems.length
+      ? chartItems.map((t) => `<div class="li"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><button class="primary" ${t.uri ? (`data-uris="${esc(t.uri)}" data-nm="${esc(t.name)}"`) : (`data-lpath="${esc(t.path || '')}" data-lnm="${esc(t.name)}"`)}>▶</button></div>`).join('')
+      : '<div class="muted">Keine Titel.</div>');
+    clist.querySelectorAll('[data-lpath]').forEach((b) => b.addEventListener('click', () => api('/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: b.dataset.lpath, title: b.dataset.lnm, queue: chartItems.map((x) => ({ path: x.path || '', title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: chartItems.indexOf(b.dataset.lpath ? chartItems.find((x) => x.path === b.dataset.lpath) : null) }) }).then(() => toast('▶ ' + (b.dataset.lnm || '') + ' — lokal auf der Box')).catch((e) => toast(e.message, 'err'))));
     clist.querySelectorAll('[data-uris]').forEach((b) => b.addEventListener('click', () => api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.uris }) }).then(() => toast('▶ ' + (b.dataset.nm || '') + ' — auf der Box')).catch((e) => toast(e.message, 'err'))));
+    const pa = clist.querySelector('#chart-playall');
+    if (pa) pa.addEventListener('click', async () => {
+      try {
+        const first = chartItems[0];
+        const firstBody = first.uri ? { uri: first.uri, name: first.name } : { path: first.path, title: first.name, queue: chartItems.map((x) => ({ path: x.path || '', title: x.name, artist: x.artist, album: x.album, durationMs: (x.duration || 0) * 1000 })), queueIndex: 0 };
+        await api(first.uri ? '/api/streaming/play' : '/api/local/play-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(firstBody) });
+        toast('▶ ' + (chartItems[0].name || 'Liste') + ' — ' + (chartItems.length - 1) + ' weitere spulen …', 'ok');
+        for (const rest of chartItems.slice(0).filter((x) => x.uri)) {
+          await api('/api/streaming/queue-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: rest.uri }) }).catch(() => {});
+        }
+        setTimeout(playerPoll, 900);
+      } catch (e) { toast(e.message, 'err'); }
+    });
   };
   const openAlbumChart = (country) => {
     clist.innerHTML = '<div class="muted">Lade Album-Chart …</div>';
@@ -576,7 +593,6 @@ async function renderSpotify() {
     }).catch((e) => { clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   };
   const CHARTS_PATH = {
-    'top50-de': '/api/streaming/charts/top50-de', 'viral50-global': '/api/streaming/charts/viral50-global',
     discover: '/api/streaming/charts/discover',
   };
   const openSongsWeek = (country) => {
@@ -584,6 +600,9 @@ async function renderSpotify() {
     clist.innerHTML = '<div class="muted">Lade Weekly-Singles …</div>';
     api('/api/streaming/charts-songs-week?country=' + encodeURIComponent(country), {}, 40000).then((d) => paintChartTracks(d.tracks, d)).catch((e) => { if (clist) clist.innerHTML = '<div class="muted">' + escSafe(String(e.message).slice(0, 80)) + '</div>'; });
   };
+  document.querySelectorAll('[data-playlist2]').forEach((b) => b.addEventListener('click', () => {
+    api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: b.dataset.playlist2, name: b.dataset.playlistname }) }).then(() => { if (cstand) cstand.textContent = 'Feb-2026: fremde Chartlisten-Titellisten nicht lesbar — Connect spielt die Liste ✓'; if (clist) clist.innerHTML = ''; setTimeout(playerPoll, 800); }).catch((e) => toast(e.message, 'err'));
+  }));
   document.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.chart;
     if (v === 'albweek-de') return openAlbumChart('de');

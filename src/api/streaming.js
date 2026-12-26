@@ -227,6 +227,15 @@ router.post('/seek', async (req, res) => {
   catch (error) { sendErr(res, error); }
 });
 
+router.post('/queue-add', async (req, res) => {
+  try {
+    const uri = String(req.body.uri || '');
+    if (!uri) return res.status(400).json({ status: 'error', message: 'uri nötig' });
+    await getSpotify().queueAdd(uri);
+    res.json({ status: 'success' });
+  } catch (error) { sendErr(res, error); }
+});
+
 router.post('/volume', async (req, res) => {
   try { await getSpotify().volume(parseInt(req.body.v, 10) || 0); res.json({ status: 'success' }); }
   catch (error) { sendErr(res, error); }
@@ -255,6 +264,51 @@ const CHART_KEYS = {
   'viral50-global': { list: 'Viral 50 - Global', limit: 50, title: 'Viral 50 – Global' },
   'viral50-de':     { list: 'Viral 50 - Deutschland', limit: 50, title: 'Viral 50 – Deutschland' },
 };
+
+// ENTDECKUNGEN: Empfehlungen mit Genren aus der lokal-Bibliothek (Top-3)
+// Feb-2026-tolerant: /recommendations kann leer/entfernt sein → eigener Katalog als Fallback
+router.get('/charts/discover', async (req, res) => {
+  const errs = [];
+  try {
+    const seeds0 = topLibraryGenres(3).join(',') || 'pop';
+    let tracks = null; let fellBack = false;
+    try {
+      tracks = await getSpotify().recommendations(seeds0.split(','), { limit: 25 });
+      if (!tracks || !tracks.length) throw new Error('leer');
+    } catch (e) { errs.push('rec: ' + String(e.message).slice(0, 120)); }
+    if (!tracks || !tracks.length) {
+      try {
+        const g0 = seeds0.split(',')[0];
+        const d = musicLibrary ? (musicLibrary.queryTracks ? musicLibrary.queryTracks({ genre: g0, limit: 25 }) : null) : null;
+        tracks = ((d && d.tracks) || []).map((t) => ({
+          local: true, path: t.path, name: t.name || t.title || '', artist: t.artist || '',
+          album: t.album || '', cover: t.cover || null, duration: t.durationSec || 0,
+        }));
+        fellBack = tracks.length > 0;
+      } catch (e2) { errs.push('lokal: ' + String(e2.message).slice(0, 120)); }
+    }
+    const title0 = 'Entdeckungen' + (fellBack ? ' · lokal' : '');
+    const payload = { status: 'success', title: title0, tracks: tracks || [], stand: new Date().toISOString(), errs, fellBack: !!fellBack };
+    CH_CACHE.set('chart:discover', { ts: Date.now(), payload });
+    res.json(payload);
+  } catch (error) { sendErr(res, error); }
+});
+
+// ALBUM-TRACKS: Apple-RSS-Chart-Album → über TRACK-SUCHE (Feb-2026-frei) anspielbar
+router.get('/charts/album-tracks', async (req, res) => {
+  try {
+    const name = String(req.query.name || ''), artist = String(req.query.artist || '');
+    if (!name) return res.status(400).json({ status: 'error', message: 'album name nötig' });
+    const q = (artist ? ('artist:"' + artist + '" ') : '') + ('album:"' + name + '"');
+    const m = await getSpotify().search(q, { type: 'track', limit: 10 });
+    const tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(name.toLowerCase().slice(0, 8))));
+    CH_CACHE.set('chart:albtracks:' + name, { ts: Date.now(), payload: tracks });
+    res.json({ status: 'success', name, artist, tracks });
+  } catch (error) { sendErr(res, error); }
+});
+
+// (Duplikat-CHART_KEYS entfernt)
+
 
 router.get('/charts/:key', async (req, res) => {
   const key = req.params.key;
@@ -353,35 +407,34 @@ router.get('/charts-songs-week', async (req, res) => {
     sendErr(res, error);
   }
 });
-router.get('/charts/album-tracks', async (req, res) => {
-  try {
-    const name = String(req.query.name || ''), artist = String(req.query.artist || '');
-    if (!name) return res.status(400).json({ status: 'error', message: 'album name nötig' });
-    // Feb-2026-Freundlich: KEIN Album-Objekt-Lesen (Forbidden-Risiko) — die TRACKS des Albums
-    // kommen aus der TRACK-SUCHE (album:"…" artist:"…"), die frei bleibt
-    const q = `${artist ? 'artist:"' + artist + '" ' : ''}album:"${name}"`;
-    const m = await getSpotify().search(q, { type: 'track', limit: 10 });
-    const tracks = m.filter((t) => t && t.uri && (t.album || '').toLowerCase().startsWith(name.toLowerCase().slice(0, Math.max(6, name.length - 3))));
-    res.json({ status: 'success', name, artist, tracks: (tracks.length ? tracks : m.filter((t) => t && t.uri).slice(0, 10)) });
-  } catch (error) { sendErr(res, error); }
-});
 
-// ENTDECKUNGEN: Empfehlungen mit Genren aus der lokal-Bibliothek (Top-3)
-router.get('/charts/discover', async (req, res) => {
-  try {
-    const genres = (req.query.genres || topLibraryGenres(3).join(',')) === '' ?
-      ['pop'] : String(req.query.genres || topLibraryGenres(3).join(',')).split(',').filter(Boolean);
-    const tracks = await getSpotify().recommendations(genres, { limit: 25 });
-    res.json({ status: 'success', title: 'Entdeckungen', seeds: genres, tracks, stand: new Date().toISOString() });
-  } catch (error) { sendErr(res, error); }
-});
-
-// Genre-Mix: Empfehlungen pro Genre-Chip
 router.get('/charts/genre-auto/:genre', async (req, res) => {
+  const genre = String(req.params.genre || 'pop').slice(0, 40);
+  let title0 = (genre[0].toUpperCase() + genre.slice(1)) + ' Mix';
+  const errs = [];
   try {
-    const genre = String(req.params.genre || 'pop').slice(0, 40);
-    const tracks = await getSpotify().recommendations([genre], { limit: 25 });
-    res.json({ status: 'success', title: (genre[0].toUpperCase() + genre.slice(1)) + ' Mix', genre, tracks, stand: new Date().toISOString() });
+    let tracks = null; let fellBack = false;
+    try {
+      tracks = await getSpotify().recommendations([genre], { limit: 25 });
+      if (!tracks || !tracks.length) errs.push('recommendations leer (Feb-2026)');
+    } catch (e) { errs.push(String(e.message).slice(0, 160)); }
+    if (!tracks || !tracks.length) {
+      // Fallback: EIGENER Katalog nach Genre aus der Bibliothek (kein Spotify-Lesen nötig)
+      try {
+        const musicLibrary0 = musicLibrary || ((musicLibrary0 = null), require('../library').musicLibrary);
+        const d = musicLibrary0.queryTracks ? musicLibrary0.queryTracks({ genre, limit: 25 }) : null;
+        tracks = (d && d.tracks || []).map((t) => ({
+          uri: null,   // lokal — wird über play-file gespielt
+          local: true, path: t.path, name: t.name || t.title || '', artist: t.artist || '',
+          album: t.album || '', cover: t.cover || null, duration: t.durationSec || 0,
+        }));
+        fellBack = 'lokale Genre-Titel';
+      } catch (e2) { errs.push(String(e2.message).slice(0, 160)); }
+      title0 += (fellBack ? ' · lokal' : '');
+    } else {
+      title0 += '';
+    }
+    res.json({ status: 'success', title: title0, genre, tracks: tracks || [], stand: new Date().toISOString(), errs, fellBack: !!fellBack });
   } catch (error) { sendErr(res, error); }
 });
 

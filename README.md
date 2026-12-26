@@ -248,12 +248,12 @@ Features:
 - Low-latency streaming via Spider Connect
 
 ### 3. Internet Radio Database 📻  
-**Status:** ✅ Implemented with TuneIn API
+**Status:** ✅ Implemented via Open-Source Search Engine (RadioBrowser.info)
 
-Access thousands of online stations:
-- TuneIn (10,000+ curated stations)
-- Shoutcast/Icecast direct streams
-- Categories: News, Jazz, Classical, Sports, Talk, etc.
+Zugriff auf Tausende von Online-Stationen:
+- Beliebtheit sortierte Suchen über RadioBrowser.info
+- Shoutcast/Icecast direkte Streams
+- Kategorien: News, Jazz, Classical, Sports, Talk, etc.
 
 ---
 

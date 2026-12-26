@@ -40,14 +40,18 @@ class RadioSource extends EventEmitter {
     try {
       if (fs.existsSync(this.cachePath)) {
         const parsed = JSON.parse(fs.readFileSync(this.cachePath, 'utf8'));
-        if (Array.isArray(parsed.stations)) {
+        if (Array.isArray(parsed.stations) && parsed.stations.length > 0) {
           this.stations = parsed.stations;
           this.cachedAt = parsed.fetchedAt || Date.now();
           console.log(`📻 ${this.stations.length} Stationen aus Cache geladen`);
+        } else {
+          console.log('📻 Radio-Cache leer oder ungültig. Initialisiere mit Samples.');
+          this.stations = this.generateSampleStations();
         }
       }
     } catch (e) {
       console.warn('⚠️ Radio-Cache nicht lesbar:', e.message);
+      this.stations = this.generateSampleStations(); // Fallback bei Lesefehler
     }
 
     // Default-Kategorien (Tag-Chips der UI)

@@ -336,20 +336,28 @@ class StreamingSource extends EventEmitter {
     return { playlistId: id, name: name.replace(/ - /g, ' – '), tracks: tracks.slice(0, limit) };
   }
 
-  /** Spotify-Empfehlungen nach Genres (Entdeckungen / Genre-Mix) */
+  /** Spotify-Empfehlungen nach Genres (Entdeckungen / Genre-Mix) — Feb-2026-tolerant */
   async recommendations(seedGenres, { limit = 25 } = {}) {
     this.requireConn();
     const seeds = (seedGenres || []).filter(Boolean).slice(0, 4).map((g) => 'seed_genres=' + encodeURIComponent(g)).join('&');
     if (!seeds) throw new Error('Keine Genres für Empfehlungen');
     const data = await this._api(`/recommendations?${seeds}&limit=${Math.min(50, Math.max(1, limit))}`);
-    return (data.tracks || []).map((t) => ({
-      uri: t.uri,
-      name: t.name,
-      artist: (t.artists && t.artists[0] && t.artists[0].name) || '',
-      album: (t.album && t.album.name) || '',
-      cover: (t.album && t.album.images && t.album.images[0] && t.album.images[0].url) || null,
-      duration: Math.round((t.duration_ms || 0) / 1000),
-    }));
+    return this._mapRecommendations(data);
+  }
+
+  /** Empfehlungen-Feb-2026-tolerant: tracks (klassisch) ODER items (umbenannt) lesen */
+  _mapRecommendations(data) {
+    const errs = [];
+    for (const b of [data.tracks, data.items, data.recommendations]) {
+      if (Array.isArray(b) && b.length) {
+        const out = b.map((t) => {
+          const tt = (t && (t.track || t.item)) || t;
+          return (tt && tt.uri) ? _trackMap(tt) : null;
+        }).filter(Boolean);
+        if (out.length) return out;
+      }
+    }
+    return [];
   }
 
   /** Album per Name+Artist suchen (Apple-RSS-Chart → Spotify-Titelliste) */
@@ -527,6 +535,12 @@ class StreamingSource extends EventEmitter {
       } catch (e) { /*egal*/ }
     }
     return rows;
+  }
+
+  /** Titel in die go-librespot-Connect-Warteschlange spulen (Box-intern, Port 3680) */
+  async queueAdd(uri) {
+    await this._goApi('/player/queue', { uri });
+    return true;
   }
 
   /** Gespeicherte Hörbücher (Feb 2026: /me/audiobooks bleibt) */

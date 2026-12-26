@@ -1575,6 +1575,11 @@
       try {
         const d = await api('/api/streaming/charts-songs-week?country=' + country, {}, 30000);
         renderSpTracks(d.tracks || []);
+        const items = (d.tracks || []).filter((t) => t && t.uri);
+        if (items.length) {
+          list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || 'Liste') + ' abspielen (' + items.length + ' Titel)</button>');
+          list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+        }
         const sEl = $('#sp-view-title');
         if (sEl) sEl.textContent = (d.title || 'Charter') + (d.stand ? ' · Stand ' + String(d.stand).slice(0, 16).replace('T', ' ') : '');
       } catch (e) { list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>'; }
@@ -1590,10 +1595,36 @@
     } catch (e) {
       // Feb-2026: die Titelliste fremder Chartlisten kann nicht gelesen werden —
       // aber «Liste abspielen» spielt sie über Connect (Playlist-URI braucht kein Lesen)
-      spShowSubControls('charts', { name: 'Chartliste' });
+      const PLAY_URI = { 'top50-de': 'spotify:playlist:37i9dQZF1DX0XUsuxWHRQd', 'viral50-global': 'spotify:playlist:37i9dQZF1DX10zKzsJ2jva' };
+      spShowSubControls('charts', PLAY_URI[key] ? { uri: PLAY_URI[key], name: key } : { name: 'Chartliste' });
       list.innerHTML = '<div class="list-hint">Die Titelliste fremder Chartlisten kann Feb-2026 nicht gelesen werden — <b>»Liste abspielen« oben spielt die Chartliste über Connect ✓</b></div>';
     }
   }
+
+  /** ▶ LISTE ABSPIELEN für gemappte Chartlisten: 1. Titel an Connect, Rest in die Warteschlange */
+  async function spChartPlayAll(items) {
+    try {
+      const first = items[0];
+      await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name }) });
+      state.track = { title: first.name, artist: first.artist || '', source: 'spotify', cover: first.cover || null, format: 'OGG' };
+      state.activeSource = 'spotify';
+      state.isPlaying = true;
+      state.playStartAt = Date.now();
+      renderTrackUI();
+      toast('▶ ' + (first.name || 'Liste') + ' — ' + (items.length - 1) + ' weitere in der Warteschlange', 'ok');
+      for (const rest of items.slice(1)) {
+        await api('/api/streaming/queue-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: rest.uri }) }).catch(() => {});
+      }
+      toast('Warteschlange gefüllt ✓', 'ok');
+    } catch (e) {
+      toast(e.message || 'Liste startet nicht', 'err');
+    }
+  }
+
+  const spGenreChartPlayAll = async () => {
+    const items = (state._spLastTracks || []).filter((t) => t && t.uri);
+    if (items.length) await spChartPlayAll(items);
+  };
 
   async function spOpenAlbumWeek(country) {
     const list = $('#spotify-list');
@@ -1617,7 +1648,11 @@
     try {
       const d = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(name) + '&artist=' + encodeURIComponent(artist), {}, 25000);
       renderSpTracks(d.tracks || []);
-      spShowSubControls('charts', d.albumId ? { uri: 'spotify:album:' + d.albumId, name } : {});
+      const items = (d.tracks || []).filter((t) => t && t.uri);
+      if (items.length) {
+        list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ Album abspielen (' + items.length + ' Titel)</button>');
+        list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(items));
+      }
     } catch (e) {
       list.innerHTML = '<div class="list-hint">❌ ' + esc(e.message || e) + '</div>';
     }
@@ -1628,7 +1663,29 @@
     list.innerHTML = '<div class="list-hint">Stelle Liste zusammen …</div>';
     try {
       const d = await api(path, {}, 25000);
-      renderSpTracks(d.tracks || []);
+      const items = (d.tracks || []);
+      const lokale = items.filter((t) => t && t.local && t.path);
+      const spotifyItems = items.filter((t) => t && !t.local && t.uri);
+      if (lokale.length) {
+        // LOKALER Fallback (Genre-Mix ohne Spotify-Empfehlungen): die Zeilen wie Bibliothekstitel spielen
+        state.localItems = lokale.map((t) => ({ path: t.path, name: t.name, title: t.name, artist: t.artist, album: t.album, cover: t.cover, durationSec: t.duration || 0 }));
+        list.innerHTML = lokale.map((t) => `<button class="list-item" data-track="${esc(t.path)}"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div></div><span class="badge">lokal</span></button>`).join('');
+        list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || title || 'Liste') + ' abspielen (' + lokale.length + ' Titel)</button>');
+        const chipEl = list.querySelector('[data-playchart]');
+        if (chipEl) chipEl.addEventListener('click', () => {
+          const ctx = { type: 'local', items: state.localItems.slice(), index: 0 };
+          playLocalFile(lokale[0].path, ctx, 0);
+        });
+        const sEl0 = $('#sp-view-title');
+        if (sEl0) sEl0.textContent = (d.title || title);
+        return;
+      }
+      renderSpTracks(spotifyItems);
+      const spotifyPlayItems = spotifyItems.filter((t) => t && t.uri);
+      if (spotifyPlayItems.length) {
+        list.insertAdjacentHTML('afterbegin', '<button class="chip wide" data-playchart="1" style="margin:6px 8px">▶ ' + esc(d.title || title || 'Liste') + ' abspielen (' + spotifyPlayItems.length + ' Titel)</button>');
+        list.querySelector('[data-playchart]').addEventListener('click', () => spChartPlayAll(spotifyPlayItems));
+      }
       const sEl = $('#sp-view-title');
       if (sEl) sEl.textContent = (d.title || title);
     } catch (e) {

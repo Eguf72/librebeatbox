@@ -192,10 +192,22 @@ if (require.main === module) {
               source: 'spotify',
             } : null;
             switch (ev.type) {
-              case 'metadata': if (track) io.emit('trackPlaying', { track, source: 'spotify' }); break;
-              case 'playing':  io.emit('trackPlaying', { source: 'spotify' }); break;
-              case 'paused':  io.emit('trackPaused', { source: 'spotify' }); break;
-              case 'stopped': io.emit('trackPaused', { source: 'spotify', stopped: true }); break;
+              case 'metadata':
+                // BRIDGE → QUELLEN-ZUSTAND: Cover/Album/Länge am PC-Poll + Hauptmenü synchron
+                try {
+                  const sm2 = require('./sources/sources').getSources ? require('./sources/sources').getInstance() : null;
+                  if (sm2 && track) { sm2.currentTrack = track; sm2.activeSourceId = 'spotify'; sm2.isPlaying = true; sm2.updateHomeAssistant ? sm2.updateHomeAssistant() : null; }
+                } catch (e2) {}
+                if (track) io.emit('trackPlaying', { track, source: 'spotify' }); break;
+              case 'playing':
+                try { const sm3 = require('./sources/sources').getInstance(); sm3.isPlaying = true; } catch (e3) {}
+                io.emit('trackPlaying', { source: 'spotify' }); break;
+              case 'paused':
+                try { const sm4 = require('./sources/sources').getInstance(); sm4.isPlaying = false; } catch (e4) {}
+                io.emit('trackPaused', { source: 'spotify' }); break;
+              case 'stopped':
+                try { const sm5 = require('./sources/sources').getInstance(); sm5.isPlaying = false; sm5.currentTrack = null; } catch (e5) {}
+                io.emit('trackPaused', { source: 'spotify', stopped: true }); break;
               case 'volume': if ((d.max || 0) > 0) io.emit('volumeChanged', { volume: Math.round(d.value / d.max * 100) }); break;
               case 'seek': io.emit('spPosition', { position: d.position || 0, duration: d.duration || 0 }); break;
             }
