@@ -120,9 +120,10 @@ class SourcesManager extends EventEmitter {
     if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
       throw new Error('No active source');
     }
-    // RADIO-RESTART: ▶ ohne Track bei Radio = den LETZEN Sender nochmal (UI-⏸/▶-Weg)
-    if (!track && this.activeSourceId === 'radio' && this.sources.radio.currentStation) {
-      track = this.sources.radio.currentStation;
+    // RADIO-RESTART: ▶ ohne Track bei Radio = den LETZEN Sender nochmal (UI-⏸/▶-Weg) —
+    // stop() räumt currentStation weg, darum hält lastStation die Erinnerung
+    if (!track && this.activeSourceId === 'radio') {
+      track = this.sources.radio.currentStation || this.sources.radio.lastStation || null;
     }
 
     const source = this.sources[this.activeSourceId];

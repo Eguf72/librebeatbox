@@ -340,6 +340,7 @@ class RadioSource extends EventEmitter {
       info.durationMs = 0;
       info.source = 'radio';
       this.currentStation = info;
+      this.lastStation = info;   // überlebt stop() (stop räumt currentStation) — für den ▶-Restart in der UI
 
       console.log(`▶️ Radio-Stream gestartet: ${info.name || url} (${cmd})`);
       this.emit('playbackStarted', info);
