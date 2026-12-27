@@ -388,10 +388,21 @@ if (require.main === module) {
 
         if (typeof source.on === 'function') source.on('playbackStarted', (track) => {
           io.emit('trackPlaying', { track, source: id });
+          // MANAGER-SPIEGEL: direkte Quellen-Wege (z. B. Radio vom Kiosk gestartet) füllen
+          // sonst den Manager nicht — Poll-UIs (PC :3007) sehen dann nichts
+          try {
+            sourcesManager.isPlaying = true;
+            if (track && typeof track === 'object') {
+              sourcesManager.currentTrack = Object.assign({}, sourcesManager.currentTrack || {}, track);
+            }
+          } catch (e) { /* die Brücke bricht nie */ }
         });
         source.on('playbackPaused', () => io.emit('trackPaused', { source: id }));
         source.on('playbackResumed', (track) => io.emit('trackPlaying', { track, source: id, resumed: true }));
-        source.on('playbackStopped', () => io.emit('trackPaused', { source: id, stopped: true }));
+        source.on('playbackStopped', () => {
+          io.emit('trackPaused', { source: id, stopped: true });
+          try { sourcesManager.isPlaying = false; } catch (e) { /* egal */ }
+        });
         source.on('playbackFinished', (info) => io.emit('trackPaused', { source: id, finished: true, info }));
       });
 
