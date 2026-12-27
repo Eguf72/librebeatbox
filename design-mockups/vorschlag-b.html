@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vorschlag B · „Bedienpult" (moOde-Ins­pii­riert, dicht)</title>
+<style>
+  :root{
+    --bg:#191c21; --panel:#20242b; --panel2:#262b33; --line:#31363f;
+    --tx:#e9ebef; --mut:#9aa2ad; --acc:#7a47ef; --grn:#2fdc7f; --yel:#ffb340;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font:13.5px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+  /* ── obere Leiste (moOde: Quelle + Uhr + Tasten) ── */
+  .top{display:flex;align-items:center;gap:14px;background:#14161a;border-bottom:1px solid var(--line);padding:9px 14px}
+  .top .brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.4px;font-size:13.5px}
+  .top .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--grn)}
+  .src{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .src b{padding:7px 15px;font-size:12.5px;color:var(--mut);cursor:pointer}
+  .src b.on{background:var(--acc);color:#fff}
+  .top .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;color:#dfe3ea}
+  .top .clock small{display:block;font-size:10.5px;color:var(--mut);text-align:right;letter-spacing:.4px}
+  .tool{width:32px;height:32px;border-radius:8px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--mut);cursor:pointer;font-size:14px}
+  .tool.on{color:#fff;border-color:var(--acc);background:rgba(122,71,239,.2)}
+
+  /* ── Hauptraster: Baumbibliothek | Tabelle | Seitenflügel ── */
+  .grid{flex:1;display:grid;grid-template-columns:250px 1fr 320px;min-height:0}
+  .tree{background:#15171c;border-right:1px solid var(--line);padding:14px 10px;overflow:auto}
+  .tree h4{font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.8px;margin:12px 8px 7px}
+  .tree .i{display:flex;gap:9px;align-items:center;padding:7px 9px;border-radius:7px;color:#c8cdd6;cursor:pointer;font-size:13px}
+  .tree .i:hover{background:var(--panel2)}
+  .tree .i.on{background:rgba(122,71,239,.18);color:#fff}
+  .tree .cnt{margin-left:auto;font-size:11px;color:var(--mut)}
+
+  .center{overflow:auto;min-width:0}
+  .thead{position:sticky;top:0;background:#1d2127;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px 1fr 220px 170px 64px;gap:12px;padding:8px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);z-index:2}
+  .tbl .tr{display:grid;grid-template-columns:44px 1fr 220px 170px 64px;gap:12px;padding:8px 14px;border-bottom:1px solid #262a31;align-items:center;cursor:pointer}
+  .tbl .tr:hover{background:var(--panel)}
+  .tbl .tr.on{background:rgba(122,71,239,.14);box-shadow:inset 2px 0 0 var(--acc)}
+  .tbl .p{color:var(--mut);font-variant-numeric:tabular-nums}
+  .tbl .nm b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .nm span{font-size:11.5px;color:var(--mut)}
+  .tbl .a,.tbl .al{color:#c3c8d1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .l{color:var(--mut);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+  .badge{font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(122,71,239,.16)}
+  .badge.g{background:rgba(47,220,127,.14);color:var(--grn)}
+
+  /* ── Seitenflügel: Drehknopf-Volumen + kompakte Warteschlange (die moOde-Signatur) ── */
+  .wing{background:#15171c;border-left:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+  .knob-wrap{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .knob{width:74px;height:74px;border-radius:50%;
+    background:conic-gradient(var(--acc2) 0 64%, #31363f 64% 100%);
+    display:flex;align-items:center;justify-content:center;position:relative}
+  .knob::before{content:'';position:absolute;inset:7px;border-radius:50%;background:#1d2026;box-shadow:inset 0 0 8px rgba(0,0,0,.6)}
+  .knob b{position:relative;font-size:17px;font-variant-numeric:tabular-nums}
+  .knob i{position:absolute;top:6px;left:50%;width:3px;height:11px;background:#fff;border-radius:2px;transform-origin:50% 31px;transform:rotate(58deg)}
+  .knob-wrap .kv b{display:block;font-size:14px}
+  .knob-wrap .kv span{font-size:11.5px;color:var(--mut)}
+  .q{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .q .qh{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12.5px}
+  .q .qh span{color:var(--mut);font-weight:500;font-size:11px}
+  .q .qr{display:flex;gap:9px;padding:7px 12px;border-bottom:1px solid #262a31;font-size:12.5px;align-items:center}
+  .q .qr:last-child{border-bottom:0}
+  .q .co{width:26px;height:26px;border-radius:6px;flex:none}
+  .q .t{flex:1;min-width:0}
+  .q .t b{display:block;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .q .t span{font-size:10.5px;color:var(--mut)}
+  .q .qr.on{background:rgba(122,71,239,.14);box-shadow:inset 2px 0 0 var(--acc)}
+
+  /* ── unteres Transportband (kompakt wie moOde) ── */
+  .bar{background:#14161a;border-top:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:8px 14px}
+  .bar .nowp{display:flex;align-items:center;gap:11px;min-width:250px}
+  .bar .cov{width:44px;height:44px;border-radius:8px}
+  .bar .nowp b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+  .bar .nowp span{font-size:11px;color:var(--mut)}
+  .btns{display:flex;gap:10px;align-items:center}
+  .btns .t{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#dfe3ea;cursor:pointer;border:1px solid var(--line);background:var(--panel);font-size:13px}
+  .btns .play{background:var(--acc);border-color:transparent;color:#fff;width:40px;height:40px;font-size:15px}
+  .ln{flex:1;height:4px;background:#2b303a;border-radius:99px;position:relative;min-width:120px}
+  .ln i{position:absolute;left:0;top:0;bottom:0;width:33%;background:var(--acc2);border-radius:99px}
+  .bar .tm{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand"><span class="dot"></span> LIBREBEATBOX</div>
+    <div class="src"><b>Deine Musik</b><b class="on">Spotify</b><b>Radio</b></div>
+    <div class="tool on">⤢</div>
+    <div class="tool">⚙</div>
+    <div class="tool">⏻</div>
+    <div class="clock">17:52<small>Sonntag · 27. Dez</small></div>
+  </div>
+
+  <div class="grid">
+    <aside class="tree">
+      <h4>Bibliothek</h4>
+      <div class="i">🗂 Interpreten <span class="cnt">684</span></div>
+      <div class="i">💿 Alben <span class="cnt">212</span></div>
+      <div class="i">🎯 Genres <span class="cnt">17</span></div>
+      <div class="i on">⏱ Jahrzehnte <span class="cnt">7</span></div>
+      <div class="i">❤️ Playlists <span class="cnt">14</span></div>
+      <h4>Streaming</h4>
+      <div class="i">🟢 Spotify — Charts &amp; Automatik</div>
+      <div class="i">🟢 Spotify — Jahres-Charts</div>
+      <div class="i">📡 Radio-Stationen</div>
+    </aside>
+
+    <main class="center">
+      <div class="thead"><span>#</span><span>Titel</span><span>Interpret</span><span>Album</span><span style="text-align:right">Zeit</span></div>
+      <div class="tbl">
+        <div class="tr"><div class="p">01</div><div class="nm"><b>New Life (feat. Ye)</b><span>Don Toliver</span></div><div class="a">Hardywood Park</div><div class="al">Hardywood Park</div><div class="l">3:02</div></div>
+        <div class="tr"><div class="p">02</div><div class="nm"><b>Dancing Queen</b><span>ABBA</span></div><div class="a">ABBA</div><div class="al">Gold: Greatest Hits</div><div class="l">4:01</div></div>
+        <div class="tr on"><div class="p">03</div><div class="nm"><b>Anton Aus Tirol <span class="badge g">lokal</span></b><span>Jahres-Charts 2000</span></div><div class="a">Anton feat. DJ Ötzi</div><div class="al">—</div><div class="l">3:37</div></div>
+        <div class="tr"><div class="p">04</div><div class="nm"><b>Freestyler</b><span>Jahres-Charts 2000</span></div><div class="a">Bomfunk MC's</div><div class="al">—in der Sammlung?</div><div class="l">5:11</div></div>
+        <div class="tr"><div class="p">05</div><div class="nm"><b>All I Want for Christmas Is You</b><span>Weekly Singles Chart</span></div><div class="a">Mariah Carey</div><div class="al">Merry Christmas</div><div class="l">4:01</div></div>
+      </div>
+    </main>
+
+    <aside class="wing">
+      <div class="knob-wrap">
+        <div class="knob"><i></i><b>64</b></div>
+        <div class="kv"><b>Lautstärke</b><span>LUA-Drossel · Klangprofil „Wohnzimmer"</span></div>
+      </div>
+      <div class="q">
+        <div class="qh">WARTESCHLANGE <span>5 Titel · 18 min</span></div>
+        <div class="qr on"><div class="co" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div><div class="t"><b>New Life (feat. Ye)</b><span>Don Toliver</span></div><span class="badge">läuft</span></div>
+        <div class="qr"><div class="co" style="background:linear-gradient(135deg,#2fdc7f,#123a26)"></div><div class="t"><b>Dancing Queen</b><span>ABBA</span></div></div>
+        <div class="qr"><div class="co" style="background:linear-gradient(135deg,#ffb340,#4a2e00)"></div><div class="t"><b>Anton Aus Tirol</b><span>Anton feat. DJ Ötzi</span></div></div>
+        <div class="qr"><div class="co" style="background:linear-gradient(135deg,#ff4d6d,#3a0d1a)"></div><div class="t"><b>All I Want for Christmas Is You</b><span>Mariah Carey</span></div></div>
+      </div>
+      <div class="q">
+        <div class="qh">LAUFSTATUS <span>Live</span></div>
+        <div class="qr"><div class="t" style="color:var(--mut)">Quelle: <b style="color:#fff">Box-Speaker</b> · 44,1 kHz · LUFS −14 · dmix aktiv</div></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="bar">
+    <div class="nowp"><div class="cov" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div><div><b>New Life (feat. Ye)</b><span>Don Toliver · Spotify-Connect</span></div></div>
+    <div class="btns"><div class="t">⏮</div><div class="t play">⏸</div><div class="t">⏭</div></div>
+    <span class="tm">1:12</span><div class="ln"><i></i></div><span class="tm">3:02</span>
+    <span class="badge">Spotify-Connect ✓</span>
+  </div>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vorschlag M · Die LibreBeatbox-Mischung</title>
+<style>
+  :root{
+    --bg:#0c0c15;--panel:#151524;--panel2:#1b1b2c;--line:#26263a;
+    --tx:#eef0f7;--mut:#9aa0b8;--acc:#7a47ef;--acc2:#a27bff;--grn:#2fdc7f;--yel:#ffb340;--red:#ff4d6d
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:
+    radial-gradient(900px 480px at 80% -10%, rgba(122,71,239,.20), transparent 55%),
+    var(--bg);
+    color:var(--tx);font:14.5px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif;height:100vh;display:grid;grid-template-columns:64px 1fr;overflow:hidden}
+
+  /* ── Icon-Leiste (C) ── */
+  .rail{background:rgba(15,15,25,.8);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0}
+  .rail .lg{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--acc),#3f2a86);display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;margin:6px 0 18px;font-size:15px}
+  .rail .n{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:var(--mut);cursor:pointer;font-size:16px}
+  .rail .n:hover{color:#cdbcff}
+  .rail .n.on{background:rgba(122,71,239,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(122,71,239,.45)}
+  .rail .sp{flex:1}
+  .rail .st{width:9px;height:9px;border-radius:50%;background:var(--grn);box-shadow:0 0 10px var(--grn);margin-bottom:10px}
+
+  .main{display:grid;grid-template-rows:1fr 78px;min-height:0}
+
+  /* ── A-Schiene: Wiedergabe-Band ── */
+  .bar{grid-row:2;background:linear-gradient(180deg,#181826,#111119);border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(240px,360px) 1fr minmax(180px,230px);align-items:center;padding:0 18px;gap:16px;position:relative}
+  .bar .prog{position:absolute;left:0;right:0;top:-1px;height:3px;background:#26263a}
+  .bar .prog i{display:block;height:100%;width:38%;background:linear-gradient(90deg,var(--acc),#c07bff)}
+  .nowp{display:flex;gap:13px;align-items:center;min-width:0}
+  .cov{width:50px;height:50px;border-radius:10px;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .nowp b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nowp span{color:var(--mut);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .btnsA{display:flex;gap:14px;align-items:center}
+  .btnsA svg,.btnsA .t{width:20px;height:20px;color:var(--mut);cursor:pointer}
+  .playA{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--acc),#9a63ff);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 6px 18px rgba(122,71,239,.4);font-size:16px}
+  .tl{display:flex;align-items:center;gap:10px;width:min(520px,100%);font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .tl .ln{flex:1;height:4px;border-radius:99px;background:#26263a;position:relative}
+  .tl .ln i{position:absolute;left:0;top:0;bottom:0;width:33%;border-radius:99px;background:var(--acc2)}
+  .rightA{display:flex;align-items:center;gap:11px;justify-content:flex-end;color:var(--mut)}
+  .rightA .vol{width:110px;height:4px;background:#26263a;border-radius:99px;position:relative}
+  .rightA .vol i{position:absolute;left:0;top:0;bottom:0;width:64%;background:#cdbcff;border-radius:99px}
+  .rightA .pill{font-size:10.5px;padding:3px 9px;border-radius:99px;background:rgba(47,220,127,.14);color:var(--grn)}
+
+  /* ── Ansichten ── */
+  .view{display:none;overflow:auto;min-height:0}
+  .view.on{display:block}
+
+  /* ① START (C-Held) */
+  .wrap{padding:24px 30px}
+  .hero{display:grid;grid-template-columns:250px 1fr;gap:30px;align-items:center;background:rgba(20,20,34,.6);border:1px solid var(--line);border-radius:20px;padding:22px 28px;margin-bottom:22px}
+  .hero .cov{width:230px;height:230px;border-radius:18px;background:linear-gradient(135deg,#7a47ef 0%,#2a2140 60%,#12121f 100%);box-shadow:0 20px 50px rgba(122,71,239,.3);position:relative}
+  .hero .cov::after{content:'';position:absolute;inset:0;border-radius:18px;background:radial-gradient(210px 110px at 30% 20%, rgba(255,255,255,.15), transparent 60%)}
+  .kick{font-size:10.5px;letter-spacing:1.4px;color:#cdbcff;text-transform:uppercase}
+  .hero h2{font-size:27px;margin:8px 0 3px}
+  .hero h4{color:var(--mut);font-weight:500;font-size:15px}
+  .ring{display:flex;align-items:center;gap:14px;margin:16px 0 10px}
+  .ring .c{width:40px;height:40px;border-radius:50%;background:conic-gradient(var(--acc2) 0 38%,#2c2c46 0);display:flex;align-items:center;justify-content:center}
+  .ring .c b{width:30px;height:30px;border-radius:50%;background:#141422;display:flex;align-items:center;justify-content:center;font-size:9.5px;color:#fff}
+  .ring .tm{font-size:12.5px;color:var(--mut)} .ring .tm b{color:#fff}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:8px 15px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mut);font-size:12.5px;cursor:pointer}
+  .chip.on{background:rgba(122,71,239,.2);border-color:rgba(122,71,239,.5);color:#fff}
+  .hd{display:flex;align-items:baseline;justify-content:space-between;margin:4px 0 12px}
+  .hd b{font-size:16px} .hd span{color:var(--mut);font-size:12.5px}
+  .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:13px;margin-bottom:22px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:13px;cursor:pointer}
+  .tile .co{width:100%;aspect-ratio:1;border-radius:11px;margin-bottom:9px}
+  .tile b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile span{font-size:11px;color:var(--mut)}
+  .years{display:grid;grid-template-columns:repeat(8,1fr);gap:11px}
+  .yr{background:linear-gradient(160deg,#1b1b2e,#141422);border:1px solid var(--line);border-radius:13px;padding:12px 8px;text-align:center;cursor:pointer}
+  .yr b{font-size:15px;display:block}
+  .yr span{font-size:10px;color:var(--mut)}
+  .yr.on{border-color:rgba(122,71,239,.55);box-shadow:inset 0 0 0 1px rgba(122,71,239,.35)}
+
+  /* ② BIBLIOTHEK (B-dicht) */
+  .lib{display:grid;grid-template-columns:230px 1fr;min-height:0;height:100%}
+  .tree{border-right:1px solid var(--line);background:#121219;padding:14px 10px}
+  .tree h4{font-size:10.5px;text-transform:uppercase;color:var(--mut);letter-spacing:.8px;margin:10px 8px 6px}
+  .tree .i{display:flex;gap:9px;align-items:center;padding:7px 9px;border-radius:7px;color:#c8cdd6;cursor:pointer;font-size:12.5px}
+  .tree .i.on{background:rgba(122,71,239,.18);color:#fff}
+  .tree .cnt{margin-left:auto;font-size:10.5px;color:var(--mut)}
+  .thead{position:sticky;top:0;background:#161626;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px 1fr 200px 64px;gap:12px;padding:8px 14px;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut)}
+  .tbl .tr{display:grid;grid-template-columns:44px 1fr 200px 64px;gap:12px;padding:8px 14px;border-bottom:1px solid #20202f;align-items:center;cursor:pointer}
+  .tbl .tr:hover{background:var(--panel)}
+  .tbl .tr.on{background:rgba(122,71,239,.14);box-shadow:inset 2px 0 0 var(--acc)}
+  .tbl .p{color:var(--mut);font-variant-numeric:tabular-nums}
+  .tbl .nm b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .nm span{font-size:11px;color:var(--mut)}
+  .tbl .a{color:#c3c8d1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .l{color:var(--mut);font-size:11.5px;text-align:right}
+  .badge{font-size:9.5px;padding:2px 7px;border-radius:99px;background:rgba(122,71,239,.16)}
+  .badge.g{background:rgba(47,220,127,.14);color:var(--grn)}
+  .libpad{padding:18px 0 0}
+
+  /* ③ CHARTS (B-dicht + C-Chips) */
+  .chartpad{padding:22px 28px;overflow:auto;height:100%}
+  .chipsRow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .knobline{display:flex;align-items:center;gap:14px;margin:0 0 16px}
+  .knob{width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--acc2) 0 64%,#31363f 64% 100%);display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+  .knob::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#1d2026}
+  .knob b{position:relative;font-size:13px}
+</style>
+</head>
+<body>
+  <aside class="rail">
+    <div class="lg">LB</div>
+    <div class="n on" data-v="start">🏠</div>
+    <div class="n" data-v="lib">🎵</div>
+    <div class="n" data-v="charts">⚡</div>
+    <div class="n">🟢</div>
+    <div class="n">📡</div>
+    <div class="sp"></div>
+    <div class="n">⚙️</div>
+    <div class="st"></div>
+  </aside>
+
+  <div class="main">
+    <div style="min-height:0">
+
+      <!-- ① START -->
+      <section class="view on" id="v-start">
+        <div class="wrap">
+          <div class="hero">
+            <div class="cov"></div>
+            <div>
+              <div class="kick">Lauf — Spotify Connect</div>
+              <h2>New Life (feat. Ye)</h2>
+              <h4>Don Toliver</h4>
+              <div class="ring">
+                <div class="c"><b>38%</b></div>
+                <div class="tm"><b>1:12</b> / 3:02 · <b style="color:#cdbcff">Warteschlange: 13</b></div>
+              </div>
+              <div class="chips"><div class="chip">Zur Warteschlange</div><div class="chip">Radio-Mix dazu</div><div class="chip on">Box-Speaker</div></div>
+            </div>
+          </div>
+          <div class="hd"><b>Schnellzugriff</b><span>alles spielt auf der Box ▸</span></div>
+          <div class="tiles">
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div><b>Charts &amp; Automatik</b><span>Weekly · Top 50</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#2fdc7f,#123a26)"></div><b>Jahres-Charts</b><span>1955–2026</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#ffb340,#4a2e00)"></div><b>Schlager-Welle</b><span>Genre-Mix · lokal</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#ff4d6d,#3a0d1a)"></div><b>Radio</b><span>12 Stationen</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#38bdf8,#0c2e4a)"></div><b>Deine Musik</b><span>1 248 Titel</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#a27bff,#2a2140)"></div><b>Jahrzehnte</b><span>7 Dekaden</span></div>
+          </div>
+          <div class="hd"><b>Jahres-Charts direkt</b><span>Historie ▸</span></div>
+          <div class="years">
+            <div class="yr on"><b>1985</b><span>12 lokal</span></div>
+            <div class="yr"><b>1990</b><span>9 lokal</span></div>
+            <div class="yr"><b>2000</b><span>8 lokal</span></div>
+            <div class="yr"><b>2015</b><span>6 lokal</span></div>
+            <div class="yr"><b>90er-Mix</b><span>Mischdose</span></div>
+            <div class="yr"><b>2000er</b><span>Mischdose</span></div>
+            <div class="yr"><b>Top 50 DE</b><span>Connect</span></div>
+            <div class="yr"><b>Viral 50</b><span>Connect</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ② BIBLIOTHEK -->
+      <section class="view" id="v-lib">
+        <div class="lib">
+          <aside class="tree">
+            <h4>Bibliothek</h4>
+            <div class="i">🗂 Interpreten <span class="cnt">684</span></div>
+            <div class="i">💿 Alben <span class="cnt">212</span></div>
+            <div class="i on">🎯 Genres <span class="cnt">17</span></div>
+            <div class="i">⏱ Jahrzehnte <span class="cnt">7</span></div>
+            <div class="i">❤️ Playlists <span class="cnt">14</span></div>
+            <h4>Streaming</h4>
+            <div class="i">🟢 Spotify — Charts</div>
+            <div class="i">🟢 Spotify — Historie</div>
+          </aside>
+          <div class="libpad">
+            <div class="thead"><span>#</span><span>Titel</span><span>Interpret</span><span style="text-align:right">Zeit</span></div>
+            <div class="tbl">
+              <div class="tr"><div class="p">01</div><div class="nm"><b>Dancing Queen</b></div><div class="a">ABBA · Gold: Greatest Hits</div><div class="l">4:01</div></div>
+              <div class="tr on"><div class="p">02</div><div class="nm"><b>Anton Aus Tirol</b><span style="margin-left:8px" class="badge g">Jahres-Charts 2000</span></div><div class="a">Anton feat. DJ Ötzi</div><div class="l">3:37</div></div>
+              <div class="tr"><div class="p">03</div><div class="nm"><b>Does Your Mother Know</b></div><div class="a">ABBA · Gold: Greatest Hits</div><div class="l">3:35</div></div>
+              <div class="tr"><div class="p">04</div><div class="nm"><b>New Life (feat. Ye)</b></div><div class="a">Don Toliver · Spotify</div><div class="l">3:02</div></div>
+              <div class="tr"><div class="p">05</div><div class="nm"><b>Wolke 4</b></div><div class="a">Philipp Dittberner &amp; Marv</div><div class="l">3:29</div></div>
+              <div class="tr"><div class="p">06</div><div class="nm"><b>Freestyler</b></div><div class="a">Bomfunk MC&apos;s</div><div class="l">5:11</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ③ CHARTS -->
+      <section class="view" id="v-charts">
+        <div class="chartpad">
+          <div class="knobline">
+            <div class="knob"><b>64</b></div>
+            <div style="color:var(--mut);font-size:12px">Quelle: Box-Speaker · LUFS −14 · dmix aktiv</div>
+          </div>
+          <div class="chipsRow">
+            <div class="chip on">Weekly Singles DE</div><div class="chip">Top 50 DE</div><div class="chip">Viral 50</div>
+            <div class="chip">Album-Charts</div><div class="chip">Genre-Mixe</div><div class="chip">Historie</div>
+          </div>
+          <div class="thead" style="margin-top:6px"><span>#</span><span>Titel</span><span>Interpret</span><span style="text-align:right">Status</span></div>
+          <div class="tbl">
+            <div class="tr"><div class="p">01</div><div class="nm"><b>All I Want for Christmas Is You</b></div><div class="a">Mariah Carey</div><div class="l"><span class="badge">Spotify-Nachfahre</span></div></div>
+            <div class="tr on"><div class="p">02</div><div class="nm"><b>Anton Aus Tirol</b></div><div class="a">Anton feat. DJ Ötzi · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal ✓</span></div></div>
+            <div class="tr"><div class="p">03</div><div class="nm"><b>Freestyler</b></div><div class="a">Bomfunk MC&apos;s · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal ✓</span></div></div>
+            <div class="tr"><div class="p">04</div><div class="nm"><b>Live Is Life</b></div><div class="a">Opus · Jahres-Charts 1985</div><div class="l"><span class="badge">Suche pausiert</span></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="bar">
+      <div class="prog"><i></i></div>
+      <div class="nowp">
+        <div class="cov" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div>
+        <div style="min-width:0"><b>New Life (feat. Ye)</b><span>Don Toliver</span></div>
+      </div>
+      <div class="mid">
+        <div class="btnsA"><span class="t">⏮</span><div class="playA">▶</div><span class="t">⏭</span></div>
+        <div class="tl"><span>1:12</span><div class="ln"><i></i></div><span>3:02</span></div>
+      </div>
+      <div class="rightA"><span>🔊</span><div class="vol"><i></i></div><span>64</span><span class="pill">Connect ✓</span></div>
+    </footer>
+  </div>
+
+<script>
+  document.querySelectorAll('.rail .n[data-v]').forEach((n) => n.addEventListener('click', () => {
+    document.querySelectorAll('.rail .n[data-v]').forEach((x) => x.classList.remove('on'));
+    n.classList.add('on');
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('on'));
+    document.getElementById('v-' + n.dataset.v).classList.add('on');
+  }));
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>LibreBeatbox · Web-UI-Vorschläge</title>
+<style>
+  :root{--bg:#0b0b13;--panel:#141422;--line:#242438;--tx:#eef0f7;--mut:#9aa0b8;--acc:#7a47ef}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;padding:34px 40px}
+  h1{font-size:26px;margin-bottom:6px}
+  .sub{color:var(--mut);margin-bottom:26px}
+  .g{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
+  @media(max-width:1500px){.g{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .card h2{font-size:17px;padding:16px 20px 4px}
+  .card p{color:var(--mut);font-size:13.5px;padding:0 20px 12px}
+  .card .links{padding:0 20px 14px;display:flex;gap:12px}
+  .card a{color:#cdbcff;text-decoration:none;font-size:13.5px;border:1px solid var(--line);padding:7px 14px;border-radius:10px}
+  .card a:hover{background:rgba(122,71,239,.15)}
+  .card iframe{width:100%;height:560px;border:0;border-top:1px solid var(--line);transform-origin:top left}
+  .tabrow{display:grid;grid-template-columns:repeat(10,1fr);gap:10px;margin:6px 0 0}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:13.5px;color:var(--mut);margin-bottom:26px}
+  .note b{color:#fff}
+</style>
+</head>
+<body>
+  <h1>LibreBeatbox · Web-UI — 3 Richtungen zum Anschauen</h1>
+  <div class="sub">Jede Karte unten ist <b>live umgeschaltet</b> (iFrame) — ganz oben links in jeder Ansicht findest du einen Vollbild-Link.</div>
+
+  <div class="note">
+    <b>Woher die Anregung kommt —</b>
+    <b>Volumio:</b> dunkel, eine feste Wiedergabe-Leiste am Rand, links Navigation, große Start-Karten. <b>moOde:</b> dichte Betriebsleiste oben (Quelle + Uhr), Baum-Bibliothek links, Tabelle in der Mitte, rechts Drehknopf + kompakte Liste. <br>
+    <b>Keine plumpt Copy:</b> eigener Navy-Violet-Brand, keine fremden Logos, und ein Dritter Weg (Touch-Hero), den es bei keinem Produkt gibt.
+  </div>
+
+  <div class="g">
+    <div class="card"><h2>A · „Bühne" — Volumio-anlehnend, eigenständig</h2>
+      <p>Saubere Leiste unten mit fester Covervorschau + Fortschrittslinie oben, Sidebar mit 5 Sektionen, Startkarten, Liste „Weiter wie zuletzt". Am wenigsten Elemente pro Zoll — Fokus auf den laufenden Titel.</p>
+      <div class="links"><a href="./vorschlag-b.html" target="_blank">Vorschlag B</a><a href="./vorschlag-c.html" target="_blank">Vorschlag C</a><a href="./vorschlag-a.html" target="_blank">A im Vollbild ↗</a></div>
+      <iframe src="./vorschlag-a.html"></iframe>
+    </div>
+
+    <div class="card"><h2>B · „Bedienpult" — moOde-anlehnend, dicht</h2>
+      <p>Oben Quell-Toggler + Uhr, links Baumbibliothek, Mitte Tabelle (Titel/Interpret/Album/Zeit), rechts Drehknopf-Volumen + kompakt-Warteschlange + Laufstatus. Für den Schreibtisch mit Maus + viele Elemente gleichzeitig.</p>
+      <div class="links"><a href="./vorschlag-a.html" target="_blank">Vorschlag A</a><a href="./vorschlag-c.html" target="_blank">Vorschlag C</a><a href="./vorschlag-b.html" target="_blank">B im Vollbild ↗</a></div>
+      <iframe src="./vorschlag-b.html"></iframe>
+    </div>
+
+    <div class="card"><h2>C · „Aurora-Deck" — eigene Mischung (Touch-Hero)</h2>
+    <p>Icon-Leiste links, Helden-Cover mit Fortschrittsring oben, große Karten-Steine für Quellen + eigene Jahreskarten-Chips unten, festes Transportband. Touch-orientiert — die Anordnung, die am Display-Monitor am leichtesten ist.</p>
+      <div class="links"><a href="./vorschlag-a.html" target="_blank">Vorschlag A</a><a href="./vorschlag-b.html" target="_blank">Vorschlag B</a><a href="./vorschlag-c.html" target="_blank">C im Vollbild ↗</a></div>
+      <iframe src="./vorschlag-c.html"></iframe>
+    </div>
+  </div>
+</body>
+</html>

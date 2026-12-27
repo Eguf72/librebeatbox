@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Revision 2 · B-Kopf + B-Baum, C-Inhalt</title>
+<style>
+  :root{
+    --bg:#191c21;--panel:#20242b;--panel2:#262b33;--line:#31363f;
+    --tx:#e9ebef;--mut:#9aa2ad;--acc:#7a47ef;--acc2:#a27bff;--grn:#2fdc7f;--yel:#ffb340;--red:#ff4d6d
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:
+    radial-gradient(900px 420px at 90% -12%, rgba(122,71,239,.12), transparent 55%),
+    var(--bg);
+    color:var(--tx);font:13.5px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+  /* ═══ OBEN: Betriebsleiste (B) ═══ */
+  .top{display:flex;align-items:center;gap:14px;background:#14161a;border-bottom:1px solid var(--line);padding:9px 14px}
+  .top .brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.4px;font-size:13.5px}
+  .top .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--grn)}
+  .src{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .src b{padding:7px 15px;font-size:12.5px;color:var(--mut);cursor:pointer}
+  .src b.on{background:var(--acc);color:#fff}
+  .top .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;color:#dfe3ea}
+  .top .clock small{display:block;font-size:10.5px;color:var(--mut);text-align:right;letter-spacing:.4px}
+  .tool{width:32px;height:32px;border-radius:8px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--mut);cursor:pointer;font-size:14px}
+  .tool.on{color:#fff;border-color:var(--acc);background:rgba(122,71,239,.2)}
+
+  /* ═══ RASTER: Baum (B) | Inhalt (C) ═══ */
+  .grid{flex:1;display:grid;grid-template-columns:250px 1fr;min-height:0}
+  .tree{background:#15171c;border-right:1px solid var(--line);padding:14px 10px;overflow:auto}
+  .tree h4{font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.8px;margin:12px 8px 7px}
+  .tree .i{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:8px;color:#c8cdd6;cursor:pointer;font-size:13px}
+  .tree .i:hover{background:var(--panel2)}
+  .tree .i.on{background:rgba(122,71,239,.18);color:#fff}
+  .tree .cnt{margin-left:auto;font-size:11px;color:var(--mut)}
+
+  .content{overflow:auto;min-width:0}
+
+  /* ── START (C-Inhalt) ── */
+  .pad{padding:24px 28px}
+  .kick{display:inline-block;font-size:10.5px;letter-spacing:1.4px;color:#cdbcff;text-transform:uppercase}
+  .hero{display:grid;grid-template-columns:240px 1fr;gap:30px;align-items:center;background:rgba(32,36,43,.75);border:1px solid var(--line);border-radius:20px;padding:22px 28px;margin:14px 0 22px}
+  .cov{width:230px;height:230px;border-radius:18px;background:linear-gradient(135deg,#7a47ef 0%,#2a2140 60%,#12121f 100%);box-shadow:0 20px 50px rgba(122,71,239,.28);position:relative}
+  .cov::after{content:'';position:absolute;inset:0;border-radius:18px;background:radial-gradient(210px 110px at 30% 20%, rgba(255,255,255,.16), transparent 60%)}
+  .hero h2{font-size:27px;margin:9px 0 3px}
+  .hero h4{color:var(--mut);font-weight:500;font-size:15px}
+  .ring{display:flex;align-items:center;gap:14px;margin:18px 0 12px}
+  .ring .c{width:42px;height:42px;border-radius:50%;background:conic-gradient(var(--acc2) 0 38%,#3a3f49 0);display:flex;align-items:center;justify-content:center}
+  .ring .c b{width:32px;height:32px;border-radius:50%;background:#20242b;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+  .ring .tm{font-size:12.5px;color:var(--mut)} .ring .tm b{color:#fff}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:8px 15px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--mut);font-size:12.5px;cursor:pointer}
+  .chip.on{background:rgba(122,71,239,.22);border-color:rgba(122,71,239,.5);color:#fff}
+  .hd{display:flex;align-items:baseline;justify-content:space-between;margin:26px 2px 12px}
+  .hd b{font-size:15.5px} .hd span{color:var(--mut);font-size:12.5px;cursor:pointer}
+  .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:13px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+  .tile:hover{border-color:#3e439}
+  .tile .co{width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:9px}
+  .tile b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile span{font-size:10.5px;color:var(--mut)}
+  .years{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+  .yr{background:linear-gradient(160deg,#22262e,#1c2027);border:1px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center;cursor:pointer}
+  .yr:hover{border-color:#434852}
+  .yr b{font-size:14.5px;display:block}
+  .yr span{font-size:10px;color:var(--mut)}
+
+  /* ── B-Tabellen (Bibliothek/Charts/Historie/Warteschlange) ── */
+  .thead{position:sticky;top:0;background:#1d2127;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px 1fr 230px 74px;gap:12px;padding:8px 16px;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);z-index:2}
+  .tbl .tr{display:grid;grid-template-columns:44px 1fr 230px 74px;gap:12px;padding:8px 16px;border-bottom:1px solid #262a31;align-items:center;cursor:pointer}
+  .tbl .tr:hover{background:var(--panel)}
+  .tbl .tr.on{background:rgba(122,71,239,.14);box-shadow:inset 2px 0 0 var(--acc)}
+  .tbl .p{color:var(--mut);font-variant-numeric:tabular-nums}
+  .tbl .nm b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .nm span{font-size:11px;color:var(--mut)}
+  .tbl .a{color:#c3c8d1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .l{text-align:right}
+  .badge{font-size:9.5px;padding:2px 7px;border-radius:99px;background:rgba(122,71,239,.16)}
+  .badge.g{background:rgba(47,220,127,.14);color:var(--grn)}
+  .badge.y{background:rgba(255,179,64,.16);color:var(--yel)}
+  .chipsRow{display:flex;gap:8px;flex-wrap:wrap;padding:16px 16px 6px}
+  .ygrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px}
+  .yr2{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer}
+  .yr2 b{font-size:20px;display:block} .yr2 span{font-size:11px;color:var(--mut)}
+  .view{display:none}.view.on{display:block}
+
+  /* ═══ UNTEN: Transportband (C, kompakt) ═══ */
+  .bar{background:#14161a;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(240px,340px) 1fr minmax(170px,220px);align-items:center;padding:9px 16px;gap:16px;position:relative}
+  .bar .nowp{display:flex;align-items:center;gap:11px;min-width:0}
+  .bar .cov{width:44px;height:44px;border-radius:8px}
+  .bar .nowp b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+  .bar .nowp span{font-size:11px;color:var(--mut)}
+  .mid{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .btns{display:flex;gap:12px;align-items:center}
+  .btns .t{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#dfe3ea;cursor:pointer;border:1px solid var(--line);background:var(--panel);}
+  .btns .play{background:var(--acc);border-color:transparent;color:#fff;width:38px;height:38px;font-size:14px}
+  .tl{display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .tl .ln{flex:1;height:4px;background:#2b303a;border-radius:99px;position:relative;max-width:420px;min-width:180px}
+  .tl .ln i{position:absolute;left:0;top:0;bottom:0;width:33%;background:var(--acc2);border-radius:99px}
+  .rightB{display:flex;justify-content:flex-end;gap:12px;align-items:center;color:var(--mut);font-size:12px}
+  .rightB .vol{width:100px;height:4px;background:#2b303a;border-radius:99px;position:relative}
+  .rightB .vol i{position:absolute;inset:0;width:64%;background:#cdbcff;border-radius:99px}
+  .pillg{font-size:10px;padding:3px 9px;border-radius:99px;background:rgba(47,220,127,.14);color:var(--grn)}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand"><span class="dot"></span> LIBREBEATBOX</div>
+    <div class="src"><b>Deine Musik</b><b class="on">Spotify</b><b>Radio</b></div>
+    <div class="tool on">🖥</div><div class="tool">⚙</div><div class="tool">⏻</div>
+    <div class="clock">17:58<small>Sonntag · 27. Dez</small></div>
+  </div>
+
+  <div class="grid">
+    <aside class="tree">
+      <div class="i on" data-v="start" style="margin-bottom:6px">🏠 <b>Start</b></div>
+      <h4>Bibliothek</h4>
+      <div class="i" data-v="lib">🗂 Interpreten <span class="cnt">684</span></div>
+      <div class="i">💿 Alben <span class="cnt">212</span></div>
+      <div class="i">🎯 Genres <span class="cnt">17</span></div>
+      <div class="i">⏱ Jahrzehnte <span class="cnt">7</span></div>
+      <div class="i">❤️ Playlists <span class="cnt">14</span></div>
+      <h4>Streaming</h4>
+      <div class="i" data-v="charts">⚡ Charts &amp; Automatik</div>
+      <div class="i" data-v="hist">📼 Jahres-Charts</div>
+      <div class="i">🟢 Spotify — Wiedergabe</div>
+      <h4>Weiteres</h4>
+      <div class="i">📡 Radio-Stationen</div>
+      <div class="i" data-v="queue">📋 Warteschlange <span class="cnt">13</span></div>
+    </aside>
+
+    <main class="content">
+      <!-- START (C) -->
+      <section class="view on" id="v-start">
+        <div class="pad">
+          <div class="kick">Wiedergabe</div>
+          <div class="hero">
+            <div class="cov"></div>
+            <div>
+              <div class="kick">Lauf — Spotify Connect</div>
+              <h2>New Life (feat. Ye)</h2>
+              <h4>Don Toliver</h4>
+              <div class="ring">
+                <div class="c"><b>38%</b></div>
+                <div class="tm"><b>1:12</b> / 3:02 · <b style="color:#cdbcff">Warteschlange: 13</b></div>
+              </div>
+              <div class="chips"><div class="chip">Zur Warteschlange</div><div class="chip">Radio-Mix dazu</div><div class="chip on">Box-Speaker</div></div>
+            </div>
+          </div>
+          <div class="hd"><b>Schnellzugriff</b><span>alles spielt auf der Box</span></div>
+          <div class="tiles">
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div><b>Charts &amp; Automatik</b><span>Weekly · Top 50</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#2fdc7f,#123a26)"></div><b>Jahres-Charts</b><span>1955–2026</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#ffb340,#4a2e00)"></div><b>Schlager-Welle</b><span>Genre-Mix · lokal</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#ff4d6d,#3a0d1a)"></div><b>Radio</b><span>12 Stationen</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#38bdf8,#0c2e4a)"></div><b>Deine Musik</b><span>1 248 Titel</span></div>
+            <div class="tile"><div class="co" style="background:linear-gradient(135deg,#a27bff,#2a2140)"></div><b>Jahrzehnte</b><span>7 Dekaden</span></div>
+          </div>
+          <div class="hd"><b>Jahres-Charts direkt</b><span>Historie öffnen</span></div>
+          <div class="years">
+            <div class="yr"><b>1985</b><span>12 lokal</span></div>
+            <div class="yr"><b>1990</b><span>9 lokal</span></div>
+            <div class="yr"><b>2000</b><span>8 lokal</span></div>
+            <div class="yr"><b>2015</b><span>6 lokal</span></div>
+            <div class="yr"><b>90er-Mix</b><span>Mischdose</span></div>
+            <div class="yr"><b>Top 50 DE</b><span>Connect</span></div>
+            <div class="yr"><b>Viral 50</b><span>Connect</span></div>
+            <div class="yr"><b>Weekly</b><span>Top 20</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BIBLIOTHEK (B-Tabelle) -->
+      <section class="view" id="v-lib">
+        <div class="thead" style="margin-top:0"><span>#</span><span>Titel</span><span>Interpret · Album</span><span style="text-align:right">Zeit</span></div>
+        <div class="tbl">
+          <div class="tr"><div class="p">01</div><div class="nm"><b>Dancing Queen</b></div><div class="a">ABBA · Gold: Greatest Hits</div><div class="l">4:01</div></div>
+          <div class="tr"><div class="p">02</div><div class="nm"><b>Does Your Mother Know</b></div><div class="a">ABBA · Gold: Greatest Hits</div><div class="l">3:35</div></div>
+          <div class="tr on"><div class="p">03</div><div class="nm"><b>Anton Aus Tirol</b></div><div class="a">Anton feat. DJ Ötzi · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal</span></div></div>
+          <div class="tr"><div class="p">04</div><div class="nm"><b>Wolke 4</b></div><div class="a">Philipp Dittberner &amp; Marv</div><div class="l">3:29</div></div>
+          <div class="tr"><div class="p">05</div><div class="nm"><b>Freestyler</b></div><div class="a">Bomfunk MC's · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal</span></div></div>
+        </div>
+      </section>
+
+      <!-- CHARTS -->
+      <section class="view" id="v-charts">
+        <div class="chipsRow">
+          <div class="chip on">Weekly Singles DE</div><div class="chip">Top 50 DE</div><div class="chip">Viral 50</div>
+          <div class="chip">Album-Charts</div><div class="chip">Genre-Mixe</div>
+        </div>
+        <div class="thead"><span>#</span><span>Titel</span><span>Interpret · Quelle</span><span style="text-align:right">Status</span></div>
+        <div class="tbl">
+          <div class="tr"><div class="p">01</div><div class="nm"><b>All I Want for Christmas Is You</b></div><div class="a">Mariah Carey · Weekly Singles</div><div class="l"><span class="badge y">Spotify-Nachfahre</span></div></div>
+          <div class="tr on"><div class="p">02</div><div class="nm"><b>Anton Aus Tirol</b></div><div class="a">Anton feat. DJ Ötzi · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal ✓</span></div></div>
+          <div class="tr"><div class="p">03</div><div class="nm"><b>Freestyler</b></div><div class="a">Bomfunk MC's · Jahres-Charts 2000</div><div class="l"><span class="badge g">lokal ✓</span></div></div>
+          <div class="tr"><div class="p">04</div><div class="nm"><b>Live Is Life</b></div><div class="a">Opus · Jahres-Charts 1985</div><div class="l"><span class="badge">Suche pausiert</span></div></div>
+        </div>
+      </section>
+
+      <!-- HISTORIE -->
+      <section class="view" id="v-hist">
+        <div class="ygrid">
+          <div class="yr2"><b>1985</b><span>47 Titel · 12 lokal</span></div>
+          <div class="yr2"><b>1990</b><span>50 Titel · 9 lokal</span></div>
+          <div class="yr2"><b>2000</b><span>48 Titel · 8 lokal</span></div>
+          <div class="yr2"><b>2015</b><span>50 Titel · 6 lokal</span></div>
+          <div class="yr2"><b>1995</b><span>…</span></div>
+        </div>
+        <div class="thead"><span>#</span><span>Titel</span><span>Interpret</span><span style="text-align:right">Status</span></div>
+        <div class="tbl">
+          <div class="tr"><div class="p">01</div><div class="nm"><b>Live Is Life</b></div><div class="a">Opus · Jahres-Charts 1985</div><div class="l"><span class="badge">Suche pausiert</span></div></div>
+          <div class="tr on"><div class="p">02</div><div class="nm"><b>You're My Heart, You're My Soul</b></div><div class="a">Modern Talking · Jahres-Charts 1985</div><div class="l"><span class="badge g">lokal ✓</span></div></div>
+          <div class="tr"><div class="p">03</div><div class="nm"><b>Rock Me Amadeus</b></div><div class="a">Falco · Jahres-Charts 1985</div><div class="l"><span class="badge">Suche pausiert</span></div></div>
+        </div>
+      </section>
+
+      <!-- WARTESCHLANGE -->
+      <section class="view" id="v-queue">
+        <div class="thead"><span>#</span><span>Titel</span><span>Interpret</span><span style="text-align:right">Zeit</span></div>
+        <div class="tbl">
+          <div class="tr on"><div class="p">▶</div><div class="nm"><b>New Life (feat. Ye)</b></div><div class="a">Don Toliver · Spotify</div><div class="l">3:02</div></div>
+          <div class="tr"><div class="p">02</div><div class="nm"><b>Dancing Queen</b></div><div class="a">ABBA · lokal</div><div class="l">4:01</div></div>
+          <div class="tr"><div class="p">03</div><div class="nm"><b>Anton Aus Tirol</b></div><div class="a">Anton feat. DJ Ötzi · lokal</div><div class="l">3:37</div></div>
+          <div class="tr"><div class="p">04</div><div class="nm"><b>All I Want for Christmas Is You</b></div><div class="a">Mariah Carey · Spotify</div><div class="l">4:01</div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- UNTEN: C-Transportband -->
+  <div class="bar">
+    <div class="nowp"><div class="cov" style="background:linear-gradient(135deg,#7a47ef,#2a2140)"></div><div style="min-width:0"><b>New Life (feat. Ye)</b><span>Don Toliver</span></div></div>
+    <div class="mid">
+      <div class="btns"><div class="t">⏮</div><div class="t play">⏸</div><div class="t">⏭</div></div>
+      <div class="tl"><span>1:12</span><div class="ln"><i></i></div><span>3:02</span></div>
+    </div>
+    <div class="rightB"><span>🔊</span><div class="vol"><i></i></div><span>64</span><span class="pillg">Spotify-Connect ✓</span></div>
+  </div>
+
+<script>
+  document.querySelectorAll('.tree .i[data-v]').forEach((n) => n.addEventListener('click', () => {
+    document.querySelectorAll('.tree .i[data-v]').forEach((x) => x.classList.remove('on'));
+    n.classList.add('on');
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('on'));
+    document.getElementById('v-' + n.dataset.v).classList.add('on');
+  }));
+</script>
+</body>
+</html>
