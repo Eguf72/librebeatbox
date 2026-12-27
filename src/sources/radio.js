@@ -306,9 +306,12 @@ class RadioSource extends EventEmitter {
     try {
       const { spawn } = require('child_process');
       const isLinux = process.platform === 'linux';
-      const cmd = isLinux ? 'ffplay' : 'afplay';
+      // ALSA DIREKT statt SDL: MP3-Streams → mpg123 -a default (der bewiesene hörbare Weg),
+      // alles andere → ffmpeg -f alsa (ffplay blieb stumm: lief, aber SDL-Audio ohne Ton)
+      const isMp3 = /\.mp3($|\?)|mp3/i.test(url);
+      const cmd = isLinux ? (isMp3 ? 'mpg123' : 'ffmpeg') : 'afplay';
       const args = isLinux
-        ? ['-nodisp', '-autoexit', '-loglevel', 'error', url]
+        ? (isMp3 ? ['-q', '-a', 'default', url] : ['-loglevel', 'error', '-i', url, '-f', 'alsa', '-ar', '44100', '-ac', '2', 'default'])
         : [url];
       // stderr ins Journal (Stream-Fehler sichtbar statt quiet-verworfen) —
       // pro Versuch FRISCH ('w'), damit die Datei immer die Ausgabe des LETZEN Versuchs hält;

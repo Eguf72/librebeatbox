@@ -312,14 +312,17 @@ class LocalSource extends EventEmitter {
     const isLinux = process.platform === 'linux';
 
     if (isLinux) {
-      // Lautstärke-Ausgleich: bei bekanntem LUFS-Unterschied alles durch ffplay mit
+      // ALSA DIREKT: ffmpeg -f alsa greift real nach ALSA default (dmix) —
+      // ffplay lief via SDL-Audio und blieb auf dem Box-Stapel STUMM (Beweis: Radio spielte, kein Ton)
+      const alsargs = ['-f', 'alsa', '-ar', '44100', '-ac', '2', 'default'];
+      // Lautstärke-Ausgleich: bei bekanntem LUFS-Unterschied alles durch ffmpeg mit
       // Volume-Filter leiten (entschlüsselt mp3/m4a/flac und passt den Pegel an)
       if (typeof gainDb === 'number' && isFinite(gainDb) && gainDb !== 0) {
-        return { cmd: 'ffplay', args: ['-nodisp', '-autoexit', '-loglevel', 'error', '-af', 'volume=' + gainDb.toFixed(2) + 'dB', filePath], gainDb };
+        return { cmd: 'ffmpeg', args: ['-loglevel', 'error', '-i', filePath, '-af', 'volume=' + gainDb.toFixed(2) + 'dB', '-ac', '2', '-ar', '44100', '-f', 'alsa', 'default'], gainDb };
       }
       if (ext === '.mp3') return { cmd: 'mpg123', args: ['-a', 'default', filePath] };
-      if (ext === '.wav') return { cmd: 'aplay', args: [filePath] };
-      return { cmd: 'ffplay', args: ['-nodisp', '-autoexit', '-loglevel', 'quiet', filePath] };
+      if (ext === '.wav') return { cmd: 'aplay', args: ['-q', '-D', 'default', filePath] };
+      return { cmd: 'ffmpeg', args: ['-loglevel', 'error', '-i', filePath, ...alsargs] };
     }
     // macOS fallback for development (kein Pegel-Aufwert dort)
     return { cmd: 'afplay', args: [filePath] };
