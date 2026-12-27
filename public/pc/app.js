@@ -229,7 +229,7 @@ function paintTable(host, rows, opts) {
       + '<div class="p">' + esc(it.pos != null ? it.pos : (it.num || String(i + 1).padStart(2, '0'))) + '</div>'
       + '<div class="nm"><b>' + esc(it.title || it.name || '') + (it.sub ? ' ' + it.sub : '') + '</b>' + (it.subline ? '<span>' + esc(it.subline) + '</span>' : '') + '</div>'
       + '<div class="a">' + esc([it.artist, it.album].filter(Boolean).join(' · ') || opts.anull || '') + '</div>'
-      + '<div class="l">' + (badge || (it.len ? esc(it.len) : it.lenText ? esc(it.lenText) : '')) + (it.len && badge ? ' ' + esc(it.len) : '') + '</div>'
+      + '<div class="l">' + (it.extra || '') + (badge || (it.len ? esc(it.len) : it.lenText ? esc(it.lenText) : '')) + (it.len && badge ? ' ' + esc(it.len) : '') + '</div>'
       + '</div>';
   });
   host.innerHTML = h + '</div>';
@@ -447,23 +447,71 @@ function loadHistYear(year) {
 }
 
 /* ───────── RADIO ───────── */
+const RADIO_GENRES = ['pop', 'rock', 'schlager', 'jazz', 'oldies', 'dance', 'techno', 'klassik', 'news'];
 function paintRadio() {
   const body = $('#radio-body');
-  if (body.dataset.loaded) return;
-  body.innerHTML = '<div class="muted" style="padding:16px">Lade Stationen …</div>';
-  api('/api/radio/favs', {}, 10000).then((f) => api('/api/radio/stations', {}, 12000).then((d) => {
-    const mk = (s) => ({ pos: '', title: s.name || s.title, artist: [s.category, s.tags, (s.country || '')].filter(Boolean).join(' · ') || 'Internet-Radio', num: '📡', nobadge: true, lenText: '', sub: '', url: s.url, _nav: async () => {
-      try { await POST('/api/radio/play/' + encodeURIComponent(s.id || s.stationuuid || ''), { url: s.url, name: s.name || s.title, category: s.category || '', favicon: s.favicon || '' }, 12000); toast('📡 ' + (s.name || s.title || 'Station') + ' läuft', 'ok'); setTimeout(playerPoll, 900); }
-      catch (e) { toast(e.message, 'err'); }
-    } });
-    const favs = ((f && f.favs) || []).map((x) => Object.assign(mk(x), { num: '⭐' }));
-    const top2 = ((d && d.stations) || []).map((x) => mk(x));
-    const all = favs.concat(top2);
-    body.dataset.loaded = '1';
-    body.innerHTML = '<div class="chipsRow"><span class="muted" style="align-self:center">' + (favs.length ? '⭐ ' + favs.length + ' Favoriten' : 'Favoriten: noch keine — im Top-Archiv antippen und später ⭐') + ' · darunter Top-Stationen (RadioBrowser)</span></div><div class="tblwrap"><div id="radio-list"></div></div>';
-    const host = $('#radio-list');
-    paintTable(host, all, { cols: '|Station|Genre · Herkunft|', empty: 'Keine Stationen.' });
-  }).then(() => {}).catch((e) => { body.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; }));
+  if (!body) return;
+  const cat = state.radioCat || 'fav';
+  body.innerHTML = '<div class="chipsRow" id="radio-chips"></div>'
+    + '<div class="chipsRow"><input type="text" id="radio-q" placeholder="Sender suchen (Name oder Stichwort …)" style="flex:1;min-width:230px" value="' + esc(state.radioQuery || '') + '"><button class="primary" id="radio-go">🔎 Suchen</button></div>'
+    + '<div class="tblwrap"><div id="radio-list"><div class="muted" style="padding:16px">Lade …</div></div></div>';
+  const mk = (k, l) => '<div class="chip' + (cat === k ? ' on' : '') + '" data-rc="' + esc(k) + '">' + l + '</div>';
+  $('#radio-chips').innerHTML = mk('fav', '⭐ Favoriten') + mk('top', 'Top 250') + RADIO_GENRES.map((g) => mk('genre:' + g, g[0].toUpperCase() + g.slice(1))).join('');
+  $('#radio-chips').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { state.radioCat = c.dataset.rc; paintRadio(); }));
+  const go = () => { state.radioQuery = ($('#radio-q').value || '').trim(); state.radioCat = 'search'; paintRadio(); };
+  $('#radio-go').addEventListener('click', go);
+  $('#radio-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+
+  const listEl = $('#radio-list');
+  const favIds = state.radioFavIds || (state.radioFavIds = new Set());
+  const mkRow = (row) => {
+    const s = row;
+    const id0 = String(s.id || s.stationuuid || '');
+    return {
+      num: '📡', title: s.name || s.title || '—',
+      artist: [s.category, s.tag, s.country, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ') || 'Internet-Radio',
+      id: id0, url: s.url, category: s.category || s.tag || s.genre || '', country: s.country || '', bitrate: s.bitrate, favicon: s.favicon || '',
+      nobadge: true, lenText: '',
+      _nav: async () => {
+        try { await POST('/api/radio/play/' + encodeURIComponent(id0), { url: s.url, name: s.name || s.title, category: s.category || '', favicon: s.favicon || '' }, 12000); toast('📡 ' + (s.name || s.title || 'Station') + ' läuft', 'ok'); setTimeout(playerPoll, 900); }
+        catch (e) { toast(e.message, 'err'); }
+      },
+      extra: '<button class="chip" data-star="' + esc(id0) + '" style="padding:3px 10px">' + (favIds.has(id0) ? '★' : '☆') + '</button>',
+      _favRow: !!s.fav,
+    };
+  };
+  const finish = (rows, note) => {
+    paintTable(listEl, rows, { cols: '|Station|Genre · Herkunft|★', empty: note || 'Keine Stationen.' });
+    listEl.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.star;
+      const row = rows.find((x) => String(x.id) === String(id));
+      try {
+        if (favIds.has(id)) { await POST('/api/radio/favs/remove', { id }); favIds.delete(id); toast('★ Favorit entfernt'); }
+        else { if (!row) return; await POST('/api/radio/favs/add', { id: row.id, url: row.url, name: row.title, category: row.category || '', country: row.country || '', bitrate: row.bitrate, favicon: row.favicon || '' }); favIds.add(id); toast('⭐ gemerkt', 'ok'); }
+        paintRadio();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  };
+
+  if (cat === 'fav') {
+    api('/api/radio/favs', {}, 10000).then((d) => {
+      state.radioFavIds = new Set(((d && d.favs) || []).map((f) => String(f.id)));
+      const rows = ((d && d.favs) || []).map((f) => { const r = mkRow(f); r.num = '⭐'; return r; });
+      finish(rows, 'Noch keine Favoriten — unter Top 250 / Genre / Suche mit ☆ merken.');
+    }).catch((e) => finish([], e.message));
+    return;
+  }
+  if (cat === 'top') { api('/api/radio/stations', {}, 12000).then((d) => finish(((d && d.stations) || []).map(mkRow))).catch((e) => finish([], e.message)); return; }
+  if (cat === 'search' || cat.startsWith('genre:')) {
+    const tag = cat.startsWith('genre:') ? cat.slice(6) : '';
+    const q = cat === 'search' ? (state.radioQuery || '') : '';
+    if (!q && !tag) { finish([], 'Suchbegriff eingeben — oder Genre-Chip antippen.'); return; }
+    api('/api/radio/search?q=' + encodeURIComponent(q) + '&tag=' + encodeURIComponent(tag) + '&limit=80', {}, 30000).then((d) => {
+      finish(((d && d.stations) || []).map(mkRow), 'Keine Treffer — anderen Begriff/Genre versuchen.');
+    }).catch((e) => finish([], e.message));
+    return;
+  }
 }
 
 /* ───────── WARTESCHLANGE ───────── */
@@ -531,4 +579,5 @@ $('#tool-set').addEventListener('click', () => show('set'));
   show('start');
   playerPoll();
   api('/api/radio/stations', {}, 12000).catch(() => {});  // Vorwärmen der Stationen
+  api('/api/radio/favs', {}, 10000).then((f) => { state.radioFavIds = new Set((f.favs || []).map((x) => String(x.id))); }).catch(() => {});  // ⭐-Merker sofort bekannt
 })();
