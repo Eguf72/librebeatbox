@@ -127,7 +127,8 @@
   async function renderNetSet() {
     const host = document.getElementById('set-body');
     if (!host) return;
-    const n = await api('/api/config/network').catch(() => null);
+    const nRaw = await api('/api/config/network', {}, 15000).catch(() => null);
+    const n = nRaw && (nRaw.network || nRaw);   // Route packt unter „network“ ein
     host.innerHTML = `
     <div class="card"><h3>Zustand</h3><div class="kv" id="kv-net"></div></div>
     <div class="card"><h3>WLAN-Zugang ändern</h3>
