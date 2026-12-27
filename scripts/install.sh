@@ -542,9 +542,11 @@ SupplementaryGroups=audio
 [Install]
 WantedBy=multi-user.target
 EOF
-  # ── BOOT-LOGO (Ansi auf der Boot-Konsole — während des Linux-Boots sichtbar) ──
+  # ── BOOT-LOGO (Rohbild → framebuffer; ffplay-ersatzlos, während des Linux-Boots sichtbar) ──
   install -m 0755 "$INSTALL_DIR/scripts/boot-logo.sh" /usr/local/bin/librebeatbox-bootlogo
   mkdir -p /usr/local/lib/librebeatbox
+  install -m 0644 "$INSTALL_DIR/public/boot-logo.raw565" /usr/local/lib/librebeatbox/boot-logo.raw565
+  install -m 0644 "$INSTALL_DIR/public/boot-logo.bmp" /usr/local/lib/librebeatbox/boot-logo.bmp
   install -m 0644 "$INSTALL_DIR/public/boot-logo.png" /usr/local/lib/librebeatbox/boot-logo.png
   cp "$INSTALL_DIR/scripts/boot-logo.service" /etc/systemd/system/librebeatbox-bootlogo.service
   systemctl daemon-reload
