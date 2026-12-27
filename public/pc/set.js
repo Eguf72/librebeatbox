@@ -19,7 +19,8 @@
     const host = document.getElementById('set-body');
     if (!host) return;
     const ui2 = await api('/api/config/ui').catch(() => null);
-    const sys = await api('/api/config/system').catch(() => null);
+    const sysRaw = await api('/api/config/system', {}, 15000).catch(() => null);
+    const sys = sysRaw && (sysRaw.system || sysRaw);   // Route packt die Zeilen unter „system“ ein
     const u = (ui2 && ui2.ui) || {};
     host.innerHTML = `
     <div class="card"><h3>Anzeige &amp; Standby (Netzwerk-Player)</h3>
