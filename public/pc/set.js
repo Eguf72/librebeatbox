@@ -181,10 +181,13 @@
     if (!host) return;
     let d = null;
     try { d = await api('/api/gpio/config', {}, 10000); } catch (e) { host.innerHTML = '<div class="card"><div class="muted">GPIO-Dienst: ' + esc(e.message || e) + '</div></div>'; return; }
+    // actions kann als PAARE [id,label] ODER blanke Texte kommen — beides füttern
+    // (blanke Texte als [[text,text]…]: mein Paar-Destructuring zerteilte sonst 'standby' → 's','t' ⇒ Ein-Buchstabe-Dropdowns)
+    const acts0 = (d.actions || []).map((a) => (Array.isArray(a) ? a : [a, a]));
     const rows = (d.buttons || []).map((b, i) => `
     <div class="row">
       <label>GPIO ${esc(b.pin != null ? b.pin : '—')}</label>
-      <select data-gpio-act="${i}">${(d.actions || []).map(([id, label]) => `<option value="${esc(id)}" ${b.action === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      <select data-gpio-act="${i}">${acts0.map(([id, label]) => `<option value="${esc(id)}" ${b.action === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
     </div>`).join('');
     host.innerHTML = `
     <div class="card"><h3>Taster-Belegung</h3>
