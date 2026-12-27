@@ -65,7 +65,7 @@
     </div>
     <div class="card"><h3>Bibliothek</h3>
       <div class="btns"><button id="btn-scan" class="primary">Bibliothek scannen</button></div>
-      <p class="muted" id="scan-status">—</p>
+      <p class="muted" id="scan-status">Lade Bibliotheksstand …</p>
     </div>
     <div class="card"><h3>Musik-Ordner wählen (aus dem Mount)</h3>
       <div class="btns"><button id="st-browse">Ordner-Browser öffnen (Standard-Musikordner)</button></div>
@@ -100,6 +100,14 @@
         });
       } catch (e) { toast(e.message, 'err'); }
     };
+    // BIBLIOTHEKSSTAND sofort zeigen (der Strich sollte nie unverständlich sein)
+    api('/api/library/status', {}, 12000).then((sc) => {
+      const el = document.getElementById('scan-status');
+      if (!el) return;
+      if (sc.scanning) { el.textContent = '🔄 Scan läuft: ' + (sc.progress ? JSON.stringify(sc.progress) : 'im Gange'); return; }
+      const d0 = sc.scannedAt ? new Date(sc.scannedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'noch nie';
+      el.textContent = 'Bibliothek: ' + (sc.tracks || 0) + ' Titel · ' + (sc.genres || 0) + ' Genres · ' + (sc.playlists || 0) + ' Playlists · gescannt am ' + d0;
+    }).catch(() => {});
     document.getElementById('btn-scan').onclick = async () => {
       try {
         await api('/api/library/scan', { method: 'POST' });
@@ -107,7 +115,9 @@
         const t = setInterval(async () => {
           const sc = await api('/api/library/status').catch(() => null);
           if (!sc) return;
-          document.getElementById('scan-status').textContent = sc.scanning ? ('läuft: ' + JSON.stringify(sc.progress)) : ('fertig: ' + (sc.tracks || 0) + ' Titel');
+          const el = document.getElementById('scan-status');
+          if (!el) { clearInterval(t); return; }
+          el.textContent = sc.scanning ? ('🔄 Scan läuft: ' + (sc.progress ? JSON.stringify(sc.progress) : 'im Gange')) : ('✅ fertig: ' + (sc.tracks || 0) + ' Titel · gescannt am ' + (sc.scannedAt ? new Date(sc.scannedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'));
           if (!sc.scanning) clearInterval(t);
         }, 1500);
       } catch (e) { toast(e.message, 'err'); }
