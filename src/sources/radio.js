@@ -446,8 +446,12 @@ class RadioSource extends EventEmitter {
 
   stop() {
     this.isPlaying = false;
+    const wasStation = this.currentStation;
     this.currentStation = null;
     this.emit('stationStopped');
+    // DISPLAY-BRIDGE: der Kiosk hört auf playbackStopped (trackPaused stopped:true) -
+    // ohne diese Zeile blieb die Now-Playing-Leiste beim Radio-Stopp für immer stehen
+    if (wasStation) this.emit('playbackStopped');
     
     // Stop playback buffer if available
     if (this.playbackBuffer) {

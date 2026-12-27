@@ -153,6 +153,8 @@ class SourcesManager extends EventEmitter {
     }
 
     const source = this.sources[this.activeSourceId];
+    // RADIO: ⏸ = echtes Stopp (SIGSTOP-Freeze hinterließ Titel/Leiste und klemmte Restarts)
+    if (this.activeSourceId === 'radio') return this.stop();
     await source.pause();
     
     this.isPlaying = false;
