@@ -178,6 +178,21 @@ router.post('/play/:stationId', async (req, res) => {
       success = await getSources().sources.radio.play({ url: req.body.url, name: req.body.name || 'Favorit', favicon: req.body.favicon || '', category: req.body.category || '' });
       console.log('📻 Radio-Play per URL-Fallback → ' + (success ? 'OK' : 'fehlgeschlagen'));
     }
+    // ═══ MANAGER-SPIEGEL: der Status liest die Manager-Zeilen — der Radio-Weg muss sie befüllen,
+    // sonst zeigt jede UI „läuft nicht", obwohl ffplay munter spielt (Beweis: Journal 27.12. 09:29) ═══
+    if (success) {
+      try {
+        const mgr0 = getSources();
+        const st01 = getSources().sources.radio.currentStation || {};
+        mgr0.isPlaying = true;
+        mgr0.currentTrack = {
+          title: st01.name || (req.body && req.body.name) || 'Radio',
+          artist: st01.category || (req.body && req.body.category) || 'Internet-Radio',
+          album: '', cover: st01.favicon || (req.body && req.body.favicon) || null,
+          format: 'STREAM', durationMs: 0,
+        };
+      } catch (e) { /* egal — Play steht */ }
+    }
     res.status(success ? 200 : 400).json({
       status: success ? 'success' : 'error',
       playing: !!success,

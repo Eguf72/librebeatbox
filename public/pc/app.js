@@ -442,16 +442,19 @@ function paintRadio() {
   const body = $('#radio-body');
   if (body.dataset.loaded) return;
   body.innerHTML = '<div class="muted" style="padding:16px">Lade Stationen …</div>';
-  api('/api/radio/stations', {}, 12000).then((d) => {
-    const st = (d.stations || []).map((s) => ({ pos: '', title: s.name || s.title, artist: [s.category, s.genre, s.tags].filter(Boolean).join(' · ') || s.url || '', num: '📡', nobadge: true, lenText: '', sub: '', _nav: async () => {
-      try { await POST('/api/radio/play/' + encodeURIComponent(s.id || s.stationuuid || s.url), {}, 12000); toast('📡 ' + (s.name || s.title || 'Station') + ' läuft', 'ok'); setTimeout(playerPoll, 900); }
+  api('/api/radio/favs', {}, 10000).then((f) => api('/api/radio/stations', {}, 12000).then((d) => {
+    const mk = (s) => ({ pos: '', title: s.name || s.title, artist: [s.category, s.tags, (s.country || '')].filter(Boolean).join(' · ') || 'Internet-Radio', num: '📡', nobadge: true, lenText: '', sub: '', url: s.url, _nav: async () => {
+      try { await POST('/api/radio/play/' + encodeURIComponent(s.id || s.stationuuid || ''), { url: s.url, name: s.name || s.title, category: s.category || '', favicon: s.favicon || '' }, 12000); toast('📡 ' + (s.name || s.title || 'Station') + ' läuft', 'ok'); setTimeout(playerPoll, 900); }
       catch (e) { toast(e.message, 'err'); }
-    } }));
+    } });
+    const favs = ((f && f.favs) || []).map((x) => Object.assign(mk(x), { num: '⭐' }));
+    const top2 = ((d && d.stations) || []).map((x) => mk(x));
+    const all = favs.concat(top2);
     body.dataset.loaded = '1';
-    body.innerHTML = '<div class="tblwrap"><div id="radio-list"></div></div>';
+    body.innerHTML = '<div class="chipsRow"><span class="muted" style="align-self:center">' + (favs.length ? '⭐ ' + favs.length + ' Favoriten' : 'Favoriten: noch keine — im Top-Archiv antippen und später ⭐') + ' · darunter Top-Stationen (RadioBrowser)</span></div><div class="tblwrap"><div id="radio-list"></div></div>';
     const host = $('#radio-list');
-    paintTable(host, st, { cols: '|Station|Genre · Tags|', empty: 'Keine Stationen.' });
-  }).catch((e) => { body.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; });
+    paintTable(host, all, { cols: '|Station|Genre · Herkunft|', empty: 'Keine Stationen.' });
+  }).then(() => {}).catch((e) => { body.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; }));
 }
 
 /* ───────── WARTESCHLANGE ───────── */
