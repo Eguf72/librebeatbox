@@ -130,10 +130,9 @@ async function playerPoll() {
     $('#q-cnt').textContent = state.queue.length;
     $('#tile-q').textContent = state.queue.length + ' Titel';
     if (state.view === 'queue') paintQueue(true);
-    // Verbindung
-    const healthy = !!(ct.title !== undefined);  // die Status-Antwort selbst ist der Gesundheitsbeweis
-    $('#conn-dot').classList.toggle('ok', healthy);
-    $('#conn-tx').textContent = healthy ? 'Box verbunden' : 'verbinde …';
+    // Verbindung (die gelungene Status-Antwort selbst ist der Gesundheitsbeweis)
+    $('#conn-dot').classList.add('ok');
+    $('#conn-tx').textContent = 'Box verbunden';
   } catch (e) {
     $('#conn-dot').classList.remove('ok');
     $('#conn-tx').textContent = 'Box unerreichbar';
@@ -444,16 +443,14 @@ function paintRadio() {
   if (body.dataset.loaded) return;
   body.innerHTML = '<div class="muted" style="padding:16px">Lade Stationen …</div>';
   api('/api/radio/stations', {}, 12000).then((d) => {
-    const st = (d.stations || []).map((s) => ({ pos: '', title: s.name || s.title, artist: [s.genre, s.tags].filter(Boolean).join(' · ') || s.url || '', num: '📡', _play: s.id || s.stationuuid || s.url, nobadge: true, lenText: '' }));
+    const st = (d.stations || []).map((s) => ({ pos: '', title: s.name || s.title, artist: [s.category, s.genre, s.tags].filter(Boolean).join(' · ') || s.url || '', num: '📡', nobadge: true, lenText: '', sub: '', _nav: async () => {
+      try { await POST('/api/radio/play/' + encodeURIComponent(s.id || s.stationuuid || s.url), {}, 12000); toast('📡 ' + (s.name || s.title || 'Station') + ' läuft', 'ok'); setTimeout(playerPoll, 900); }
+      catch (e) { toast(e.message, 'err'); }
+    } }));
     body.dataset.loaded = '1';
     body.innerHTML = '<div class="tblwrap"><div id="radio-list"></div></div>';
     const host = $('#radio-list');
-    paintTable(host, st, { cols: '|Station|Genre · URL|', empty: 'Keine Stationen.' });
-    host.querySelectorAll('.tr').forEach((tr) => tr.addEventListener('click', async () => {
-      const s = st[parseInt(tr.dataset.i, 10)];
-      try { await POST('/api/radio/play/' + encodeURIComponent(s._play), {}); toast('📡 ' + s.title + ' läuft', 'ok'); setTimeout(playerPoll, 800); }
-      catch (e) { toast(e.message, 'err'); }
-    }));
+    paintTable(host, st, { cols: '|Station|Genre · Tags|', empty: 'Keine Stationen.' });
   }).catch((e) => { body.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; });
 }
 
@@ -461,7 +458,7 @@ function paintRadio() {
 function paintQueue(keep) {
   const body = $('#queue-body');
   const rows = state.queue.map((x, i) => ({
-    pos: i === (state.cur && state.cur.playQueueIndex) ? '▶' : String(i + 1).padStart(2, '0'),
+    pos: i === (state.cur && state.cur.queueIndex) ? '▶' : String(i + 1).padStart(2, '0'),
     title: x.title || x.name || x.path || '', artist: [x.artist, x.uri ? 'Spotify' : 'lokal'].filter(Boolean).join(' · '),
     _idx: i, uri: x.uri, path: x.path, len: x.durationMs ? fmtT(x.durationMs / 1000) : '',
   }));
