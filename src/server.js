@@ -113,6 +113,7 @@ const pcApp = express();
 pcApp.use(cors());
 pcApp.use(express.json());
 pcApp.use(express.urlencoded({ extended: true }));
+pcApp.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });  // PC-UI NIEMALS cachen (sonst alter app.js + neue HTML = Mischstände)
 pcApp.use(express.static(path.join(PUBLIC, 'pc')));
 pcApp.use('/covers', express.static(path.join(__dirname, '..', 'data', 'covers'), { maxAge: '14d' }));
 pcApp.get('/oscilloscope.js', (req, res) => res.sendFile(path.join(PUBLIC, 'js', 'oscilloscope.js')));

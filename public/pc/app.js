@@ -143,9 +143,13 @@ setInterval(playerPoll, 2200);
 /* ───────── Transport ───────── */
 async function togglePlay() {
   const d = state.cur;
+  const src = ((d && d.activeSource) || '').toLowerCase();
   const on = !!(d && d.isPlaying);
   try {
-    await POST(on ? '/api/sources/pause' : '/api/sources/play');
+    // RADIO: ⏸ = echtes Stopp (der Freeze-Weg hinterlässt Titel/Leiste und lässt
+    // Restart-Wünsche im Leeren) — ▶ startet danach den LETZEN Sender (manager-Restart)
+    if (src === 'radio' && on) await POST('/api/sources/stop');
+    else await POST(on ? '/api/sources/pause' : '/api/sources/play');
     setTimeout(playerPoll, 350);
   } catch (e) { toast(e.message, 'err'); }
 }
