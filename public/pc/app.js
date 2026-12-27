@@ -495,9 +495,13 @@ function paintSet() {
   }));
   const body = $('#set-body');
   body.innerHTML = '<div class="muted" style="padding:16px">Lade …</div>';
+  // RENDER-WARTESCHLANGE: schnelles Weiterschalten darf keinen langsam anlaufenden
+  // früheren Renderer mehr übermalen (sonst zeigte „Netzwerk" den Inhalt von „Anzeige")
   const f = window.__setRender && window.__setRender[cat];
-  if (f) f(); else body.innerHTML = '';
+  if (!f) { body.innerHTML = ''; return; }
+  setTail = setTail.then(() => Promise.resolve(f()).then(() => {}, () => {}));
 }
+let setTail = Promise.resolve();
 
 /* ───────── Uhr ───────── */
 function tickClock() {
