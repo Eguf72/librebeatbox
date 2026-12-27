@@ -34,6 +34,7 @@ function coverURL(c) {
 /* ───────── Zustand ───────── */
 const state = {
   view: 'start',
+  setCat: 'anzeige',
   libMode: 'artists',
   libFilter: null,      // Drill-Down {kind:'artist'|'album'|'genre'|'decade', val}
   cur: null,            // /api/sources/status
@@ -482,25 +483,20 @@ $('#q-clear').addEventListener('click', async () => {
   catch (e) { toast(e.message, 'err'); }
 });
 
-/* ───────── Einstellungen (schlank) ───────── */
+/* ───────── EINSTELLUNGEN (voller Katalog, Renderer in set.js) ───────── */
+const SET_CATS = [['anzeige', 'Anzeige & Standby'], ['speicher', 'Speicher & Bibliothek'], ['netz', 'Netzwerk & WLAN'], ['spotify', 'Spotify'], ['ha', 'Home-Assistant'], ['gpio', 'GPIO-Taster'], ['info', 'Info & Update']];
 function paintSet() {
+  const chips = $('#set-chips');
+  const cat = state.setCat || 'anzeige';
+  chips.innerHTML = SET_CATS.map(([k, l]) => '<div class="chip' + (k === cat ? ' on' : '') + '" data-scat="' + k + '">' + l + '</div>').join('');
+  chips.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+    state.setCat = c.dataset.scat;
+    paintSet();
+  }));
   const body = $('#set-body');
-  body.innerHTML = 'Lade …';
-  Promise.all([api('/api/config/version', {}, 8000).catch(() => null), api('/api/library/status', {}, 10000).catch(() => null), api('/api/streaming', {}, 8000).catch(() => null)])
-    .then(([v, lib, sp]) => {
-      const build = v && (v.build || (v.version && v.version.build)) || '—';
-      body.innerHTML =
-        '<div>📦 <b>Stand der Box:</b> ' + esc(typeof build === 'string' ? build.slice(0, 12) : build) + '</div>'
-        + '<div>🎵 <b>NAS-Bibliothek:</b> ' + esc((lib && (lib.tracks || (lib.db && lib.db.tracks && lib.db.tracks.length))) || '—') + ' Titel</div>'
-        + '<div>🟢 <b>Spotify:</b> ' + esc((sp && (sp.connected ? 'verbunden' + ((sp.user && sp.user.premium) ? ' (Premium ✓)' : '') : 'nicht verbunden')) || '—') + ' &nbsp;<button class="chip" id="set-splogin" style="display:inline;padding:5px 12px">Verbinden / neu Konsentieren ↗</button></div>'
-        + '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="chip" id="set-scan">🔄 Bibliothek scannen</button><button class="chip" id="set-update">⬆️ Update holen</button></div>';
-      $('#set-splogin').addEventListener('click', () => window.open('/api/streaming/spotify/login', '_blank'));
-      $('#set-scan').addEventListener('click', async () => { try { await POST('/api/library/scan'); toast('Scan läuft', 'ok'); } catch (e) { toast(e.message, 'err'); } });
-      $('#set-update').addEventListener('click', async () => {
-        if (!confirm('Jetzt auf der Box das Update holen? Der Dienst startet neu.')) return;
-        try { await POST('/api/config/update'); toast('Update läuft — nach dem Zug lädt die Seite selbst neu', 'ok'); } catch (e) { toast(e.message, 'err'); }
-      });
-    });
+  body.innerHTML = '<div class="muted" style="padding:16px">Lade …</div>';
+  const f = window.__setRender && window.__setRender[cat];
+  if (f) f(); else body.innerHTML = '';
 }
 
 /* ───────── Uhr ───────── */

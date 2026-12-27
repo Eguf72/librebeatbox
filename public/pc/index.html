@@ -80,6 +80,23 @@
 
   /* ── Tabellen ── */
   .tblwrap{padding-bottom:30px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btns button{background:var(--panel2);border:1px solid var(--line);color:#dfe3ea;padding:8px 14px;border-radius:10px;cursor:pointer;font-size:12.5px}
+  .btns button:hover{border-color:#4b5160}
+  button.primary{background:var(--acc)!important;border-color:transparent!important;color:#fff!important}
+  button.warn{background:#8a5a00!important;border-color:transparent!important;color:#fff!important}
+  button.danger{background:#8a1e33!important;border-color:transparent!important;color:#fff!important}
+  input[type=text],input[type=password],input[type=number],select{background:var(--panel2);border:1px solid var(--line);color:#dfe3ea;padding:8px 12px;border-radius:9px;font:inherit;font-size:12.5px}
+  .list{margin-top:8px;max-height:260px;overflow:auto}
+  .li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid #262a3199;font-size:12.5px}
+  .li:last-child{border-bottom:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+  .card h3{font-size:14.5px;margin-bottom:10px}
+  .row{display:flex;align-items:center;gap:12px;margin:8px 0;flex-wrap:wrap}
+  .row label{color:var(--mut);font-size:12.5px;min-width:120px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:12.5px}
+  .kv span{word-break:break-word}
+  .kv .k{color:var(--mut)}
   .thead{position:sticky;top:0;background:#1d2127;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px 1fr 240px 90px;gap:12px;padding:9px 16px;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);z-index:2}
   .tr{display:grid;grid-template-columns:44px 1fr 240px 90px;gap:12px;padding:8px 16px;border-bottom:1px solid #262a3199;align-items:center;cursor:pointer}
   .tr:hover{background:var(--panel)}
@@ -226,10 +243,8 @@
       </section>
 
       <section class="view hidden" id="v-set">
-        <div class="pad">
-          <div class="hd" style="margin-top:0"><b>Einstellungen &amp; Service</b><span></span></div>
-          <div id="set-body" class="muted" style="font-size:13px;line-height:1.8"></div>
-        </div>
+        <div class="chipsRow" id="set-chips"></div>
+        <div id="set-body"></div>
       </section>
     </main>
   </div>
@@ -255,5 +270,6 @@
 
   <div id="toast"></div>
   <script src="./app.js"></script>
+  <script src="./set.js"></script>
 </body>
 </html>
