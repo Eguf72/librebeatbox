@@ -73,7 +73,9 @@
     </div>`;
     kvPaint('kv-st', st ? [
       ['Musik-Ordner', st.musicDir || '—'],
-      ['Mounts', (st.mounts || []).map((m) => m.target || m.mountpoint || '?').join(', ') || 'keine'],
+      ['Mounts', (st.mounts || []).length
+        ? (st.mounts || []).map((m) => (m.source || '?') + ' → ' + (m.mountPoint || m.target || m.mountpoint || '?') + (m.type ? ' (' + m.type + ')' : '')).join(' · ')
+        : 'keine'],
     ] : [['Status', 'unavailable']]);
     document.getElementById('st-mounted').onclick = async () => {
       const body = { type: 'smb', server: document.getElementById('st-server').value.trim(), share: document.getElementById('st-share').value.trim(), mountpoint: document.getElementById('st-mp').value.trim() || '/media/pi/musik' };
