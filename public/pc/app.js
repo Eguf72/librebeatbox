@@ -91,7 +91,9 @@ async function playerPoll() {
     const durMs = (ct.durationMs || (ct.duration || 0) * 1000) || 0;
     let posMs = (d.positionMs != null) ? d.positionMs : (ct.positionMs != null) ? ct.positionMs : null;
     if (posMs == null) {
-      if (d.isPlaying) { if (!state.posStart) state.posStart = Date.now(); posMs = state.posStart; }
+      // KEINE Serverposition (Radio/Livestream): Zeit SEIT Spielbeginn zählen —
+      // posStart ist der EPOCH-Anker, nie die rohe Absolutzeit (sonst: 29 Mrd. Minuten)
+      if (d.isPlaying) { if (!state.posStart) state.posStart = Date.now(); posMs = Date.now() - state.posStart; }
       else state.posStart = 0;
     } else state.posStart = Date.now() - posMs;
     // Band
@@ -119,8 +121,10 @@ async function playerPoll() {
       $('#hero-t').textContent = ct.title || 'Nichts läuft';
       $('#hero-a').textContent = [ct.artist, ct.album].filter(Boolean).join(' · ') || 'Auswählen und starten — alles läuft auf der Box';
       $('#hero-src').textContent = 'Lauf — ' + srcName;
-      $('#ring-p').textContent = durMs ? Math.round((posMs / durMs) * 100) + '%' : '0%';
-      $('.ring .c').style.background = 'conic-gradient(var(--acc2) 0 ' + (durMs ? (posMs / durMs) * 100 : 0) + '%,#3a3f49 0)';
+      $('#ring-p').textContent = durMs ? Math.round((posMs / durMs) * 100) + '%' : (d.isPlaying ? 'LIVE' : '0%');
+      $('.ring .c').style.background = durMs
+        ? 'conic-gradient(var(--acc2) 0 ' + (posMs / durMs) * 100 + '%,#3a3f49 0)'
+        : (d.isPlaying ? 'conic-gradient(var(--grn) 0 100%,#123a26 0)' : 'conic-gradient(var(--acc2) 0 0%,#3a3f49 0%)');
       $('#hero-play').textContent = d.isPlaying ? '⏸ Pause' : '▶ Start';
       $('#tm-pos').textContent = fmtT((posMs || 0) / 1000);
       $('#tm-dur').textContent = fmtT(durMs / 1000);
