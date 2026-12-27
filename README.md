@@ -17,7 +17,7 @@
 # 🎵 LibreBeatbox — Netzwerk-Music-Player für Raspberry Pi
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-%236DAF5F?logo=node.js)](https://nodejs.org/)  
-[![Version](https://img.shields.io/badge/Version-2.0.0%20(SemVer)-7a47ef)](#-versionierung-semver)  
+[![Version](https://img.shields.io/badge/Version-2.1.0%20(SemVer)-7a47ef)](#-versionierung-semver)  
 [![PC-UI](https://img.shields.io/badge/Weberfl%C3%A4che-Revision%202-2fdc7f)](#-zwei-oberfl%C3%A4chen)  
 [![Raspberry Pi](https://img.shields.io/badge/Raspberry-Pi-3%7C4-%23C51F64?logo=raspberry-pi)](https://www.raspberrypi.com/)  
 [![Home Assistant](https://img.shields.io/badge/Home-Assistant-41B883?logo=home-assistant)](https://www.home-assistant.io/)  
@@ -415,10 +415,12 @@ LibreBeatbox folgt `MAJOR.MINOR.PATCH` [^(SemVer 2.0.0)](https://semver.org/):
 - Die Nummer lebt in `package.json` und läuft über `/api/config/version` in Kiosk + PC-UI.
 - **Bau-Hash** (z. B. `9ae1527`, git short HEAD) und der **Commit-Zähler** sind reine INFORMATION — kein Teil der Versionsnummer.
 - Boxfeld-Vergleich: „Stand der Box = neuester Stand ✓" im Info-Tab; Updates per Knopf (Info & Update).
-- Aktuelle Version: **2.0.0** — Historie im [CHANGELOG.md](CHANGELOG.md).
+- Aktuelle Version: **2.1.0** — Historie im [CHANGELOG.md](CHANGELOG.md).
+- **WICHTIG an dieses Kapitel**: die Nummer wird MANUELL mit dem Bauauftrag gezogen — jede Funktions-/Fix-Commit-Runde bump `package.json` mit (MINOR bei Funktionen, PATCH bei Fixes). Der Bau-Hash ändert sich immer; allein ein Hash-Wechsel heißt NICHT Versions-Sprung.
 
 ## 📜 Changelog
 
+- **2.1.0 (27.12.2026)** — Radio-Browser in der PC-UI (⭐ Favoriten verwalten · Genre-Chips · Suche) · Installer-Completeness (Boot-Logo-Rohbild frisch) — Details: [CHANGELOG.md](CHANGELOG.md)
 - **2.0.0 (27.12.2026)** — PC-Oberfläche Revision 2 + volle Einstellungen · Radioton auf allen Wegen (ALSA-Direktwege statt stummem SDL-ffplay) · Stopp räumt Leisten, ▶ = letzter Sender · Manager-Spiegel für direkte Quellenwege · Historische Charts 1955–2026 · Such-Drossel/Teillisten-Hygiene · Boot-Logo-Bildverfahren · **SemVer-Einführung. Details: [CHANGELOG.md](CHANGELOG.md)**
 - **1.0.0** — erste Freigabe (Kiosk-UI, NAS-Bibliothek, Spotify-Connect, Radio-Basis, HA-MQTT)
 

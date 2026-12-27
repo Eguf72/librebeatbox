@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.0] — 27.12.2026
+
+### Added
+- **Radio-Browser in der PC-UI**: ⭐ Favoriten mit ★-Umschalter je Zeile (Box-Wahrheit `/api/radio/favs`), Genre-Chips mit Tag-Suche (`/search?tag=…`: Pop/Rock/Schlager/Jazz/Oldies/Dance/Techno/Klassik/News), Suchfeld mit Enter (`/search?q=…`), Top-250; Stern-Klick stoppt sauber den Zeilen-Play
+
+### Fixed
+- Installer: boot-logo.raw565 + .bmp werden bei FRISCH-Installation mitinstalliert (nicht nur .png)
+- package-lock.json auf die laufende Version syncronisiert (npm ci sauber)
+
 ## [2.0.0] — 27.12.2026
 
 ### Added
