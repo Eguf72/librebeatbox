@@ -331,6 +331,14 @@ class RadioSource extends EventEmitter {
                   (this.currentStation && this.currentStation.category) || '',
         favicon: (station && station.favicon) || (this.currentStation && this.currentStation.favicon) || '',
       };
+      // ═══ DISPLAY-SPRACHE (title/artist/cover) mitführen — sonst zeigt der Kiosk
+      // bei Radio nichts an (Server broadcastet info via trackPlaying; die UI liest title/cover) ═══
+      info.title = info.name || 'Radio';
+      info.artist = info.category || 'Internet-Radio';
+      info.cover = info.favicon || null;
+      info.format = 'STREAM';
+      info.durationMs = 0;
+      info.source = 'radio';
       this.currentStation = info;
 
       console.log(`▶️ Radio-Stream gestartet: ${info.name || url} (${cmd})`);
