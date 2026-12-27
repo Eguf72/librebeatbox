@@ -17,6 +17,8 @@
 # 🎵 LibreBeatbox — Netzwerk-Music-Player für Raspberry Pi
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-%236DAF5F?logo=node.js)](https://nodejs.org/)  
+[![Version](https://img.shields.io/badge/Version-2.0.0%20(SemVer)-7a47ef)](#-versionierung-semver)  
+[![PC-UI](https://img.shields.io/badge/Weberfl%C3%A4che-Revision%202-2fdc7f)](#-zwei-oberfl%C3%A4chen)  
 [![Raspberry Pi](https://img.shields.io/badge/Raspberry-Pi-3%7C4-%23C51F64?logo=raspberry-pi)](https://www.raspberrypi.com/)  
 [![Home Assistant](https://img.shields.io/badge/Home-Assistant-41B883?logo=home-assistant)](https://www.home-assistant.io/)  
 [![License](https://img.shields.io/badge/License-MIT-blue)](#-license)
@@ -106,8 +108,10 @@ journalctl -u librebeatbox -f        # Live-Logs
 - ✅ **Internet-Radio** – TuneIn/Shoutcast/Icecast, Kachelmenü mit Favouriten/Suche/Land/Jahrzehnte/Genres
 
 ### Zwei Oberflächen
-- 📺 **Kiosk-UI am Netzwerk-Player (:3000)** – Touch-optimiert (800×480), Themes Standard/Dunkel/Hell, Deutsch/English, Bildschirm-Tastatur einstellbar, Standby- & Display-Dim-Timer (nur ohne laufende Musik; Weck-Tipp geht nicht in die Oberfläche)
-- 🖥️ **PC-Steuerung (:3007)** – dieselben Fähigkeiten als klassische Website mit Seitenmenü, für Maus/Monitor
+- 📺 **Kiosk-UI am Netzwerk-Player (:3000)** – Touch-optimiert (800×480), Themes Standard/Dunkel/Hell, Deutsch/English, Bildschirm-Tastatur einstellbar, Standby- & Display-Dim-Timer (nur ohne laufende Musik) · Boot-Logo (Rohbild → framebuffer) während des Startens
+- 🖥️ **PC-Steuerung (:3007) — Revision 2** (Anregung Volumio/moOde, eigenständig umgesetzt) – Betriebsleiste oben (Quell-Wechsel · Uhr · Verbindungsanzeige) + Bibliotheks-Baum links + Hero-Spieler (Cover · Fortschrittsring · Quell-Chips) + festes Transportband unten
+  - Ansichten: **Start** (Schnellzugriff · Jahres-Charts-Karten) · **Bibliothek** (Interpreten/Alben/Genres/Jahrzehnte/Playlists, Drillling) · **Charts & Automatik** · **Jahres-Charts** (1955–2026) · **Radio** (⭐ Favoriten zuerst) · **Warteschlange** (klickbar ab jedem Titel) · **⚙ Einstellungen** (reiterweise VOLL: Anzeige/Standby · Rechner/Gerät steuern · Speicher & Bibliothek · Netzwerk & WLAN · Spotify inkl. Kopplung/Login · Home-Assistant · GPIO · Info & Update)
+  - Transportband: Play/Pause · Spotify next/previous + Warteschlangensprünge (lokal) · Zeitanzeige (LIVE-Zählung bei Streams) · Lautstärke (Spotify) · Quell-Badge
 
 ### Einstellungen & Betrieb
 - ⚙️ **Allgemein** – Aussehen/Sprache/Tastatur als Pulldowns
@@ -115,6 +119,12 @@ journalctl -u librebeatbox -f        # Live-Logs
 - ⚙️ **Netzwerk** – Live-Status + WLAN-Wechsel direkt aus der UI
 - ⚙️ **Speicher** – Mount-Browser, Freigaben, Musik-Ordner + Scan mit Fortschritt
 - ⚙️ **Info** – Versions-/Build-Check gegen GitHub + **Update per Knopf** (Werkzeuge werden vom Installer final geprüft und ggf. nachinstalliert)
+
+### Charts & Automatik / Historische Charts
+- ✅ **Wöchentliche Charts** – Apple-RSS „Meistgespielte" (Singles Top 20/50 DE & Global, Alben Top 10) + Spotify-Track-Mapping · Top 50 DE/Viral 50 über Connect (Feb-2026: fremde Titellisten nicht lesbar, Abspielen aber ✓)
+- ✅ **Automatik** – „Entdeckungen" + Genre-Mixe (Pop/Rock/Schlager/HipHop/Techno/Oldies/Jazz/Metal/Dance) mit NAS-Treffer-Fallback (nie leer) · **Such-Drossel** schützt das Spotify-Suchbudget (429-Cooling, Vorwärmen mit Abständen, Teillisten mit gültiger Apple-Reihenfolge)
+- ✅ **Historische Charts** – deutsche Single-Jahrescharts **1955–2026**, Top 50 je Jahr, 30-Tage-Cache, NAS-Treffer direkt abspielbar, Einzel-Nachfahre per Live-Suche (budget-gesichert), persistent in `data/charts-cache.json`
+- ✅ **Radio auf allen Wegen** – Kiosk · PC-UI · API; direkter ALSA-Ausgang (`mpg123 -a default` für MP3-Streams, `ffmpeg -f alsa` für den Rest) · ⏸/Stopp räumt die Leisten, ▶ holt den letzten Sender
 
 ### Sonstiges
 - 🏠 **Home Assistant** – MQTT-Discovery, Steuerung als `media_player`
@@ -391,6 +401,26 @@ npm start
 - Full control via MQTT discovery payload
 
 ---
+
+## 🧭 Versionierung (SemVer)
+
+LibreBeatbox folgt `MAJOR.MINOR.PATCH` [^(SemVer 2.0.0)](https://semver.org/):
+
+| Stufe | Erhöhen, wenn … |
+|---|---|
+| **MAJOR** | Oberflächen-/Protokoll-Bruch (API-Felder, Kiosk-/PC-Verfahren geändert) |
+| **MINOR** | Neue Funktionen rückwärtsverträglich (z. B. neue Ansicht, neue Liste) |
+| **PATCH** | Nur Bug-Fixes/Feinschleifen |
+
+- Die Nummer lebt in `package.json` und läuft über `/api/config/version` in Kiosk + PC-UI.
+- **Bau-Hash** (z. B. `9ae1527`, git short HEAD) und der **Commit-Zähler** sind reine INFORMATION — kein Teil der Versionsnummer.
+- Boxfeld-Vergleich: „Stand der Box = neuester Stand ✓" im Info-Tab; Updates per Knopf (Info & Update).
+- Aktuelle Version: **2.0.0** — Historie im [CHANGELOG.md](CHANGELOG.md).
+
+## 📜 Changelog
+
+- **2.0.0 (27.12.2026)** — PC-Oberfläche Revision 2 + volle Einstellungen · Radioton auf allen Wegen (ALSA-Direktwege statt stummem SDL-ffplay) · Stopp räumt Leisten, ▶ = letzter Sender · Manager-Spiegel für direkte Quellenwege · Historische Charts 1955–2026 · Such-Drossel/Teillisten-Hygiene · Boot-Logo-Bildverfahren · **SemVer-Einführung. Details: [CHANGELOG.md](CHANGELOG.md)**
+- **1.0.0** — erste Freigabe (Kiosk-UI, NAS-Bibliothek, Spotify-Connect, Radio-Basis, HA-MQTT)
 
 ## 📜 License & Acknowledgments
 

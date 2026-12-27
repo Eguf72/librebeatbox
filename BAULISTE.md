@@ -1,6 +1,13 @@
 # LibreBeatbox — Bauliste (offene Wünsche & Rückstand)
 Stand: 18.12.2026 · Einträge kommen von Oliver — Bauauftrag erfolgt einzeln („bauen“)
 
+## Gebaut 26.–27.12.2026 (nicht von dieser Liste beauftragt)
+- **PC-Weboberfläche Revision 2** (:3007) — Anregung Volumio/moOde, eigenständig: Start · Bibliothek · Charts & Automatik · Jahres-Charts · Radio · Warteschlange · ⚙ volle Einstellungen (wie am Kiosk: Anzeige/Standby, Rechner/Gerät, Speicher/NAS, Netzwerk/WLAN, Spotify-Kopplung/Login, HA, GPIO, Info/Update)
+- **Radioton auf allen Wegen** — ALSA-Direktwege (mpg123/ffmpeg) statt stummem ffplay-SDL · Stopp räumt Leisten auf (Display-Sprache) · ▶ = letzter Sender · Manager-Spiegel für direkte Quellenwege
+- **Historische Charts** 1955–2026 (chartsurfer-Archiv) · Charts-Such-Drossel + Vorwürmen-Hygiene (Such-Tageslimit geschützt)
+- **Boot-Logo** — Rohbild (RGB565) per mmap in fb0 · Boot-Screen ab früher Phase
+- **SemVer** ab 2.0.0 (README/CHANGELOG)
+
 ## Von Oliver (18.12.2026)
 
 ### 1. Spotify: „Charts & Automatisches“ — ✅ GEBUT (18.12./20.12.2026) + Feb-2026-Erweiterung (26.12.)

@@ -357,10 +357,11 @@
       <span class="k">Steuerung (diese Seite)</span><span>http://${location.hostname}:${location.port}</span>
     </div></div>`;
     if (ver) {
-      const vFull = ver.versionFull || ((ver.version || '1.0.0') + '.' + (ver.commits || 0));
+      const vSem = ver.versionFull || ver.version || '—';   // SemVer (MAJOR.MINOR.PATCH)
       const sameStand = ver.build && ver.remote && String(ver.build) === String(ver.remote);
       kvPaint('kv-v', [
-        ['Version', vFull + ' · ' + (ver.commits || 0) + ' Commits'],
+        ['Version (SemVer)', vSem],
+        ['Commit-Zähler', (ver.commits || 0) + ' (nur Info — kein SemVer-Teil)'],
         ['Stand der Box', (ver.build || '—') + (sameStand ? '  = neuester Stand ✓' : '')],
         ['Neuester Stand', ver.remote || '—'],
         ['Neue Version', ver.updateAvailable ? 'verfügbar ✓ — Knopf ist aktiv' : 'keine (aktuell)'],

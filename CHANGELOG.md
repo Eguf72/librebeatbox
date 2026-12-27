@@ -1,0 +1,30 @@
+# Changelog
+
+Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
+
+## [2.0.0] — 27.12.2026
+
+### Added
+- **PC-Weberfläche Revision 2** (:3007): Betriebsleiste (Quellwechsel · Uhr · Verbindungsanzeige), Bibliotheks-Baum, Start-Held (Cover · Fortschrittsring · Quell-Chips), Ansichten Start/Bibliothek (Drilling)/Charts/Jahres-Charts/Radio/Warteschlange, festes Transportband (Zeiten · LIVE-Zählung · Lautstärke · Quell-Badge)
+- **Einstellungen im vollen Katalog** wie am Kiosk: Anzeige & Standby · Rechner + Reboot/Shutdown · Speicher & Bibliothek (SMB-Mount · Server-Suche · Scan mit Fortschritt · Ordnerwahl) · Netzwerk & WLAN (Status · Scan · Verbinden) · Spotify (Konto · Login · Speaker-Kopplung per Code/Pair · Name/Bitrate · automatische Install · Zugangsdaten · Manuelle Vollendung) · Home-Assistant-Status · GPIO-Taster-Belegung · Info & Update (versionFull · Box=Neuester-Stand-Abgleich · Update-Knopf mit Durchlaufüberwachung)
+- **Historische Charts**: deutsche Single-Jahrescharts 1955–2026 (chartsurfer-Archiv), Top 50 je Jahr, persistent im Box-Cache (`data/charts-cache.json`), NAS-Treffer direkt abspielbar, Einzel-Nachfahre über `/api/streaming/play-by-name` (lokal zuerst, sonst 1 budget-gesicherte Spotify-Suche)
+- **SemVer-Nummerierung** (dieser Wechsel) — dokumentiert in README, Zähler/Hash als reine Info
+
+### Changed
+- **Radio-Audio auf direkte ALSA-Wege**: MP3-Streams über `mpg123 -a default`, Rest über `ffmpeg -f alsa` (das SDL-basierte ffplay blieb stumm — Journal-bewiesen); WAV über `aplay -D default`; LUFS-Pegelangreifen in der ffmpeg-Kette
+- **Radio-Steuerung**: Manager-Spiegel (isPlaying/currentTrack) an zentraler Quellen-Brücke — Starts von Kiosk, PC oder API erscheinen überall; ⏸/Pause bei Radio = echtes Stopp, ▶ startet den letzten Sender (`lastStation` überlebt stop()); Radio-Stop emittiert Display-Sprache (`playbackStopped`) → Now-Playing-Leisten räumen überall auf
+- **Charts-Such-Drossel**: 3,5 s Mindestabstand zwischen Spotify-Suchen · 429-Cooling (Retry-After) mit freundlichen Meldungen · Vorwärmen: Cache-frisch-Skip, 4 s Abstand, Selbstansatz nach Budget-Freigabe · Teillisten komplette Apple-Reihenfolge + 30-min-TTL · CH_TTL 12 h · Prewarm-Killer (früher 90+ Suchen je Start = 17-h-429) behoben
+- Ein-Player: `POST /api/sources/play` mit leerem Körper zählt als „kein Track" (Radio-Restart-Weg)
+
+### Fixed
+- Verbindungsanzeige hing am laufenden Titel — korrekt an der Statusantwort
+- Warteschlangen-Marker liest `queueIndex` · Radio-Doppelknupfe (Tabellen-Klick + eigener Handler) entflechtet
+- PC-Port liefert `Cache-Control: no-store` (kein Mischstand aus altem app.js)
+- SpieltzeSchätzung: Epoch-Anker statt Absolutzeit („29972719:47"-Fehler) · LIVE-Ring für Streams
+- Feld-Pakete von `/system`, `/network`, `/storage` entpackt (`system`/`network`-Nesting, `mountPoint`-Schreibweise)
+- GPIO-Aktionen akzeptieren blanke Texte (kein Paar-Zerteilung → Ein-Buchstaben-Dropdowns)
+- Boot-Logo-Verfahren: 565-Rohbild per mmap in fb0 (SDL/ANSI-Kompromisse beiseite) + Installer-Zweig auf oberster Ebene
+
+## [1.0.0] — ursprüngliche Freigabe
+
+- Kiosk-UI (:3000) mit Wiedergabe/Bibliothek/Radio/Spotify · NAS-Scan mit Genres/Cover · Spotify-Connect (spotifyd/golr) · HA-MQTT-Discovery · GPIO-Dienst · Installer/update.sh · dmix-Audio-Share
