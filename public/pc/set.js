@@ -356,7 +356,16 @@
       <span class="k">Netzwerk-Player (Display)</span><span>http://${location.hostname}:3000</span>
       <span class="k">Steuerung (diese Seite)</span><span>http://${location.hostname}:${location.port}</span>
     </div></div>`;
-    kvPaint('kv-v', ver ? [['Version', ver.version || '—'], ['Stand (Build)', ver.build || '—'], ['Neuester Stand', ver.remote || '—'], ['Neue Version', ver.updateAvailable ? 'verfügbar ✓' : 'keine']] : [['Status', '—']]);
+    if (ver) {
+      const vFull = ver.versionFull || ((ver.version || '1.0.0') + '.' + (ver.commits || 0));
+      const sameStand = ver.build && ver.remote && String(ver.build) === String(ver.remote);
+      kvPaint('kv-v', [
+        ['Version', vFull + ' · ' + (ver.commits || 0) + ' Commits'],
+        ['Stand der Box', (ver.build || '—') + (sameStand ? '  = neuester Stand ✓' : '')],
+        ['Neuester Stand', ver.remote || '—'],
+        ['Neue Version', ver.updateAvailable ? 'verfügbar ✓ — Knopf ist aktiv' : 'keine (aktuell)'],
+      ]);
+    } else kvPaint('kv-v', [['Status', '—']]);
     const upel = document.getElementById('upstate');
     upel.textContent = ver && ver.updateAvailable ? 'Update verfügbar' : 'aktuell';
     const btn = document.getElementById('btn-update');
