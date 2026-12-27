@@ -120,6 +120,12 @@ class SourcesManager extends EventEmitter {
     if (!this.activeSourceId || !this.sources[this.activeSourceId]) {
       throw new Error('No active source');
     }
+    // LEERER TRACK-Körper ({}) zählt als NICHTS — der Play-Route übergibt sonst ein
+    // truthy Leer-Objekt und der Radio-Restart darunter würde übersprungen
+    if (track && typeof track === 'object'
+        && !track.path && !track.filename && !track.uri && !track.url && !track.stationId && !track.id) {
+      track = undefined;
+    }
     // RADIO-RESTART: ▶ ohne Track bei Radio = den LETZEN Sender nochmal (UI-⏸/▶-Weg) —
     // stop() räumt currentStation weg, darum hält lastStation die Erinnerung
     if (!track && this.activeSourceId === 'radio') {
