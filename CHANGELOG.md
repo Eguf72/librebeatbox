@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.5] — 28.12.2026
+
+### Fixed
+- Album-Chart-Cöver: der Apple-Album-Feed liefert `artworkUrl100` (Direkt-URL, kein artwork-Objekt) — Route + Vorwärmen lesen es und ziehen auf 500×500 hoch (vorher stand null in der Liste)
+
 ## [2.1.4] — 28.12.2026
 
 ### Changed
