@@ -220,13 +220,17 @@ async function playRow(it, list, idx) {
 /* ───────── Tabelle-Baustein ───────── */
 function paintTable(host, rows, opts) {
   opts = opts || {};
-  const cols = opts.cols || '#|Titel|Interpret · Quelle|Status';
+  const thumb = !!opts.thumb;
+  const cols = (thumb ? 'cover|' : '') + (opts.cols || '#|Titel|Interpret · Quelle|Status');
   if (!rows || !rows.length) { host.innerHTML = '<div class="muted" style="padding:16px">' + (opts.empty || '—') + '</div>'; return; }
-  let h = '<div class="thead">' + cols.split('|').map((c, i) => '<span' + (i === 3 ? ' style="text-align:right"' : '') + '>' + esc(c) + '</span>').join('') + '</div><div class="tbl">';
+  const parts = cols.split('|');
+  let h = '<div class="thead" style="grid-template-columns:44px ' + (thumb ? '38px ' : '') + '1fr 240px 90px">' + parts.map((c, i) => '<span' + (i === parts.length - 1 ? ' style="text-align:right"' : (thumb && i === 0 ? ' style="width:38px"' : '')) + '>' + (thumb && i === 0 ? '' : esc(c)) + '</span>').join('') + '</div><div class="tbl">';
   rows.forEach((it, i) => {
+    const cov = thumb ? ('<div class="co">' + (it.cov ? '<img src="' + esc(coverURL(it.cov)) + '" alt="" loading="lazy">' : '<div class="co-ph">♪</div>') + '</div>') : '';
     const badge = it.uri ? '<span class="badge">Spotify</span>' : it.path ? '<span class="badge g">lokal ✓</span>' : (it.nobadge ? '' : '<span class="badge y">Nachfahre ▸</span>');
-    h += '<div class="tr" data-i="' + i + '">'
+    h += '<div class="tr" data-i="' + i + '"' + (thumb ? ' style="grid-template-columns:44px 38px 1fr 240px 90px"' : '') + '>'
       + '<div class="p">' + esc(it.pos != null ? it.pos : (it.num || String(i + 1).padStart(2, '0'))) + '</div>'
+      + (thumb ? cov : '')
       + '<div class="nm"><b>' + esc(it.title || it.name || '') + (it.sub ? ' ' + it.sub : '') + '</b>' + (it.subline ? '<span>' + esc(it.subline) + '</span>' : '') + '</div>'
       + '<div class="a">' + esc([it.artist, it.album].filter(Boolean).join(' · ') || opts.anull || '') + '</div>'
       + '<div class="l">' + (it.extra || '') + (badge || (it.len ? esc(it.len) : it.lenText ? esc(it.lenText) : '')) + (it.len && badge ? ' ' + esc(it.len) : '') + '</div>'
@@ -254,76 +258,134 @@ function paintStart() {
   }
 }
 
-/* ───────── BIBLIOTHEK (Modes + Drilling) ───────── */
+/* ───────── BIBLIOTHEK (Modes + Drill-Down, mit Covern) ───────── */
 const LIBTABS = [['artists', 'Interpreten'], ['albums', 'Alben'], ['genres', 'Genres'], ['decades', 'Jahrzehnte'], ['playlists', 'Playlists']];
+
 function paintLib(refresh) {
   $$('.chip[data-libtab]').forEach((c) => c.classList.toggle('on', c.dataset.libtab === state.libMode));
+  // Alten Drill-Zurück-Knopf räumen (er lebt in der statischen Reiterzeile)
+  $$('#v-lib .drill-back').forEach((x) => x.remove());
+  if (state.libFilter) return paintLibDrill(state.libFilter);
   const list = $('#lib-list');
-  if (!refresh && state.libCache[state.libMode] && !state.libFilter) { renderLibList(state.libCache[state.libMode]); return; }
-  list.innerHTML = '<div class="muted" style="padding:16px">Lade …</div>';
-  const drill = state.libFilter;
-  if (drill) {
-    const arg = drill.kind === 'artist' ? 'artist=' + encodeURIComponent(drill.val)
-      : drill.kind === 'album' ? 'album=' + encodeURIComponent(drill.val)
-      : drill.kind === 'genre' ? 'genre=' + encodeURIComponent(drill.val)
-      : 'decade=' + encodeURIComponent(drill.val);
-    api('/api/library/tracks?' + arg + '&limit=500', {}, 15000).then((d) => {
-      const tr = (d.tracks || []).map((t) => ({ title: t.name || t.title, artist: t.artist, album: t.album, cover: t.cover, path: t.path, len: t.durationSec ? fmtT(t.durationSec) : (t.duration ? fmtT(t.duration) : ''), durationSec: t.durationSec || t.duration }));
-      $('#lib-list').outerHTML = '<div class="tblwrap" id="lib-list"></div>';
-      paintTable($('#lib-list'), tr, { cols: '#|Titel|Interpret · Album|Zeit' });
-      const bk = document.createElement('div');
-      bk.className = 'chipsRow';
-      bk.innerHTML = '<div class="chip">← Zurück zu ' + esc(LIBTABS.find((x) => x[0] === state.libMode)[1]) + '</div>';
-      bk.firstChild.addEventListener('click', () => { state.libFilter = null; paintLib(true); });
-      $('#v-lib').querySelector('.chipsRow').setAttribute('data-cached', '1');
-      if (!$('#v-lib').querySelector('.drill-back')) { bk.firstChild.classList.add('drill-back'); $('#v-lib').querySelector('.chipsRow').appendChild(bk.firstChild); }
-      else { $('#v-lib').querySelector('.drill-back').textContent = '← Zurück zu ' + LIBTABS.find((x) => x[0] === state.libMode)[1]; }
-    }).catch((e) => { list.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; });
-    return;
-  }
+  if (!list) return;
+  const cacheKey = state.libMode;
+  if (!refresh && state.libCache[cacheKey]) { renderLibLevel(state.libMode, state.libCache[cacheKey]); return; }
+  list.outerHTML = '<div class="gridlist" id="lib-list"><div class="muted" style="grid-column:1/-1;padding:8px">Lade …</div></div>';
   const route = state.libMode === 'artists' ? '/api/library/artists'
     : state.libMode === 'albums' ? '/api/library/albums'
     : state.libMode === 'genres' ? '/api/library/genres'
     : state.libMode === 'decades' ? '/api/library/decades'
     : '/api/library/playlists';
   api(route, {}, 15000).then((d) => {
-    state.libCache[state.libMode] = d;
-    if (state.libMode === 'playlists') {
-      const pl = (d.playlists || []).map((p) => ({ name: p.name || p.file, artist: (p.count || 0) + ' Titel', _nav: () => loadLibPlaylist(p) }));
-      $('#lib-list').outerHTML = '<div class="gridlist" id="lib-list"></div>';
-      $('#lib-list').innerHTML = pl.length ? pl.map((p) => '<div class="gitem"><b>' + esc(p.name) + '</b><span>' + esc(p.artist) + '</span></div>').join('') : '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Playlists gespeichert.</div>';
-      $('#lib-list').querySelectorAll('.gitem').forEach((g, i2) => g.addEventListener('click', () => loadLibPlaylist(pl[i2]._pl)));
-      state._playlists = d.playlists || [];
-    } else if (state.libMode === 'genres') {
-      const gs = (d.genres || []).map((g) => typeof g === 'string' ? g : (g.k || g.name || g.genre));
-      $('#lib-list').outerHTML = '<div class="gridlist" id="lib-list"></div>';
-      $('#lib-list').innerHTML = (gs || []).map((g) => '<div class="gitem"><b>' + esc(g[0].toUpperCase() + g.slice(1)) + '</b><span>nach Klangfarbe</span></div>').join('');
-      $('#lib-list').querySelectorAll('.gitem').forEach((g, i2) => g.addEventListener('click', () => { state.libFilter = { kind: 'genre', val: gs[i2] }; paintLib(true); }));
-    } else if (state.libMode === 'decades') {
-      const ds = (d.decades || []).map((x) => typeof x === 'number' ? x : (x.decade || parseInt(x, 10)));
-      $('#lib-list').outerHTML = '<div class="gridlist" id="lib-list"></div>';
-      $('#lib-list').innerHTML = (ds || []).map((x) => '<div class="gitem"><b>' + x + 'er</b><span>Jahresgruppe</span></div>').join('');
-      $('#lib-list').querySelectorAll('.gitem').forEach((g, i2) => g.addEventListener('click', () => { state.libFilter = { kind: 'decade', val: ds[i2] }; paintLib(true); }));
-    } else {
-      const items = state.libMode === 'artists' ? (d.artists || []) : (d.albums || []);
-      $('#lib-list').outerHTML = '<div class="gridlist" id="lib-list"></div>';
-      $('#lib-list').innerHTML = items.length ? items.map((a) => '<div class="gitem"><b>' + esc(a.name) + '</b><span>' + esc((a.count ? a.count + ' Titel' : '') + (a.year ? ' · ' + a.year : '')) + '</span></div>').join('') : '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Einträge.</div>';
-      $('#lib-list').querySelectorAll('.gitem').forEach((g, i2) => g.addEventListener('click', () => {
-        const a = items[i2];
-        if (state.libMode === 'artists') { state.libFilter = { kind: 'artist', val: a.name }; paintLib(true); }
-        else { state.libFilter = { kind: 'album', val: a.name }; paintLib(true); }
-      }));
-    }
-  }).catch((e) => { list.innerHTML = '<div class="muted" style="padding:16px">' + esc(e.message) + '</div>'; });
+    state.libCache[cacheKey] = d;
+    if (state.libMode === (state.setLibMode || state.libMode)) renderLibLevel(state.libMode, d);
+    else renderLibLevel(state.libMode, d);
+  }).catch((e) => {
+    const l2 = $('#lib-list');
+    if (l2) l2.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">' + esc(e.message) + '</div>';
+  });
 }
+
+function libTile(imgHtml, line1, line2, onclick) {
+  const div = document.createElement('div');
+  div.className = 'gitem';
+  div.innerHTML = imgHtml + '<div class="gt"><b>' + esc(line1) + '</b>' + (line2 ? '<span>' + esc(line2) + '</span>' : '') + '</div>';
+  div.addEventListener('click', onclick);
+  return div;
+}
+
+function renderLibLevel(mode, d) {
+  const list = $('#lib-list');
+  if (!list) return;
+  if (mode === 'albums') {
+    const als = (d.albums || []).filter((a) => a && a.name);
+    list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
+    const el = $('#lib-list');
+    als.forEach((a) => {
+      const img = a.cover ? '<img class="gco" src="' + esc(coverURL(a.cover)) + '" alt="" loading="lazy">' : '<div class="gco gph">♪</div>';
+      el.appendChild(libTile(img, a.name, (a.year ? a.year + ' · ' : '') + (a.count ? a.count + ' Titel' : ''), () => { state.libFilter = { kind: 'album', val: a.album || a.name }; paintLib(true); }));
+    });
+    if (!als.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Alben.</div>';
+    return;
+  }
+  if (mode === 'artists') {
+    const its = (d.artists || []);
+    list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
+    const el = $('#lib-list');
+    its.forEach((a) => {
+      const ini = (a.name || '?').trim().split(/[\s·-]+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+      el.appendChild(libTile('<div class="gco gph">' + esc(ini) + '</div>', a.name, (a.count ? a.count + ' Titel' : ''), () => { state.libFilter = { kind: 'artist', val: a.name }; paintLib(true); }));
+    });
+    if (!its.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Interpreten.</div>';
+    return;
+  }
+  if (mode === 'genres') {
+    const gs = (d.genres || []).map((g) => typeof g === 'string' ? g : (g.name || g.k || g.genre));
+    list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
+    const el = $('#lib-list');
+    (gs || []).forEach((g) => {
+      el.appendChild(libTile('<div class="gco gph">🎵</div>', String(g)[0].toUpperCase() + String(g).slice(1), 'nach Klangfarbe', () => { state.libFilter = { kind: 'genre', val: g }; paintLib(true); }));
+    });
+    if (!gs.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Genres.</div>';
+    return;
+  }
+  if (mode === 'decades') {
+    const ds = (d.decades || []).map((x) => typeof x === 'number' ? x : (x.decade || parseInt(x, 10)));
+    list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
+    const el = $('#lib-list');
+    (ds || []).forEach((x) => {
+      el.appendChild(libTile('<div class="gco gph">⏱</div>', x + 'er', 'Jahresgruppe', () => { state.libFilter = { kind: 'decade', val: x }; paintLib(true); }));
+    });
+    if (!ds.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Jahrzehnte.</div>';
+    return;
+  }
+  if (mode === 'playlists') {
+    const pl = (d.playlists || []);
+    list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
+    const el = $('#lib-list');
+    pl.forEach((p) => {
+      el.appendChild(libTile('<div class="gco gph">❤️</div>', p.name || p.file, (p.count || 0) + ' Titel', () => loadLibPlaylist(p)));
+    });
+    if (!pl.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Playlists gespeichert.</div>';
+    return;
+  }
+}
+
+function paintLibDrill(f) {
+  // Drill-Liste erscheint als Tabelle mit Cover-Spalte; Zurück-Knopf in die Reiterzeile
+  const list = $('#lib-list');
+  if (!list) return;
+  list.outerHTML = '<div class="tblwrap" id="lib-list"><div class="muted" style="padding:14px">Lade …</div></div>';
+  const chipsRow = $('#v-lib .chipsRow');
+  if (chipsRow) {
+    let bk = chipsRow.querySelector('.drill-back');
+    if (!bk) { bk = document.createElement('div'); bk.className = 'chip drill-back'; bk.addEventListener('click', () => { state.libFilter = null; paintLib(true); }); chipsRow.appendChild(bk); }
+    bk.textContent = '← Zurück zu ' + (LIBTABS.find((x) => x[0] === state.libMode) || ['', 'Bibliothek'])[1];
+  }
+  const arg = f.kind === 'artist' ? 'artist=' + encodeURIComponent(f.val)
+    : f.kind === 'album' ? 'album=' + encodeURIComponent(f.val)
+    : f.kind === 'genre' ? 'genre=' + encodeURIComponent(f.val)
+    : 'decade=' + encodeURIComponent(f.val);
+  api('/api/library/tracks?' + arg + '&limit=500', {}, 15000).then((d) => {
+    const host = $('#lib-list');
+    if (!host) return;
+    if (state.libFilter && state.libFilter.val !== f.val) return;   // inzwischen weitergedreht
+    const tr = (d.tracks || []).map((t) => ({
+      cov: t.cover || null, title: t.name || t.title, artist: t.artist, album: t.album,
+      path: t.path, cover: t.cover, len: t.durationSec ? fmtT(t.durationSec) : (t.duration ? fmtT(t.duration) : ''), durationSec: t.durationSec || t.duration,
+    }));
+    paintTable(host, tr, { cols: '#|Titel|Interpret · Album|Zeit', thumb: true, empty: 'Keine Titel.' });
+  }).catch((e) => { const h = $('#lib-list'); if (h) h.innerHTML = '<div class="muted" style="padding:14px">' + esc(e.message) + '</div>'; });
+}
+
 async function loadLibPlaylist(p) {
   try {
     const d = await api('/api/library/playlist?file=' + encodeURIComponent(p.file || p.name), {}, 12000);
     state.posStart = 0;
-    const tr = (d.tracks || []).map((t) => ({ title: t.name || t.title, artist: t.artist, album: t.album, cover: t.cover, path: t.path, uri: t.uri, len: t.durationSec ? fmtT(t.durationSec) : '' }));
+    const tr = (d.tracks || []).map((t) => ({ path: t.path, title: t.name || t.title, artist: t.artist, album: t.album, cover: t.cover, uri: t.uri }));
     if (!tr.length) { toast('Leere Playlist', 'err'); return; }
     if (tr[0].uri) await POST('/api/streaming/play', { uri: tr[0].uri, name: tr[0].title, queue: tr.map(qEntry), queueIndex: 0 }, 25000);
-    else await POST('/api/local/play-file', { path: tr[0].path, title: tr[0].title, queue: tr.map(qEntry), queueIndex: 0 }, 20000);
+    else await POST('/api/local/play-file', { path: tr[0].path, title: tr[0].title, artist: tr[0].artist || '', album: tr[0].album || '', cover: tr[0].cover || null, queue: tr.map(qEntry), queueIndex: 0 }, 20000);
     toast('▶ ' + (p.name || 'Playlist') + ' — ' + (tr.length - 1) + ' weitere in der Warteschlange', 'ok');
     setTimeout(playerPoll, 700);
   } catch (e) { toast(e.message, 'err'); }

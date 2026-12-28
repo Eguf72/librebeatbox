@@ -116,7 +116,13 @@
 
   /* Kachel-Listen (Interpreten/Alben/Genres) */
   .gridlist{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px}
-  .gitem{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px;cursor:pointer;user-select:none}
+  .gitem{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px;cursor:pointer;user-select:none;display:flex;gap:11px;align-items:center}
+  .gitem .gt{min-width:0}
+  .gco{width:46px;height:46px;border-radius:9px;object-fit:cover;flex:none;background:#262b33}
+  .gph{display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--mut)}
+  .tr .co{width:38px;height:38px;border-radius:7px;overflow:hidden;flex:none;background:#262b33}
+  .tr .co img{width:100%;height:100%;object-fit:cover;display:block}
+  .tr .co-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mut)}
   .gitem:hover{border-color:#464b57}
   .gitem b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .gitem span{font-size:10.5px;color:var(--mut)}
