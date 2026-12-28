@@ -8,7 +8,7 @@
   <strong>Netzwerk-Musik-Player für Raspberry Pi</strong> · HiFiBerry DAC+ · Spotify · Internet-Radio · Home Assistant<br>
   <a href="#-installation-mit-einem-befehl">🚀 Installation</a> ·
   <a href="#-features">✨ Features</a> ·
-  <a href="#-konfiguration">⚙️ Konfiguration</a> ·
+  <a href="#-voraussetzungen-minimum--empfohlen">🧾 Voraussetzungen</a> · <a href="#-konfiguration">⚙️ Konfiguration</a> ·
   <a href="#-architektur">🏗️ Architektur</a>
 </p>
 
@@ -24,6 +24,33 @@
 [![License](https://img.shields.io/badge/License-MIT-blue)](#-license)
 
 ---
+
+## 🧾 Voraussetzungen (Minimum & Empfohlen)
+
+**Betriebserprobt auf:** Raspberry Pi 4 (4 GB) · Raspberry Pi OS Lite, Debian 13 (trixie), 64-bit · Node v20 · HiFiBerry DAC+ · Kiosk-Display 800×480
+
+### Software
+
+| Komponente | Minimum | Empfohlen |
+|---|---|---|
+| Betriebssystem | Raspberry Pi OS **Lite** (Bookworm 12) 32/64-bit | Raspberry Pi OS Lite **Bookworm/Trixie, 64-bit** (Installer setzt bei Lite ein Mini-GUI ≈ 150 MB auf, falls Kiosk gewünscht) |
+| Node.js | **18 LTS** (Installer installiert selbst) | 20 LTS (aktuell am Boxeinsatz: v20.20.2) |
+| Systempakete | ffmpeg · mpg123 · alsa-utils · fbi (alle vom Installer) | — |
+| Spotify-Konto | *(nicht nötig)* — Musik (NAS) & Radio laufen ohne Konto | **Premium** — für Spotify-Connect (Box als Wiedergabegerät) & Charts/Suche; Kopplung per Code oder Logon in der Web-UI |
+| NAS/USB-Freigabe | *(optional)* — keine Musik im Netz → kein lokaler Modus | SMB-Freigabe mit Musik-Metadaten (ID3-Tags mit Cover/Genre/Jahr); Scan & Historische Charts profitieren |
+
+### Hardware
+
+| Bauteil | Minimum | Empfohlen |
+|---|---|---|
+| Rechner | Raspberry Pi 3B (1 GB) — **headless** (ohne Kiosk-Anzeige) | Raspberry Pi **4 (2–4 GB)** für Kiosk + alle Quellen parallel |
+| Audio-Ausgabe | 3,5-mm-Klinke oder HDMI | **HiFiBerry DAC+ / DAC+ Pro** (Installer-Detektion; Overlays rebootfest) |
+| microSD-Karte | 16 GB (System + Abhängigkeiten ≈ 4 GB) | 32 GB **Class 10/A1**; Musik auf NAS/USB-SSD statt SD |
+| Netz | Wi-Fi 2,4/5-GHz-Wechsel über die Web-UI | **Kabel-LAN** oder starkes WLAN (Streaming-Reserve) |
+| Netzteil | 5 V/2,5 A (Pi 3) | Offizielles **5 V/3 A** (USB-Drosseln vermeiden) |
+| Display *(optional)* | beliebig per HDMI | Offizielles 7″-Touch 800×480 → Kiosk-UI + Boot-Logo |
+
+> **Headless ohne Display?** Alles (bis auf das Touch-Aussehen) läuft in der PC-Weberfläche unter `:3007` — inklusive aller Einstellungen.
 
 ## 🚀 Installation mit einem Befehl
 
