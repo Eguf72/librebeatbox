@@ -788,6 +788,7 @@
           const d = await api('/api/library/albums?artist=' + encodeURIComponent(ref), {}, 20000);
           const als = d.albums || [];
           if (als.length) {
+            state.localArtist = String(ref || '');   // Interpret merken — der Album-Knopf braucht ihn (Kiosk-Fix)
             const opts = { icon: 'album', coverField: 'cover', selAttr: 'data-local-album', selField: 'name', title: (a) => a.album, sub: (a) => (a.artist || '') + (a.year ? ' · ' + a.year : ''), badge: 'Album' };
             state.localItems = als; state.localSubMetaOpts = opts;
             setLocalView(title + ' · Alben');
@@ -799,9 +800,19 @@
           libListItems(state.localItems, 'Interpret: ' + title);
           addPlayAllChip(document.querySelector('#local-list'), 'Alles abspielen');
         } else if (kind === 'album') {
+          // Der Ref ist entweder 'Interpret — Album' ODER nur der Albumname (Interpreten-Drill
+          // übergibt name: t.album) — vorher wurde der Albumname als INTERPRET benutzt → 0 Treffer
           const parts = String(ref || '').split(' — ');
-          const d = await api('/api/library/tracks?artist=' + encodeURIComponent(parts[0] || '') + '&album=' + encodeURIComponent(parts[1] || ''), {}, 20000);
-          libListItems(d.tracks || [], title);
+          let artist0 = parts.length > 1 ? parts[0] : (state.localArtist || '');
+          let album0 = parts.length > 1 ? parts[1] : String(ref || '');
+          const d = await api('/api/library/tracks?artist=' + encodeURIComponent(artist0) + '&album=' + encodeURIComponent(album0), {}, 20000);
+          let tracks = d.tracks || [];
+          if (!tracks.length && album0) {
+            // Rückfall: nur nach Album suchen (Interpret-Zeilenform mit Trenner, Sonderfälle)
+            const d2 = await api('/api/library/tracks?album=' + encodeURIComponent(album0) + '&limit=200', {}, 20000);
+            tracks = d2.tracks || [];
+          }
+          libListItems(tracks, title);
           addPlayAllChip(document.querySelector('#local-list'), 'Album abspielen');
         } else if (kind === 'decade') {
           const d = await api('/api/library/tracks?decade=' + encodeURIComponent(ref) + '&limit=500', {}, 20000);

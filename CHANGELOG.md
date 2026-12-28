@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.8] — 28.12.2026
+
+### Fixed
+- **Kiosk: Album-Drill zeigte „Keine Treffer“** — der Interpreten-Drill übergibt eine Referenz NUR mit Albumnamen, das Album-Ladeverfahren splittete aber fälschlich auf Interpret/Album (Albumname landete im Interpret-Feld → Abfrage ohne Treffer). Jetzt: Interpretkontext wird mitgehalten, Albumname direkt benutzt + Rückfallesuche nur nach Album
+
 ## [2.1.7] — 28.12.2026
 
 ### Fixed
