@@ -205,10 +205,15 @@ class SourcesManager extends EventEmitter {
   }
 
   getCurrentTrack() {
-    if (this.activeSourceId && this.sources[this.activeSourceId]) {
-      return this.sources[this.activeSourceId].getTrackInfo();
+    if (!this.activeSourceId || !this.sources[this.activeSourceId]) return null;
+    const src = this.sources[this.activeSourceId];
+    // RADIO erbt nicht die Basisquelle (kein getTrackInfo) — der ungeschützte Ruf gab 500,
+    // sobald Radio die aktive Quelle war; dann gilt der gespiegelte Manager-Titel
+    if (typeof src.getTrackInfo === 'function') {
+      const t = src.getTrackInfo();
+      if (t) return t;
     }
-    return null;
+    return this.currentTrack || null;
   }
 
   /** SERVER-WARTESCHLANGESCHUTZ für lokal gespielte Alben/Playlisten */

@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.7] — 28.12.2026
+
+### Fixed
+- `/api/sources/current-track` gab 500, sobald RADIO die aktive Quelle war (die Radio-Quelle erbt nicht die Basisquelle — die Funktion `getTrackInfo()` ist dort nicht vorhanden; der Manager ruft sie ungeschützt auf). Jetzt: Typ-Schutz + Rückfall auf den gespiegelten Titel (Titel/Interpret des laufenden Senders), Kiosk-Poll ohne Fehler
+
 ## [2.1.6] — 28.12.2026
 
 ### Changed
