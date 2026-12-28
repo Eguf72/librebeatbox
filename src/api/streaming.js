@@ -438,7 +438,7 @@ router.get('/charts-albums-week', async (req, res) => {
     });
     const j = JSON.parse(body);
     const albums = (j.feed && j.feed.results || []).slice(0, limit).map((r, i) => ({
-      pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: (r.artwork && r.artwork.url) || null,
+      pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: ((r.artwork && r.artwork.url) || String(r.artworkUrl100 || '').replace('100x100', '500x500') || null),
       storeUrl: r.url || null,
     }));
     const payload = { title: 'Weekly Albums Charts (' + (country === 'us' ? 'Global' : 'DE') + ', Top ' + limit + ')', albums, stand: (j.feed && j.feed.updated || {}).label || new Date().toISOString() };
@@ -475,7 +475,7 @@ router.get('/charts-songs-week', async (req, res) => {
     const sp = getSpotify();
     const songs = (j.feed && j.feed.results || []).slice(0, limit).map((r, i) => ({
       pos: i + 1, name: r.name || '', artist: r.artistName || '', album: r.albumName || '',
-      cover: (r.artwork && r.artwork.url) || null,
+      cover: ((r.artwork && r.artwork.url) || String(r.artworkUrl100 || '').replace('100x100', '500x500') || null),
     }));
     // Jeder Apple-Song → Spotify-Track per Suche (Feb-2026: Suchen bleiben frei ✓)
     const tracks = [];
@@ -672,7 +672,7 @@ const PREWARM0 = async () => {
         const r2 = await fetch('https://rss.marketingtools.apple.com/api/v2/de/music/most-played/10/albums.json', { signal: AbortSignal.timeout(15000) });
         if (r2.ok) {
           const j2 = JSON.parse(await r2.text());
-          const albums = (j2.feed.results || []).slice(0, 10).map((r, i) => ({ pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: (r.artwork && r.artwork.url) || null }));
+          const albums = (j2.feed.results || []).slice(0, 10).map((r, i) => ({ pos: i + 1, name: r.name || '', artist: r.artistName || '', cover: ((r.artwork && r.artwork.url) || String(r.artworkUrl100 || '').replace('100x100', '500x500') || null) }));
           chSet0('albweek:de:10', { ts: Date.now(), payload: { title: 'Weekly Albums Charts (DE, Top 10)', albums, stand: new Date().toISOString() } });
           console.log('🔥 Vorwärmen: albweek de · ' + albums.length);
         }
