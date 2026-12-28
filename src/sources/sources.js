@@ -18,9 +18,18 @@ class SourcesManager extends EventEmitter {
     // SERVER-SEITIGES QUEUE (Album/Playlist): jede UI (Display/PC/Telefon) sieht dieselbe Liste
     this.playQueue = [];        // [{path,title,artist,album,cover,durationMs,format}]
     this.playQueueIndex = -1;
+    this.autoAdvanceBusy = false;
     
     // Ready promise: API routes await this to avoid race conditions
     this.readyPromise = this.initializeAll();
+    this.readyPromise.then(() => {
+      // ── AUTO-VORLAUF: lokal beendet ein Titel → der nächste aus der Server-Warteschlange ──
+      try {
+        if (this.sources.local && typeof this.sources.local.on === 'function') {
+          this.sources.local.on('playbackFinished', () => { try { this.autoAdvanceLocal(); } catch (e) { /* egal */ } });
+        }
+      } catch (e) { /* egal */ }
+    }).catch(() => {});
     this.readyPromise.catch(err => {
       console.error('⚠️ Quellen-Initialisierung teilweise fehlgeschlagen:', err.message);
     });
@@ -220,6 +229,25 @@ class SourcesManager extends EventEmitter {
   setPlayQueue(queue, index) {
     this.playQueue = (Array.isArray(queue) ? queue : []).filter((it) => it && (it.path || it.uri));
     this.playQueueIndex = Number.isInteger(index) ? index : -1;
+  }
+
+  /** AUTO-VORLAUF: Alben/Playlisten laufen automatisch weiter (lokal beendet → nächster Queue-Titel) */
+  autoAdvanceLocal() {
+    if (this.autoAdvanceBusy) return;
+    if (this.activeSourceId !== 'local') return;   // Radio/Spotify verwalten ihr Ende selbst
+    const q = this.playQueue || [];
+    const next = this.playQueueIndex + 1;
+    if (!q.length || next <= -1 || next >= q.length) return;   // Ende der Liste — kein Endlos-Loop
+    const it = q[next];
+    if (!it || !(it.path || it.uri)) return;
+    this.autoAdvanceBusy = true;
+    console.log('▶️ Auto-Vorlauf: Titel ' + (next + 1) + '/' + q.length + (it.title ? ' · ' + it.title : ''));
+    this.playFromQueue(1)
+      .then((r) => {
+        this.autoAdvanceBusy = false;
+        if (r && r.done) { this.isPlaying = false; this.playQueue = []; }   // Listenende → sauber aufhören
+      })
+      .catch((e) => { this.autoAdvanceBusy = false; console.warn('⚠️ Auto-Vorlauf-Fehler:', String(e.message || e).slice(0, 100)); });
   }
 
   /** ▶ Weiter/◀ Zurück innerhalb der Server-Warteschlange (Lokale Quelle) */
