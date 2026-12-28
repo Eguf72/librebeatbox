@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.6] — 28.12.2026
+
+### Changed
+- **Bibliothek sortiert Artikel ignorierend**: „Die Toten Hosen“ unter T, „The Beatles“ unter B, „Ein Freund“ unter F, „L’Amour“ unter A — Deutsch/Englisch/Franz (Anhang-Artikel) · Umlaute neutral für die Sortierhöhe (ä→a, ß→ss) · wirkt in Kiosk + PC-UI (Interpreten, Alben, Playlists, Alben eines Interpreten) — sofort, ohne Neuscan
+
 ## [2.1.5] — 28.12.2026
 
 ### Fixed

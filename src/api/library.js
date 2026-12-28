@@ -3,7 +3,7 @@
  */
 const express = require('express');
 const router = express.Router();
-const { musicLibrary } = require('../library');
+const { musicLibrary, libSortKey } = require('../library');
 const SourcesManager = require('../sources/sources');
 
 function scanDirs() {
@@ -106,14 +106,16 @@ router.get('/artists', (req, res) => {
   const ag = musicLibrary.db.artistGenres || {};
   res.json({
     status: 'success',
-    artists: musicLibrary.artists.map((a) => ({ ...a, genres: ag[a.name] || [] })),
+    artists: musicLibrary.artists
+      .map((a) => ({ ...a, genres: ag[a.name] || [] }))
+      .sort((a, b) => libSortKey(a.name).localeCompare(libSortKey(b.name), 'de')),
   });
 });
 
 // GET /api/library/albums — Alben-Index (Interpret — Album)
 router.get('/albums', (req, res) => {
   if (req.query.artist) return res.json({ status: 'success', albums: musicLibrary.artistAlbums(String(req.query.artist)) });
-  res.json({ status: 'success', albums: musicLibrary.albums });
+  res.json({ status: 'success', albums: [...musicLibrary.albums].sort((a, b) => libSortKey(a.name).localeCompare(libSortKey(b.name), 'de')) });
 });
 
 // GET /api/library/tracks?artist=… — Titel eines Interpreten
@@ -123,9 +125,9 @@ router.get('/albums', (req, res) => {
 router.get('/playlists', (req, res) => {
   res.json({
     status: 'success',
-    playlists: musicLibrary.db.playlists.map((p) => ({
-      name: p.name, file: p.file, count: p.tracks.length,
-    })),
+    playlists: musicLibrary.db.playlists
+      .map((p) => ({ name: p.name, file: p.file, count: p.tracks.length }))
+      .sort((a, b) => libSortKey(a.name).localeCompare(libSortKey(b.name), 'de')),
   });
 });
 

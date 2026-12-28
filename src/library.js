@@ -408,7 +408,7 @@ class MusicLibrary extends EventEmitter {
     }
     return [...m.entries()]
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => libSortKey(a.name).localeCompare(libSortKey(b.name), 'de'));
   }
 
   get albums() {
@@ -426,7 +426,7 @@ class MusicLibrary extends EventEmitter {
       }
     }
     return [...m.values()]
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => libSortKey(a.name).localeCompare(libSortKey(b.name), 'de'));
   }
 
   /** Alben EINES Interpreten (Interpreten → Alben → Titel) */
@@ -446,7 +446,7 @@ class MusicLibrary extends EventEmitter {
       }
     }
     return [...m.values()]
-      .sort((a, b) => (a.year || 9e9) - (b.year || 9e9) || a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => (a.year || 9e9) - (b.year || 9e9) || libSortKey(a.name).localeCompare(libSortKey(b.name), 'de'));
   }
 
   /** Jahrzehnte-Index: Erscheinungsjahr in 10er-Blöcken */
@@ -508,4 +508,16 @@ class MusicLibrary extends EventEmitter {
   playlistByFile(file) { return this.db.playlists.find((p) => p.file === file); }
 }
 
-module.exports = { MusicLibrary, musicLibrary: new MusicLibrary() };
+/** SORTKEY: grammatische Artikel am Anfang ignorieren („Die Toten Hosen" sortiert unter T,
+//   „The Beatles" unter B …) + Umlaute/French-ACCENT neutralisieren (ä→a, é→e) */
+function libSortKey(name) {
+  let k = String(name || '').trim().toLowerCase();
+  // Französische Anhang-Artikel OHNE Leerzeichen: „l’amour“ → „amour“ (auch mit Typografie-Apostel)
+  const fr = k.match(/^l[\u2019'](.+)$/i);
+  if (fr && fr[1].trim().length >= 2) k = fr[1].trim();
+  const m = k.match(/^(?:the|der|die|das|des|den|dem|ein|eine|einem|einer|einen|a|an|l[\u2019']|le|la|les|el|los|las|il|lo|gli|un|una|uno|von(?:\s+dem)?|vom|de\s+la)\s+(.+)$/i);
+  if (m && m[1].trim().length >= 2) k = m[1].trim();
+  return k.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00df/g, 'ss');
+}
+
+module.exports = { MusicLibrary, musicLibrary: new MusicLibrary(), libSortKey };
