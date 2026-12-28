@@ -431,6 +431,16 @@ const KNOWN_PL = {
   'viral50-global': { uri: 'spotify:playlist:37i9dQZF1DX10zKzsJ2jva', label: 'Viral 50 – Global' },
 };
 const GENRES = ['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance'];
+
+async function openAlbumTracks(a) {
+  const tdiv = $('#alb-tracks');
+  if (!tdiv) return;
+  tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">Suche „' + esc(a.name) + '“ …</div>';
+  try {
+    const t = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(a.name) + '&artist=' + encodeURIComponent(a.artist || ''), {}, 30000);
+    paintTable(tdiv, (t.tracks || []).map((r) => ({ cov: r.cover || null, title: r.name || r.title, artist: r.artist, album: r.album || '', uri: r.uri, path: r.path, duration: r.duration, len: r.duration ? fmtT(r.duration) : '' })), { cols: '#|Titel|Interpret | Status', thumb: true, empty: 'Keine Treffer (Suchbudget?)' });
+  } catch (e) { tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">' + esc(e.message) + '</div>'; }
+}
 function paintCharts() {
   const chips = $('#chart-chips');
   if (state.chartSel.startsWith('genre:')) state.chartSel = 'week-de';   // Genre-Mixe ab jetzt: Bibliothek → Playlisten
@@ -459,23 +469,25 @@ function paintCharts() {
   api(route, {}, 60000).then((d) => {
     if (sel === 'albweek') {
       const als = d.albums || [];
-      body.innerHTML = als.length ? '<div class="gridlist" id="alb-list"></div><div class="tblwrap" id="alb-tracks"></div>' : '<div class="muted" style="padding:16px">Keine Alben.</div>';
-      const hl = $('#alb-list');
-      hl.innerHTML = als.map((a, i) => '<div class="gitem" data-i="' + i + '"><b>' + (a.pos ? a.pos + '. ' : '') + esc(a.name) + '</b><span>' + esc(a.artist) + '</span></div>').join('');
-      hl.querySelectorAll('.gitem').forEach((g) => g.addEventListener('click', async () => {
-        const a = als[parseInt(g.dataset.i, 10)];
-        const tdiv = $('#alb-tracks');
-        tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">Suche „' + esc(a.name) + '“ …</div>';
-        try {
-          const t = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(a.name) + '&artist=' + encodeURIComponent(a.artist || ''), {}, 30000);
-          paintTable(tdiv, (t.tracks || []), { cols: '#|Titel|Interpret · Album|Status', empty: 'Keine Treffer (Suchbudget?)' });
-        } catch (e) { tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">' + esc(e.message) + '</div>'; }
+      if (!als.length) { body.innerHTML = '<div class="muted" style="padding:16px">Keine Alben.</div>'; return; }
+      body.innerHTML = '<div class="chipsRow"><span class="muted" style="align-self:center">' + esc(d.title || 'Album-Chart') + ' · Zeielen-Klick = Titelliste laden</span></div><div class="tblwrap"><div id="alb-list"></div></div><div class="tblwrap" id="alb-tracks"></div>';
+      const arows = als.map((a, i) => ({
+        pos: a.pos || i + 1, num: String(a.pos || i + 1).padStart(2, '0'), cov: a.cover || null,
+        title: a.name, artist: a.artist, nobadge: true, lenText: (a.count ? a.count + ' Titel' : ''),
+        extra: '<button class="chip" data-alm="' + i + '" title="Titel laden">▾ Titel</button>',
+        _nav: () => openAlbumTracks(a),
+      }));
+      const listHost = $('#alb-list');
+      paintTable(listHost, arows, { cols: '#|Album|Interpret|Aktion', thumb: true, empty: 'Keine Alben.' });
+      listHost.querySelectorAll('[data-alm]').forEach((b) => b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await openAlbumTracks(als[parseInt(b.dataset.alm, 10)]);
       }));
       return;
     }
     const rows = (d.tracks || []).map((t) => ({
       pos: t.pos || t.chartPos, title: t.name || t.title, artist: t.artist, album: t.album || '', uri: t.uri, path: t.path,
-      duration: t.duration, cover: t.cover, len: t.duration ? fmtT(t.duration) : '', num: t.pos ? String((t.pos)).padStart(2, '0') : undefined,
+      duration: t.duration, cover: t.cover, len: t.duration ? fmtT(t.duration) : '', num: t.pos ? String((t.pos)).padStart(2, '0') : undefined, cov: t.cover || null,
     }));
     const rowsAll = rows;
     const uriIt = rowsAll.filter((t) => t.uri);
@@ -486,7 +498,7 @@ function paintCharts() {
     ah += (d.title ? '<span class="muted" style="align-self:center">' + esc(d.title) + '</span>' : '') + '</div>';
     body.innerHTML = ah + '<div class="tblwrap"><div id="chart-list"></div></div>';
     const listHost = $('#chart-list');
-    paintTable(listHost, rows, { cols: '#|Titel|Interpret · Quelle|Status', empty: 'Keine Titel.' });
+    paintTable(listHost, rows, { cols: '#|Titel|Interpret · Quelle|Status', thumb: true, empty: 'Keine Titel.' });
     const allChip = body.querySelector('[data-all]');
     if (allChip) allChip.addEventListener('click', async () => {
       try {

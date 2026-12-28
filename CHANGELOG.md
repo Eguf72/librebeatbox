@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.4] — 28.12.2026
+
+### Changed
+- **Album-Chart als Liste mit Album-Covern** (Zeielen-Klick/▾ Titel = Titelliste laden, Titelliste ebenfalls mit Cover-Spalte)
+- **Cover-Vorschaubild in allen Chart-Tabellen** (Weekly-Singles: Apple-Senderbild/Spotify-Cover je Zeile)
+
 ## [2.1.3] — 28.12.2026
 
 ### Changed
