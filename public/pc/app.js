@@ -352,6 +352,12 @@ function renderLibLevel(mode, d) {
       el.appendChild(libTile('<div class="gco gph">❤️</div>', p.name || p.file, (p.count || 0) + ' Titel', () => loadLibPlaylist(p)));
     });
     if (!pl.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Playlists gespeichert.</div>';
+    // ── GENRE-WELLE (von hierher umgezogen — gehört zur LOKALEN Musik) ──
+    el.insertAdjacentHTML('afterend',
+      '<div class="hd" style="margin-top:22px;margin-bottom:8px"><b>Genre-Welle</b><span>automatisch aus deiner Sammlung · lokal</span></div>'
+      + '<div class="chipsRow" id="mix-chips">' + GENRES.map((g) => '<div class="chip" data-mg="' + g + '">' + g[0].toUpperCase() + g.slice(1) + '-Mix</div>').join('') + '</div>'
+      + '<div class="tblwrap" id="mix-body" style="padding-bottom:10px"><div class="muted" style="padding:6px 16px 16px">Chip antippen → der Mix baut sich live aus deiner Sammlung.</div></div>');
+    $('#mix-chips').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => loadGenreMix(c.dataset.mg)));
     return;
   }
 }
@@ -397,6 +403,28 @@ async function loadLibPlaylist(p) {
 }
 $('#lib-scan').addEventListener('click', async () => { try { await POST('/api/library/scan'); toast('Scan läuft — die Liste füllt sich von selbst', 'ok'); } catch (e) { toast(e.message, 'err'); } });
 
+async function loadGenreMix(g) {
+  const host = $('#mix-body');
+  if (!host) return;
+  host.innerHTML = '<div class="muted" style="padding:6px 16px 16px">Stelle ' + esc(g) + '-Mix zusammen …</div>';
+  try {
+    const d = await api('/api/streaming/charts/genre-auto/' + encodeURIComponent(g), {}, 25000);
+    const rows = (d.tracks || []).map((t) => ({ pos: t.pos, title: t.name || t.title, artist: t.artist, album: t.album || '', uri: t.uri, path: t.path, cover: t.cover || null, duration: t.duration, len: t.duration ? fmtT(t.duration) : '' }));
+    const loc0 = rows.filter((t) => t.path);
+    host.innerHTML = '<div class="chipsRow">' + (loc0.length ? '<div class="chip g" data-all="local">▶ Mix abspielen (' + loc0.length + ' · lokal)</div>' : '') + '<span class="muted" style="align-self:center">' + esc(d.title || g + '-Mix') + '</span></div><div id="mix-list"></div>';
+    paintTable($('#mix-list'), rows, { cols: '#|Titel|Interpret|Status', empty: 'Keine Titel.' });
+    const allChip = host.querySelector('[data-all]');
+    if (allChip) allChip.addEventListener('click', async () => {
+      try {
+        state.posStart = 0;
+        await POST('/api/local/play-file', { path: loc0[0].path, title: loc0[0].title, queue: loc0.map(qEntry), queueIndex: 0 }, 20000);
+        toast('▶ ' + loc0[0].title + ' — ' + (loc0.length - 1) + ' weitere (lokal)', 'ok');
+        setTimeout(playerPoll, 700);
+      } catch (e) { toast(e.message, 'err'); }
+    });
+  } catch (e) { host.innerHTML = '<div class="muted" style="padding:6px 16px 16px">' + esc(e.message) + '</div>'; }
+}
+
 /* ───────── CHARTS & AUTOMATIK ───────── */
 const KNOWN_PL = {
   'top50-de': { uri: 'spotify:playlist:37i9dQZF1DX0XUsuxWHRQd', label: 'Top 50 – Deutschland' },
@@ -405,8 +433,9 @@ const KNOWN_PL = {
 const GENRES = ['pop', 'rock', 'schlager', 'hip-hop', 'techno', 'oldies', 'jazz', 'metal', 'dance'];
 function paintCharts() {
   const chips = $('#chart-chips');
+  if (state.chartSel.startsWith('genre:')) state.chartSel = 'week-de';   // Genre-Mixe ab jetzt: Bibliothek → Playlisten
   if (!chips.dataset.built) {
-    chips.innerHTML = [['week-de', 'Weekly Singles DE'], ['week-global', 'Weekly Global'], ['pl-top50', '▶ Top 50 – DE'], ['pl-viral', '▶ Viral 50 – Global'], ['albweek', 'Album-Chart DE'], ...GENRES.map((g) => ['genre:' + g, g[0].toUpperCase() + g.slice(1) + '-Mix'])]
+    chips.innerHTML = [['week-de', 'Weekly Singles DE'], ['week-global', 'Weekly Global'], ['pl-top50', '▶ Top 50 – DE'], ['pl-viral', '▶ Viral 50 – Global'], ['albweek', 'Album-Chart DE']]
       .map(([k, l]) => '<div class="chip" data-ck="' + k + '">' + l + '</div>').join('');
     chips.dataset.built = '1';
     chips.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { state.chartSel = c.dataset.ck; paintCharts(); }));
@@ -426,7 +455,6 @@ function paintCharts() {
   const route = sel === 'week-de' ? '/api/streaming/charts-songs-week?country=de'
     : sel === 'week-global' ? '/api/streaming/charts-songs-week?country=global'
     : sel === 'albweek' ? '/api/streaming/charts-albums-week?country=de'
-    : sel.startsWith('genre:') ? '/api/streaming/charts/genre-auto/' + encodeURIComponent(sel.slice(6))
     : null;
   api(route, {}, 60000).then((d) => {
     if (sel === 'albweek') {

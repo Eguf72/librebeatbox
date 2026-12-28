@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.3] — 28.12.2026
+
+### Changed
+- **Genre-Mixe umgezogen**: weg aus „Charts & Automatik" (Streaming-Sektion) — jetzt unter **Bibliothek → Playlisten** als eigene „Genre-Welle"-Sektion (Chips Pop/…/Dance, Mix baut sich live aus der Sammlung, ALLES-Knopf, klickbare Zeilen mit Coverspalte); Charts-Ansicht ist damit reine STREAMING-Liste
+
 ## [2.1.2] — 28.12.2026
 
 ### Fixed
