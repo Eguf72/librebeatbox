@@ -238,6 +238,7 @@ if (require.main === module) {
     // ── GOLR-/STATUS-UMFRAGE (Feb-2026-Fallback: die Events liefen nicht zuverlässig) ──
     // 2 s: /status (Position/Play) + /queue (Titel + COVER) — Quellen-Zustand + Events
     let golrLastSig = ''; let golrHadTrack = false;
+    const spQueueWatch = { lastUri: null, holdUntil: 0 };
     const golrPoll = setInterval(() => {
       try {
         const grab = (u2, cb2) => require('http').get(u2, (r2) => {
@@ -281,6 +282,23 @@ if (require.main === module) {
             smx.isPlaying = !pausedNow;
             io.emit('trackPlaying', { track: smx.currentTrack, source: 'spotify' });
             io.emit('spPosition', { position: posMs, duration: durMs });
+            // ── AUTOPLAY-ÜBERNAHME: golr fällt nach einem URI-Einzeldruck in Spotify-Autoplay
+            // („similar"). Wenn wir AUF einem Warteschlangentitelstanden waren und jetzt etwas
+            // FREMDES läuft, übernimmt die Warteschlange: nächster Listen-Titel ──
+            try {
+              const nowUri = tr.uri || qcur.uri || null;
+              if (nowUri && nowUri !== spQueueWatch.lastUri && Date.now() >= spQueueWatch.holdUntil) {
+                const q0 = smx.playQueue || [];
+                const qi0 = Number.isInteger(smx.playQueueIndex) ? smx.playQueueIndex : -1;
+                const qUri = qi0 >= 0 && qi0 < q0.length ? (q0[qi0].uri || '') : '';
+                if (qUri && spQueueWatch.lastUri === qUri && nowUri !== qUri && !q0.some((x) => x.uri === nowUri)) {
+                  console.log('🎵 Autoplay-Abdrift: Warteschlange übernimmt → Titel ' + (qi0 + 2) + '/' + q0.length);
+                  spQueueWatch.holdUntil = Date.now() + 7000;
+                  smx.playFromQueue(1);
+                }
+              }
+              if (nowUri) spQueueWatch.lastUri = nowUri;
+            } catch (e) { /* still */ }
           } catch (e) { /* Formularformen ändern sich — still */ }
           });
         });

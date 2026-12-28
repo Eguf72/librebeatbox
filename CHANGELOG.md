@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Added
 - **Auto-Nachlauf für Alben/Playlists**: sobald ein lokal abgespielter Titel endet, startet automatisch der nächste Eintrag der Server-Warteschlange (Journal: „Auto-Vorlauf: Titel X/N") — Alben laufen damit komplett durch (kiosk wie Web-UI, da zentral im Manager). Listenende stoppt sauber; kein Endlos-Loop
 
+## [2.2.1] — 29.12.2026
+
+### Fixed
+- **Spotify-URI-Listen (Album-Charts) laufen jetzt durch**: golr fiel nach einem URI-Einzeldruck in Spotify-Autoabspielen („similar") — die golr-Beobachtungsschleife erkennt die Abweichung und übernimmt: nächster Titel der Warteschlange (Sperrfrist 7 s, Journal-Zeile)
+- **Album-Chart-Ladeprozess**: Album-GLEICHHEIT vor „enthält" (verwandte Live-Versionen bleiben draußen) — Rückfall auf den weichen Filter nur wenn nichts gleiches gefunden wird
+
 ## [2.1.8] — 28.12.2026
 
 ### Fixed

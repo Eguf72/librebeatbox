@@ -390,7 +390,10 @@ router.get('/charts/album-tracks', async (req, res) => {
     }
     const q = (artist ? ('artist:"' + artist + '" ') : '') + ('album:"' + name + '"');
     const m = await getSpotify().search(q, { type: 'track', limit: 10 });
-    const tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(name.toLowerCase().slice(0, 8))));
+    // Album-GLEICHHEIT vorzuziehen: „enthält WIR“ holt Verwandliches (Live/Remake) in die Liste
+    const n0 = String(name || '').trim().toLowerCase();
+    let tracks = m.filter((t) => t && t.uri && String((t.album || '').trim().toLowerCase()) === n0);
+    if (!tracks.length) tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(n0.slice(0, 8))));
     if (tracks.length) chSet0(ck0, { ts: Date.now(), payload: tracks });
     res.json({ status: 'success', name, artist, tracks });
   } catch (error) { sendErr(res, error); }
