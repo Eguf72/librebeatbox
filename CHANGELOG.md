@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.1] — 28.12.2026
+
+### Fixed
+- Bibliothek-Klicks ab dem zweiten Wiederbetreten einer Kategorie (Geist-Referenz `renderLibList` — die Reiter schienen tot)
+- **Cöver überall in der Bibliothek**: Alben-Kacheln mit echtem Albumcover, Titel-Tabellen mit Cover-Vorschauspalt (Album-Drills), Interpreten mit Initien-Avatar, Playlists/Genres/Jahrzehnte mit Piktogramm-Kacheln · Drill-Zurück-Knopf stabil · Playlisten-Klick läuft (`loadLibPlaylist` sauber verdrahtet)
+
 ## [2.1.0] — 27.12.2026
 
 ### Added
