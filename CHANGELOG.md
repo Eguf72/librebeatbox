@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semver.org/) (MAJOR.MINOR.PATCH).
 
+## [2.1.2] — 28.12.2026
+
+### Fixed
+- Jahrzehnte-Kacheln zeigten „NaNer" — die Route liefert `{name:'1980er', count}`; Zahl wird jetzt robust herausgezogen, Drill-Klick mit numerischem Jahrzehnt
+
 ## [2.1.1] — 28.12.2026
 
 ### Fixed

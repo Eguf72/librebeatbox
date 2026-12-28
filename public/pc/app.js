@@ -330,11 +330,16 @@ function renderLibLevel(mode, d) {
     return;
   }
   if (mode === 'decades') {
-    const ds = (d.decades || []).map((x) => typeof x === 'number' ? x : (x.decade || parseInt(x, 10)));
+    // Route liefert {name:'1980er', count} — Zahl robust herausziehen (früher: NaN → 'NaNer')
+    const ds = (d.decades || []).map((x) => {
+      const name0 = (typeof x === 'object' && x) ? String(x.name || (x.decade !== undefined ? x.decade + 'er' : '')) : String(x || '');
+      const v0 = parseInt(name0, 10) || (typeof x === 'object' && x ? parseInt(String(x.decade || ''), 10) || 0 : 0);
+      return v0 ? { v: v0, count: (typeof x === 'object' && x ? x.count : null) || null } : null;
+    }).filter(Boolean);
     list.outerHTML = '<div class="gridlist" id="lib-list"></div>';
     const el = $('#lib-list');
-    (ds || []).forEach((x) => {
-      el.appendChild(libTile('<div class="gco gph">⏱</div>', x + 'er', 'Jahresgruppe', () => { state.libFilter = { kind: 'decade', val: x }; paintLib(true); }));
+    ds.forEach((r0) => {
+      el.appendChild(libTile('<div class="gco gph">⏱</div>', r0.v + 'er', r0.count ? r0.count + ' Titel' : 'Jahresgruppe', () => { state.libFilter = { kind: 'decade', val: r0.v }; paintLib(true); }));
     });
     if (!ds.length) el.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:8px">Keine Jahrzehnte.</div>';
     return;
