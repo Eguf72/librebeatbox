@@ -17,9 +17,9 @@
 # 🎵 LibreBeatbox — Netzwerk-Music-Player für Raspberry Pi
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-%236DAF5F?logo=node.js)](https://nodejs.org/)  
-[![Version](https://img.shields.io/badge/Version-2.1.0%20(SemVer)-7a47ef)](#-versionierung-semver)  
+[![Version](https://img.shields.io/badge/Version-2.1.5%20(SemVer)-7a47ef)](#-versionierung-semver)  
 [![PC-UI](https://img.shields.io/badge/Weberfl%C3%A4che-Revision%202-2fdc7f)](#-zwei-oberfl%C3%A4chen)  
-[![Raspberry Pi](https://img.shields.io/badge/Raspberry-Pi-3%7C4-%23C51F64?logo=raspberry-pi)](https://www.raspberrypi.com/)  
+[![RaspberryPi](https://img.shields.io/badge/RaspberryPi-3%7C4-%23C51F64?logo=raspberrypi)](https://www.raspberrypi.com/)  
 [![Home Assistant](https://img.shields.io/badge/Home-Assistant-41B883?logo=home-assistant)](https://www.home-assistant.io/)  
 [![License](https://img.shields.io/badge/License-MIT-blue)](#-license)
 
