@@ -233,7 +233,8 @@
     <div class="card"><h3>Spotify einrichten — 3 Schritte (einmalig)</h3>
       <div class="stepb"><b>1 · Zugangsdaten holen</b>
         <p class="muted">Im Spotify-Dashboard eine App öffnen/anlegen und dort als Redirect-URI GENAU diese Zeile eintragen:<br>
-        <code>http://${location.hostname}:3000/api/streaming/spotify/callback</code><br>Dashboard speichern — danach stehen dort <b>Client-ID</b> und <b>Client-Secret</b> bereit.</p>
+        <code>http://127.0.0.1:3000/api/streaming/spotify/callback</code><br>Dashboard speichern — danach stehen dort <b>Client-ID</b> und <b>Client-Secret</b> bereit.</p>
+        <p class="muted">💡 <b>Der Login selbst läuft am DISPLAY:</b> nach Schritt 3 öffnet sich die Spotify-Anmelde-Seite im Display-Browser (dort ist die Box — die Adresse passt automatisch) — einmal durchlaufen, danach erneuert sich die Anmeldung dauerhaft von selbst.</p>
         <div class="row"><button id="btn-dash" class="primary">Spotify-Dashboard öffnen ↗</button></div>
       </div>
       <div class="stepb"><b>2 · Zugangsdaten eintragen</b>
