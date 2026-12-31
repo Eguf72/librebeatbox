@@ -65,6 +65,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 
 ## [2.3.3] — 31.12.2026
 
+### Changed (Spotify-Ansicht aufgeräumt)
+- Status-Karte + klare 3-Schritte-Anleitung: ① Zugangsdaten holen (Spotify-Dashboard-LINK,
+  Redirect-URI zum Kopieren) · ② Client-ID/Secret eintragen · ③ Verbinden
+- Kopplung per Code + Manuelle Vollendung in Zusammenklapp-Zweige (selten nötig)
+
+
+
 ### Changed
 - Spotify-Reiter: die OAuth-Anmeldung + Zugangsdaten (Client-ID/Secret) sind jetzt SICHTBAR
   unmittelbar nach der Einfach-Karte (kein eingeklapptes Fach mehr)

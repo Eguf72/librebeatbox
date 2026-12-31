@@ -226,93 +226,78 @@
     const cred = await api('/api/config/spotify-creds').catch(() => null);
     const sp = await api('/api/streaming').catch(() => null);
     host.innerHTML = `
-    <div class="card"><h3>1. Einfacher Weg — Kopplung per Code (empfohlen)</h3>
-      <div class="kv" id="kv-easy"></div>
-      <div class="row" style="margin-top:10px">
-        <button id="btn-spk-activate" class="primary">Web-Features über den Speaker aktivieren</button>
-        <a id="pair-open" href="https://www.spotify.com/pair/" target="_blank"><button>Code eintragen (spotify.com/pair) ↗</button></a>
-      </div>
-      <p class="muted">Code <b>einmal</b> auf spotify.com/pair eintragen — danach laufen Wiedergabe <b>und</b> alle Web-Features (Charts · Suche · Historie) über den Speaker. <b>Kein Spotify-Anmeldeformular nötig.</b></p>
+    <div class="card"><h3>Status</h3><div class="kv" id="kv-c"></div>
+      <p class="muted" style="margin:8px 0 0">Die Spotify-Anmeldung läuft in der PC-Ansicht vollständig im Browser — einmal einrichten, dauerhaft aktiv.</p>
     </div>
-    <div class="card"><h3>2. Web-Verbindung — Anmeldung</h3>
-      <div class="kv" id="kv-c"></div>
-      <div class="row" style="margin-top:12px">
-        <button id="btn-login" class="primary">Mit Spotify verbinden (Login öffnet hier)</button>
-        <span class="muted">Einmal anmelden — danach ist die Web-Verbindung dauerhaft aktiv (auch über Neustarts).</span>
+
+    <div class="card"><h3>Spotify einrichten — 3 Schritte (einmalig)</h3>
+      <div class="stepb"><b>1 · Zugangsdaten holen</b>
+        <p class="muted">Im Spotify-Dashboard eine App öffnen/anlegen und dort als Redirect-URI GENAU diese Zeile eintragen:<br>
+        <code>http://127.0.0.1:3000/api/streaming/spotify/callback</code><br>Dashboard speichern — danach stehen dort <b>Client-ID</b> und <b>Client-Secret</b> bereit.</p>
+        <div class="row"><button id="btn-dash" class="primary">Spotify-Dashboard öffnen ↗</button></div>
       </div>
-      <div class="kv" id="kv-dev" style="margin-top:10px"></div>
-      <p class="muted" id="bind-hint">Geräteansicht: Spotify-App öffnen → Geräte → «LibreBeatbox Speaker» wählen — danach dauerhaft gebunden.</p>
-    </div>
-    <div class="card"><h3>Spotify-Speaker der Box — Kopplung per Code</h3>
-      <div class="kv" id="kv-spd"></div>
-      <div class="row">
-        <label style="min-width:110px">Geräte-Name</label><input type="text" id="connect-name">
-        <label style="min-width:70px">Bitrate</label>
-        <select id="connect-bitrate">
-          <option value="auto">Auto</option><option value="96">96 kbps</option>
-          <option value="160">160 kbps</option><option value="320">320 kbps</option>
-        </select>
-        <button id="btn-connect-settings" class="primary">Übernehmen</button>
+      <div class="stepb"><b>2 · Zugangsdaten eintragen</b>
+        <div class="row"><label>Client-ID</label><input type="text" id="cred-id" style="flex:1;min-width:220px"></div>
+        <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" style="flex:1;min-width:220px"></div>
+        <div class="row"><button id="cred-save" class="primary">Speichern</button><span class="badge" id="cred-state"></span></div>
       </div>
-      <div class="row" style="align-items:center">
-        <span style="font-size:24px; font-weight:800; letter-spacing:3px" id="connect-code">—</span>
-        <a id="connect-open" href="https://www.spotify.com/pair/" target="_blank"><button class="primary">Bestätigung öffnen (Code ist meist enthalten)</button></a>
-        <button id="btn-connect-restart">Neuen Code erzeugen</button>
+      <div class="stepb"><b>3 · Verbinden</b>
+        <div class="row"><button id="btn-login" class="primary">Mit Spotify verbinden ↗</button><span class="muted">Der Spotify-Login läuft im Browser — einmal durchlaufen, fertig.</span></div>
       </div>
-      <p class="muted" id="connect-hint">PC: spotify.com/pair öffnen, CODE eingeben — EINMALIG. Danach läuft die Box dauerhaft als «LibreBeatbox Speaker».</p>
     </div>
-    <div class="card"><h3>Zugangsdaten (Client-ID / Client-Secret) — gehört zur Anmeldung oben</h3>
-      <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
-      <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
-      <button id="cred-save" class="primary">Speichern</button>
-      <p class="muted" style="margin-top:8px">Quelle: ${(cred && cred.source) || 'none'} · ID ${(cred && cred.masked) || '—'} · Secret ${(cred && cred.secretSet) ? 'gesetzt ✓' : 'fehlt'}</p>
-      <p class="muted"><b>Redirect-URI im Spotify-Dashboard:</b> http://127.0.0.1:3000/api/streaming/spotify/callback</p>
-      <p class="muted"><b>Login am PC abschließen (optional):</b> SSH-Tunnel <code>ssh -N -L 3000:127.0.0.1:3000 oliver@${location.hostname}</code> — dann kommt der Callback direkt an.</p>
-    </div>
-    <div class="card"><h3>Manuelle Vollendung (falls der Callback woanders landet)</h3>
-      <div class="row"><input type="text" id="manual-url" style="flex:1; min-width:240px" placeholder="Vollständige callback-URL (code=…&state=…) einfügen"></div>
-      <button id="manual-go" class="primary">Vollenden</button>
-      <p class="muted" style="margin-top:6px">Nach dem Spotify-„Stimme zu" erscheint eine callback-URL — diese hier einfügen.</p>
-    </div>`;
+
+    <details class="card"><summary style="cursor:pointer;font-weight:700">Alternative: Kopplung per Code (nur Wiedergabe — ohne Web-Listen)</summary>
+      <div style="padding-top:10px">
+        <div class="kv" id="kv-spd"></div>
+        <div class="row">
+          <span style="font-size:20px;font-weight:800;letter-spacing:2px" id="connect-code">—</span>
+          <a id="pair-open" href="https://www.spotify.com/pair/" target="_blank"><button class="primary">Code eintragen (spotify.com/pair) ↗</button></a>
+          <button id="btn-connect-restart">Neuen Code erzeugen</button>
+        </div>
+        <p class="muted" id="connect-hint">Code einmal eintragen — danach läuft Wiedergabe über die Box als «LibreBeatbox Speaker».</p>
+        <div class="row" style="margin-top:8px">
+          <label style="min-width:110px">Geräte-Name</label><input type="text" id="connect-name">
+          <label style="min-width:70px">Bitrate</label>
+          <select id="connect-bitrate"><option value="auto">Auto</option><option value="96">96 kbps</option><option value="160">160 kbps</option><option value="320">320 kbps</option></select>
+          <button id="btn-connect-settings" class="primary">Übernehmen</button>
+        </div>
+      </div>
+    </details>
+    <details class="card"><summary style="cursor:pointer;font-weight:700">Selten nötig: Login manuell vollenden (Callback-URL einfügen)</summary>
+      <div style="padding-top:10px">
+        <div class="row"><input type="text" id="manual-url" style="flex:1;min-width:240px" placeholder="Vollständige callback-URL (code=…&state=…) einfügen"></div>
+        <button id="manual-go" class="primary">Vollenden</button>
+        <p class="muted" style="margin-top:6px">Nur wenn der Login nicht von selbst durchläuft — die callback-URL hier einfügen.</p>
+      </div>
+    </details>`;
+
     kvPaint('kv-c', [
       ['Verbunden', (sp && sp.connected) ? ((sp.user && sp.user.name) || 'ja') : 'nein'],
       ['Premium', (sp && sp.premium) ? 'ja ✓' : 'unbestätigt'],
-      ['Zugangsdaten', (cred && cred.set) ? 'vorhanden' : 'keine'],
+      ['Zugangsdaten', (cred && cred.set) ? 'eingerichtet ✓' : 'fehlen — Schritt 2 ausführen'],
     ]);
+    const cs0 = document.getElementById('cred-state');
+    if (cs0) cs0.textContent = (cred && cred.set) ? 'eingerichtet ✓' : 'offen';
+
+    document.getElementById('btn-dash').onclick = () => { window.open('https://developer.spotify.com/dashboard', '_blank'); };
     document.getElementById('btn-login').onclick = () => { window.location.href = '/api/streaming/spotify/login'; };
     document.getElementById('cred-save').onclick = async () => {
       try {
         await api('/api/config/spotify-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: document.getElementById('cred-id').value.trim(), clientSecret: document.getElementById('cred-secret').value.trim() }) });
-        toast('Gespeichert ✓');
+        toast('Gespeichert ✓ — jetzt Schritt 3: Verbinden');
         renderSpotifySet();
       } catch (e) { toast(e.message, 'err'); }
     };
-    api('/api/streaming/devices', {}, 15000).then((d) => {
-      kvPaint('kv-dev', (d.devices || []).length
-        ? d.devices.map((x) => [x.name, (x.isBox ? '🔊 Box-Gerät' : (x.type || '')) + (x.active ? ' · aktiv' : '')])
-        : [['Geräte', 'keine sichtbar']]);
-      const bh = document.getElementById('bind-hint');
-      if (bh && d.hint) { bh.textContent = d.hint; }
-    }).catch(() => {});
+
     api('/api/config/connect-status', {}, 12000).then((d) => {
-      const ke = document.getElementById('kv-easy');
-      if (ke) kvPaint('kv-easy', [
-        ['Kopplung', d.bound ? 'gebunden ✓' + (d.user ? ' · ' + d.user : '') : (d.needsNewCode ? 'Code abgelaufen — neuen erzeugen ↓' : 'warte auf Code-Eingabe')],
-        ['Web-Features', (sp && sp.connected) ? 'aktiv ✓ (gekoppelt reicht)' : '↗ Knopf „Web-Features aktivieren"'],
+      kvPaint('kv-spd', [
+        ['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'],
+        ['Kopplung', d.bound ? 'gebunden ✓' : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')],
       ]);
-      const bspk = document.getElementById('btn-spk-activate');
-      if (bspk) bspk.onclick = async () => {
-        try {
-          const r = await api('/api/streaming/speaker-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 15000);
-          toast(r.message || 'aktiv ✓', r.status === 'success' ? 'ok' : 'err');
-          renderSpotifySet();
-        } catch (e) { toast(e.message, 'err'); }
-      };
-      kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')], ['Speaker-API', d.apiReachable ? ('erreichbar ✓' + (d.playbackReady ? ' · spiele-bereit' : '')) : 'NICHT erreichbar']]);
       document.getElementById('connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
-      api('/api/config/connect-settings', {}, 8000).then((cs) => {
-        const cn = document.getElementById('connect-name'); if (cn && !cn.value) cn.value = cs.name || '';
-        const cb = document.getElementById('connect-bitrate'); if (cb) cb.value = cs.bitrate || 'auto';
+      api('/api/config/connect-settings', {}, 8000).then((cs2) => {
+        const cn = document.getElementById('connect-name'); if (cn && !cn.value) cn.value = cs2.name || '';
+        const cb = document.getElementById('connect-bitrate'); if (cb) cb.value = cs2.bitrate || 'auto';
       }).catch(() => {});
       document.getElementById('btn-connect-settings').onclick = async () => {
         try {
@@ -321,13 +306,13 @@
         } catch (err) { toast(err.message, 'err'); }
       };
       document.getElementById('btn-connect-restart').classList.toggle('hidden', !!d.bound || !!d.needsInstaller);
-      const openA = document.getElementById('connect-open');
+      const openA = document.getElementById('pair-open');
       if (d.approvalUrl) { openA.setAttribute('href', d.approvalUrl); openA.classList.remove('hidden'); } else { openA.classList.add('hidden'); }
       const hint = document.getElementById('connect-hint');
       if (hint) {
         if (d.needsInstaller) {
           document.getElementById('connect-code').textContent = 'auto';
-          hint.innerHTML = '<button class="primary" id="btn-connect-install" style="padding:12px 18px">⚙ Spotify-Speaker automatisch einrichten</button><p class="muted" style="margin-top:8px">Die Box erledigt das selbst (kurzer Neustart) — danach steht hier der Kopplungscode.</p>';
+          hint.innerHTML = '<button class="primary" id="btn-connect-install" style="padding:12px 18px">⚙ Spotify-Speaker automatisch einrichten</button>';
           const ib = document.getElementById('btn-connect-install');
           if (ib) ib.onclick = async () => {
             ib.disabled = true; ib.textContent = 'installiere — Box startet kurz neu …';
@@ -337,12 +322,12 @@
               n++;
               api('/api/config/connect-status', {}, 10000).then((d2) => {
                 if (d2.service) { clearInterval(t); renderSpotifySet(); toast('Spotify-Connect installiert ✓'); }
-                else if (n > 30) { clearInterval(t); ib.disabled = false; ib.textContent = '⚙ Spotify-Speaker automatisch einrichten'; }
+                else if (n > 30) { clearInterval(t); ib.disabled = false; }
               }).catch(() => {});
             }, 5000);
           };
         } else if (d.serviceDead) {
-          hint.innerHTML = '<b style="color:#c33">Dienst startet nicht</b> — Startgrund:<br><code style="display:block; white-space:pre-wrap; font-size:12px">' + esc(String(d.connectLog || '')) + '</code>';
+          hint.innerHTML = '<b style="color:#c33">Dienst startet nicht — Grund:</b><br><code style="display:block;white-space:pre-wrap;font-size:12px">' + esc(String(d.connectLog || '')).slice(0, 240) + '</code>';
         } else {
           hint.innerHTML = d.hint || '';
         }
@@ -356,14 +341,12 @@
       const url = document.getElementById('manual-url').value.trim();
       const q = url.split('?')[1] || '';
       if (!q) { toast('Bitte die callback-URL mit code=…&state=… einfügen', 'err'); return; }
-      try {
-        await api('/api/streaming/spotify/manual?' + q);
-        toast('Spotify verbunden ✓');
-        renderSpotifySet();
-      } catch (e) { toast(e.message, 'err'); }
+      try { await api('/api/streaming/spotify/manual?' + q); toast('Spotify verbunden ✓'); renderSpotifySet(); }
+      catch (e) { toast(e.message, 'err'); }
     };
   }
 
+  /* ── INFO & UPDATE ── */
   /* ── INFO & UPDATE ── */
   async function renderInfoSet() {
     const host = document.getElementById('set-body');
