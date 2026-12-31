@@ -264,6 +264,31 @@ router.post('/volume', async (req, res) => {
 
 /* ══════════════ CHARTS & AUTOMATISCHES (Punkt 1) ══════════════ */
 const CH_CACHE = new Map();        // key → { ts, payload }
+
+// ── golr-DIRECT-PROXY (localhost-Ziel auf der Box) — Kontextlisten/Suche/Token ohne Web-API-Budget ──
+router.use('/golr', async (req, res) => {
+  try {
+    const r0 = await fetch('http://localhost:3680' + req.url, {
+      method: req.method,
+      headers: { 'Content-Type': 'application/json' },
+      body: (req.method === 'GET') ? undefined : JSON.stringify(req.body || {}),
+    });
+    if (r0.status === 204) return res.json({ status: 'success', empty: true });
+    const t0 = await r0.text();
+    res.status(r0.status).type('json').send(t0 || '{}');
+  } catch (e) { sendErr(res, e); }
+});
+
+// POST /speaker-token — Web-Features über den GEPAAARTEN Speaker aktivieren (der einfache Weg)
+router.post('/speaker-token', async (req, res) => {
+  try {
+    const st = await getSpotify()._maybeSpeakerToken();
+    if (!st) return res.json({ status: 'error', message: 'Speaker nicht gekoppelt — erst den Code auf spotify.com/pair eintragen' });
+    getSpotify()._speakerMode = true;
+    const base = await getSpotify().status();
+    res.json({ status: 'success', speaker: true, connected: !!(base && base.connected), message: 'Web-Features über den Speaker aktiv ✓ — kein Spotify-Login nötig' });
+  } catch (error) { sendErr(res, error); }
+});
 const CH_TTL = 12 * 60 * 60 * 1000;  // 12 Stunden — die Suchbudget-Quelle schützen
 
 /* ── Lokaler NAS-Treffer für Chart-Titel ohne Spotify-URI (Feb-2026-Suchbudget) —

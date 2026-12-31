@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Added
 - **Auto-Nachlauf für Alben/Playlists**: sobald ein lokal abgespielter Titel endet, startet automatisch der nächste Eintrag der Server-Warteschlange (Journal: „Auto-Vorlauf: Titel X/N") — Alben laufen damit komplett durch (kiosk wie Web-UI, da zentral im Manager). Listenende stoppt sauber; kein Endlos-Loop
 
+## [2.3.0] — 31.12.2026
+
+### Added — SPOTIFY-EINFACHWEG (Musik-Assistent-Stil)
+- **Kopplung per Code reicht jetzt für ALLES**: `go-librespot /token` liefert das Spotify-Zugangs-Token der gepaarten Sitzung → Web-API (Charts · Suche · Historie · Alben-Cover) läuft **ohne Spotify-Anmeldeformular** (kein Redirect · kein URL-Paste · keine Zugangsdaten). Aktivierung: Knopf im Spotify-Tab („Web-Features über den Speaker aktivieren")
+- **golr-Direct-Proxy** (`/api/streaming/golr/…`) + interne API-Helfer: `/context/tracks` (Kontextlisten ohne Web-API-Budget) und `/search/*` — Basis für vollständige Album-/Playlist-Listen
+- Einstellungs-Tab: Einfach-Karte oben; die alte OAuth-Anmeldung rückt unter „Erweiterter Weg" (bleibt als Rückfall erhältlich)
+
 ## [2.2.1] — 29.12.2026
 
 ### Fixed

@@ -226,13 +226,24 @@
     const cred = await api('/api/config/spotify-creds').catch(() => null);
     const sp = await api('/api/streaming').catch(() => null);
     host.innerHTML = `
-    <div class="card"><h3>Konto</h3><div class="kv" id="kv-c"></div>
+    <div class="card"><h3>1. Einfacher Weg — Kopplung per Code (empfohlen)</h3>
+      <div class="kv" id="kv-easy"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="btn-spk-activate" class="primary">Web-Features über den Speaker aktivieren</button>
+        <a id="pair-open" href="https://www.spotify.com/pair/" target="_blank"><button>Code eintragen (spotify.com/pair) ↗</button></a>
+      </div>
+      <p class="muted">Code <b>einmal</b> auf spotify.com/pair eintragen — danach laufen Wiedergabe <b>und</b> alle Web-Features (Charts · Suche · Historie) über den Speaker. <b>Kein Spotify-Anmeldeformular nötig.</b></p>
+    </div>
+    <details class="card"><summary style="cursor:pointer;font-weight:700">2. Erweiterter Weg — Spotify-OAuth-Anmeldung (nur falls die Kopplung nicht greift)</summary>
+      <div style="padding-top:10px">
+      <div class="kv" id="kv-c"></div>
       <div class="row" style="margin-top:12px">
         <button id="btn-login" class="primary">Mit Spotify verbinden (Login öffnet hier)</button>
       </div>
       <div class="kv" id="kv-dev" style="margin-top:10px"></div>
       <p class="muted" id="bind-hint">Geräteansicht: Spotify-App öffnen → Geräte → «LibreBeatbox Speaker» wählen — danach dauerhaft gebunden.</p>
-    </div>
+      </div>
+    </details>
     <div class="card"><h3>Spotify-Speaker der Box — Kopplung per Code</h3>
       <div class="kv" id="kv-spd"></div>
       <div class="row">
@@ -285,6 +296,19 @@
       if (bh && d.hint) { bh.textContent = d.hint; }
     }).catch(() => {});
     api('/api/config/connect-status', {}, 12000).then((d) => {
+      const ke = document.getElementById('kv-easy');
+      if (ke) kvPaint('kv-easy', [
+        ['Kopplung', d.bound ? 'gebunden ✓' + (d.user ? ' · ' + d.user : '') : (d.needsNewCode ? 'Code abgelaufen — neuen erzeugen ↓' : 'warte auf Code-Eingabe')],
+        ['Web-Features', (sp && sp.connected) ? 'aktiv ✓ (gekoppelt reicht)' : '↗ Knopf „Web-Features aktivieren"'],
+      ]);
+      const bspk = document.getElementById('btn-spk-activate');
+      if (bspk) bspk.onclick = async () => {
+        try {
+          const r = await api('/api/streaming/speaker-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 15000);
+          toast(r.message || 'aktiv ✓', r.status === 'success' ? 'ok' : 'err');
+          renderSpotifySet();
+        } catch (e) { toast(e.message, 'err'); }
+      };
       kvPaint('kv-spd', [['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'], ['Kopplung', d.bound ? ('gebunden ✓ ' + (d.user || '')) : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')], ['Speaker-API', d.apiReachable ? ('erreichbar ✓' + (d.playbackReady ? ' · spiele-bereit' : '')) : 'NICHT erreichbar']]);
       document.getElementById('connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
       api('/api/config/connect-settings', {}, 8000).then((cs) => {

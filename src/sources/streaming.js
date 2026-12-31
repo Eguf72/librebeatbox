@@ -203,17 +203,25 @@ class StreamingSource extends EventEmitter {
       await this._refreshAccessToken();
     }
 
+        const auth = this.tokens ? ('Bearer ' + this.tokens.access_token) : null;
+    let speakerMode = false;
+    if (!auth) {
+      const st = await this._maybeSpeakerToken();
+      if (!st) throw new Error('Spotify nicht verbunden');
+      speakerMode = true;
+    }
     const res = await fetch(API_BASE + p, {
       method,
       headers: {
-        Authorization: 'Bearer ' + this.tokens.access_token,
+        Authorization: speakerMode ? ('Bearer ' + this._spk) : auth,
         'Content-Type': 'application/json',
       },
       body: body ? JSON.stringify(body) : undefined,
     });
 
-    if (res.status === 401) {          // Token frisch ziehen & 1x wiederholen
-      await this._refreshAccessToken();
+    if (res.status === 401) {          // Token frisch ziehen & 1x wiederholen (Speaker: neues golr-token)
+      if (speakerMode) { this._spk = null; this._spkUntil = 0; }
+      else await this._refreshAccessToken();
       return this._api(p, { method, body, raw });
     }
     if (res.status === 204) return { __status: 204 };
@@ -285,12 +293,58 @@ class StreamingSource extends EventEmitter {
     return base;
   }
 
-  requireConn() {
-    if (!this.tokens) throw new Error('Erst Spotify verbinden (Login)');
+  async requireConn() {
+    if (this.tokens) return;
+    // SPEAKER-FASSUNG (go-librespot gepaart): Web-API läuft mit dem Token des Speakers —
+    // keine Spotify-Anmeldeformulare nötig (der einfache Weg)
+    const st = await this._maybeSpeakerToken();
+    if (!st) throw new Error('Erst Spotify verbinden — Koppeln per Code reicht ✓');
+    this._speakerMode = true;
+  }
+
+  /** Token ÜBER DEN SPEAKER (go-librespot /token): gepaart → Web-API ohne Anmeldeseite */
+  async _maybeSpeakerToken() {
+    if (this._spk && Date.now() < (this._spkUntil || 0)) return this._spk;
+    try {
+      const r = await fetch('http://localhost:3680/token', { method: 'POST', signal: AbortSignal.timeout(5000) });
+      if (r.status === 204) return null;
+      if (!r.ok) return null;
+      const j = await r.json().catch(() => null);
+      if (!j || !j.token) return null;
+      this._spk = j.token;
+      this._spkUntil = Date.now() + 45 * 60000;
+      return j.token;
+    } catch (e) { return null; }
+  }
+
+  /** golr-INTERN-API: Kontextlisten (Alben/Playlists/Artist) OHNE Web-API-Budget */
+  async golrContextTracks(uri, waitMs) {
+    const enc = encodeURIComponent(uri);
+    const get = async () => {
+      try {
+        const r = await fetch('http://localhost:3680/context/tracks?uri=' + enc, { signal: AbortSignal.timeout(6000) });
+        if (r.status === 204 || !r.ok) return null;
+        return await r.json();
+      } catch (e) { return null; }
+    };
+    const t0 = Date.now();
+    let d = await get();
+    while (d && d.ready === false && Date.now() - t0 < (waitMs || 6000)) { await new Promise((r) => setTimeout(r, 700)); d = await get(); }
+    return (d && d.ready) ? d : null;
+  }
+
+  /** golr-SUCHE (interne API, kein Budget) */
+  async golrSearch(params) {
+    const q = new URLSearchParams(params || {}).toString();
+    try {
+      const r = await fetch('http://localhost:3680/search/tracks?' + q, { signal: AbortSignal.timeout(8000) });
+      if (r.status === 204 || !r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
   }
 
   async search(q, { type = 'track', limit = 30 } = {}) {
-    this.requireConn();
+    await this.requireConn();
     // ── Such-DROSSEL: schützt das enge Feb-2026-Suchbudget (429 = Tageslimit!) ──
     const now0 = Date.now();
     if ((this._searchCooldownUntil || 0) > now0) {
@@ -325,7 +379,7 @@ class StreamingSource extends EventEmitter {
   /** CHARTS & AUTOMATISCHES: Spotify-eigene Chartlisten — STABILITY: bekannte Liste-IDs zuerst
    *  (die Top-50-Listen von Spotify sind stabil und öffentlich), Suche nur als Fallback */
   async chartPlaylistId(name) {
-    this.requireConn();
+    await this.requireConn();
     const KNOWN = {
       'Top 50 - Global': '37i9dQZF1DXcBWIGoYBM5M',
       'Top 50 - Deutschland': '37i9dQZF1DX0XUsuxWHRQd',
@@ -357,7 +411,7 @@ class StreamingSource extends EventEmitter {
 
   /** Spotify-Empfehlungen nach Genres (Entdeckungen / Genre-Mix) — Feb-2026-tolerant */
   async recommendations(seedGenres, { limit = 25 } = {}) {
-    this.requireConn();
+    await this.requireConn();
     const seeds = (seedGenres || []).filter(Boolean).slice(0, 4).map((g) => 'seed_genres=' + encodeURIComponent(g)).join('&');
     if (!seeds) throw new Error('Keine Genres für Empfehlungen');
     const data = await this._api(`/recommendations?${seeds}&limit=${Math.min(50, Math.max(1, limit))}`);
@@ -381,7 +435,7 @@ class StreamingSource extends EventEmitter {
 
   /** Album per Name+Artist suchen (Apple-RSS-Chart → Spotify-Titelliste) */
   async albumIdBySearch(name, artist) {
-    this.requireConn();
+    await this.requireConn();
     const q = `${artist ? 'artist:"' + artist + '" ' : ''}album:"${name}"`;
     const data = await this._api(`/search?q=${encodeURIComponent(q)}&type=album&limit=5`);
     const items = (data.albums && data.albums.items) || [];
@@ -391,7 +445,7 @@ class StreamingSource extends EventEmitter {
   }
 
   async myPlaylists() {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api('/me/playlists?limit=50');
     return (data.items || []).map((p) => ({
       id: p.id,
@@ -403,7 +457,7 @@ class StreamingSource extends EventEmitter {
   }
 
   async playlistTracks(id) {
-    this.requireConn();
+    await this.requireConn();
     // Feb-2026: Endpunkte wechseln — VIELE Varianten probieren (items/tracks/Bare-Objekt/Me-Form)
     // und die Fehler (mit Spotify-Antwortkörpern) in die DIAG schieben — damit die Form
     // aus der REALEN Antwort lesbar ist statt geraten
@@ -474,7 +528,7 @@ class StreamingSource extends EventEmitter {
   }
 
   async myLiked(limit = 50) {
-    this.requireConn();
+    await this.requireConn();
     // Spotify: /me/tracks akzeptiert nur limit 1..50 (100 → 'Invalid limit')
     const data = await this._api(`/me/tracks?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).filter((i) => i.track && i.track.uri).map((i) => ({
@@ -486,7 +540,7 @@ class StreamingSource extends EventEmitter {
 
   /** Zuletzt gespielt (needs user-read-recently-played) — dedupliziert, neueste zuerst */
   async recentlyPlayed(limit = 30) {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api('/me/player/recently-played?limit=50');
     const seen = new Set();
     const out = [];
@@ -502,14 +556,14 @@ class StreamingSource extends EventEmitter {
 
   /** Meistgespielte (needs user-top-read) */
   async myTopTracks(limit = 30) {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api(`/me/top/tracks?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).map(_trackMap);
   }
 
   /** Gespeicherte Alben — nach Künstlern (A–Z) sortiert, dann Jahr */
   async mySavedAlbums(limit = 50) {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api(`/me/albums?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).map((v) => {
       const a = v.album || v.item || {};
@@ -529,7 +583,7 @@ class StreamingSource extends EventEmitter {
 
   /** Tracks eines Albums — Feb-2026: Formate variieren (items[].item / items[].track / tracks[]) + Diagnose */
   async albumTracks(id) {
-    this.requireConn();
+    await this.requireConn();
     const eid = encodeURIComponent(id);
     let data = null;
     let lastErr = null;
@@ -564,7 +618,7 @@ class StreamingSource extends EventEmitter {
 
   /** Gespeicherte Hörbücher (Feb 2026: /me/audiobooks bleibt) */
   async myAudiobooks(limit = 50) {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api(`/me/audiobooks?limit=${Math.min(50, Math.max(1, limit))}`);
     return (data.items || []).map((v) => {
       const a = v.audiobook || v.item || {};
@@ -582,7 +636,7 @@ class StreamingSource extends EventEmitter {
 
   /** Kapitel eines Hörbuchs (spotify:chapter URIs → spielbar) — Format wie albumTracks tolerant */
   async audiobookChapters(id) {
-    this.requireConn();
+    await this.requireConn();
     const eid = encodeURIComponent(id);
     let data = null;
     let lastErr = null;
@@ -621,7 +675,7 @@ class StreamingSource extends EventEmitter {
 
   /** Aktuelle Warteschlange (currently_playing + queue) — Feb-2026: golr /player/queue direkt (die Web-API-Formular fehlen) */
   async myQueue() {
-    this.requireConn();
+    await this.requireConn();
     try { return await this._goApi('/player/queue', undefined, 6000); }
     catch (e) { /* Web-API-Fallback */ }
     const data = await this._api('/me/player/queue');
@@ -634,7 +688,7 @@ class StreamingSource extends EventEmitter {
 
   /** Zufallswiedergabe (needs user-modify-playback-state) */
   async shuffle(on) {
-    this.requireConn();
+    await this.requireConn();
     await this._ctrl(`/me/player/shuffle?state=${on ? 'true' : 'false'}`);
     return true;
   }
@@ -666,7 +720,7 @@ class StreamingSource extends EventEmitter {
   }
 
   async devices() {
-    this.requireConn();
+    await this.requireConn();
     const data = await this._api('/me/player/devices');
     return (data.devices || []).map((d) => ({
       id: d.id, name: d.name, type: d.type, active: !!d.is_active, volume: d.volume_percent,
@@ -690,7 +744,7 @@ class StreamingSource extends EventEmitter {
 
   /** Transfer playback to device (null = aktives Gerät) */
   async transfer(deviceId) {
-    this.requireConn();
+    await this.requireConn();
     // Kein lokales Premium-Gate: Spotify hat das product-Feld entfernt (Feb 2026) —
     // Spotify selbst antwortet 403/404, unsere Meldung reicht es 1:1 weiter.
     await this._api('/me/player', {
@@ -766,7 +820,7 @@ class StreamingSource extends EventEmitter {
     /* Box-Speaker nicht erreichbar → Web-API-Kaskade (Stufe 2) */
 
     // Web-API braucht es nur noch für Ausgabe auf ANDERE Geräte
-    this.requireConn();
+    await this.requireConn();
 
     /** Bewährte Muster beispotifyd/Connect-Geräten (Restriction violated umgehen):
      *  A: Direkt-Play mit device_id (Geräte-Sync-Zufall)
@@ -872,7 +926,7 @@ class StreamingSource extends EventEmitter {
       const msn = Math.round(parseInt(p.split('position_ms=')[1], 10) || 0);
       try { await this._goApi('/player/seek', { position: msn }, 5000); return true; } catch (e) {}
     }
-    this.requireConn();
+    await this.requireConn();
     try {
       await this._api(p, { method });
       return true;
