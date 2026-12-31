@@ -32,6 +32,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 - **Spotify-URI-Listen (Album-Charts) laufen jetzt durch**: golr fiel nach einem URI-Einzeldruck in Spotify-Autoabspielen („similar") — die golr-Beobachtungsschleife erkennt die Abweichung und übernimmt: nächster Titel der Warteschlange (Sperrfrist 7 s, Journal-Zeile)
 - **Album-Chart-Ladeprozess**: Album-GLEICHHEIT vor „enthält" (verwandte Live-Versionen bleiben draußen) — Rückfall auf den weichen Filter nur wenn nichts gleiches gefunden wird
 
+## [2.4.0] — 29.12.2026
+
+### Added — die CHARTS laufen über die INTERNE golr-API (kein Web-API-Budget mehr)
+- Die Charts-SUCHE (`/api/streaming/search`) bedient sich ZUERST an der golr-Intern-Suche (pathfinder) — Feb-2026-immun, kein Budget, mit Cover + ALBUM-URI je Ergebnis; die Web-API bleibt nur als Rückfall
+- **Album-Chart-Titellisten** auflösen über interne Suche + `/context/tracks` → die VOLLSTÄNDIGE Titelliste (kein Zehner-Deckel) + „▶ Album abspielen (läuft im Ganzen)"-Knopf (Kontext-Wiedergabe — golr spielt das Album nativ durch, kein Autoplay-Hijack)
+- Album-Play: `POST /api/streaming/play {contextUri}` ✓
+
 ## [2.1.8] — 28.12.2026
 
 ### Fixed

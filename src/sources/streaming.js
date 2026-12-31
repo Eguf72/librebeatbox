@@ -380,6 +380,22 @@ class StreamingSource extends EventEmitter {
 
   async search(q, { type = 'track', limit = 30 } = {}) {
     await this.requireConn();
+    // INTERNE SUCHE zuerst (golr pathfinder — KEIN Web-API-Budget, Feb-2026-immun):
+    try {
+      const g = await this.golrSearch({ q, limit: Math.min(10, Math.max(1, limit)) });
+      if (g && (g.items || []).length) {
+        return g.items.map((it) => ({
+          uri: it.uri,
+          name: it.name,
+          artist: (it.artist_names || []).join(', '),
+          album: it.album_name || '',
+          cover: it.album_cover_url || null,
+          duration: Math.round((it.duration || 0) / 1000),
+          albumUri: it.album_uri || null,
+        }));
+      }
+      if (g) return [];   // definitiv nichts gefunden — die Web-API bleibt aufgespart
+    } catch (e) { /* weiter mit der Web-API */ }
     // ── Such-DROSSEL: schützt das enge Feb-2026-Suchbudget (429 = Tageslimit!) ──
     const now0 = Date.now();
     if ((this._searchCooldownUntil || 0) > now0) {
