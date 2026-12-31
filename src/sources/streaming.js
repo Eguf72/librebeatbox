@@ -258,9 +258,12 @@ class StreamingSource extends EventEmitter {
 
   /* ───── Öffentliche Methoden (Bibliothek) ───── */
   async status() {
+    let spk = null;
+    try { spk = await this._maybeSpeakerToken(); } catch (e) { /* golr aus */ }
     const base = {
-      connected: !!this.tokens,
-      clientIdSet: !!this.clientId,
+      connected: !!(this.tokens || spk),
+      speakerPaired: !!spk,
+      clientIdSet: !!(this.clientId || spk),   // Kopplung zählt als Verbindungsweg (EINFACH-WEG)
       user: this.user,
       premium: !!(this.user && this.user.premium),
       scopes: (this.tokens && this.tokens.scope) || '',

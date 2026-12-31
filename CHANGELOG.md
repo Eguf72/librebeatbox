@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Added
 - **Auto-Nachlauf für Alben/Playlists**: sobald ein lokal abgespielter Titel endet, startet automatisch der nächste Eintrag der Server-Warteschlange (Journal: „Auto-Vorlauf: Titel X/N") — Alben laufen damit komplett durch (kiosk wie Web-UI, da zentral im Manager). Listenende stoppt sauber; kein Endlos-Loop
 
+## [2.3.1] — 31.12.2026
+
+### Fixed
+- „Zugangsdaten fehlen“ am Kiosk-Menu-Eingang — /api/streaming zählt die SPEAKER-Kopplung jetzt als Verbindungsweg (clientIdSet/connected) → der Spotify-Bereich öffnet ohne OAuth, Charts/Suche/Historie laufen über das Speaker-Verfahren
+
 ## [2.3.0] — 31.12.2026
 
 ### Added — SPOTIFY-EINFACHWEG (Musik-Assistent-Stil)
