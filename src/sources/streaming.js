@@ -107,10 +107,28 @@ class StreamingSource extends EventEmitter {
    *  Grund: Spotify erlaubt als Redirect-URIs nur https — AUSSER Loopback (http://127.0.0.1).
    *  Damit läuft der Login am Display automatisch zurück; am PC leert die callback-Seite
    *  → PC-Seite „Manuelle Vollendung" (Adresszeile einfügen) schließt dort ab. */
-  getLoginUrl() {
+  /** Redirect für den AUFRUFENDEN Bildschirm-Kontext: PC → Box-IP:3000, Display → Loopback.
+      Spotify erlaubt Loopback nur mit 127.0.0.1 — die BOX-IP-Norm macht der PC-Login vollautomatisch */
+  redirectForHost(hostHeader) {
+    try {
+      let h = String(hostHeader || '').split(':')[0] || '';
+      if (!h || h === 'localhost') {
+        const ifs = require('os').networkInterfaces();
+        outer: for (const k of Object.keys(ifs)) {
+          for (const a of (ifs[k] || [])) {
+            if (a.family === 'IPv4' && !a.internal) { h = a.address; break outer; }
+          }
+        }
+      }
+      if (!h) h = '127.0.0.1';
+      return 'http://' + h + ':3000/api/streaming/spotify/callback';
+    } catch (e) { return this.redirectUri; }
+  }
+
+  getLoginUrl(redirectOverride) {
     if (!this.clientId) return null;
     const verifier = crypto.randomBytes(48).toString('base64url');
-    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url'), redirectUri: this.redirectUri };
+    this.pkce = { verifier, state: crypto.randomBytes(12).toString('base64url'), redirectUri: redirectOverride || this.redirectUri };
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     // PKCE persistieren (überlebt Service-Restarts zwischen Login-Start und Callback)
     try {

@@ -42,6 +42,14 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Fixed
 - `/api/sources/current-track` gab 500, sobald RADIO die aktive Quelle war (die Radio-Quelle erbt nicht die Basisquelle — die Funktion `getTrackInfo()` ist dort nicht vorhanden; der Manager ruft sie ungeschützt auf). Jetzt: Typ-Schutz + Rückfall auf den gespiegelten Titel (Titel/Interpret des laufenden Senders), Kiosk-Poll ohne Fehler
 
+## [2.3.5] — 31.12.2026
+
+### Fixed
+- LOGIN vom PC ohne Umweg: die Weiterleitung der Anmeldung ist jetzt die VOLLSTÄNDIGE
+  Box-Adresse (http://RECHNERNAME:3000/api/streaming/spotify/callback, aus dem anfragenden
+  Gerät abgeleitet, Anzeige im Spotify-Reiter) — der Callback landet danach überall automatisch
+  auf der Box (kein „Manuelle Vollendung“ mehr nötig) · Anleitungsanzeige mit der echten Adresse
+
 ## [2.1.6] — 28.12.2026
 
 ### Changed

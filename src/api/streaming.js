@@ -50,8 +50,9 @@ router.get('/devices', async (req, res) => {
 router.get('/spotify/login', (req, res) => {
   try {
     const sp = getSpotify();
-    // redirect_uri immer Loopback — am Display automatisch zurück, am PC via „Manuelle Vollendung"
-    const url = sp.getLoginUrl();
+    // Redirect = die VOLLSTÄNDIGE Box-Adresse des anfragenden Geräts (PC → Box-IP:3000, Display → Loopback):
+    // der Callback landet dann überall automatisch auf der Box — kein URL-Kopieren mehr
+    const url = sp.getLoginUrl(process.env.SPOTIFY_REDIRECT_URI ? null : sp.redirectForHost(req.headers.host));
     if (!url) {
       return res.status(503).send(
         '<meta charset="utf-8"><body style="font-family:sans-serif;background:#12121f;color:#eef0f7;display:flex;align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><h2>⚠️ Spotify-Client-ID fehlt</h2><p>Bitte <code>SPOTIFY_CLIENT_ID</code> (und optional <code>SPOTIFY_REDIRECT_URI</code>) in <code>/opt/librebeatbox/.env</code> setzen.</p><p><a style="color:#7a47ef" href="/">← zurück</a></p></div></body>'
