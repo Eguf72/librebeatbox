@@ -438,8 +438,16 @@ async function openAlbumTracks(a) {
   tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">Suche „' + esc(a.name) + '“ …</div>';
   try {
     const t = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(a.name) + '&artist=' + encodeURIComponent(a.artist || ''), {}, 30000);
+    if (t.contextUri) tdiv.insertAdjacentHTML("afterbegin", '<div class="chipsRow"><div class="chip g" data-albplay="' + esc(t.contextUri) + '">▶ Album abspielen (läuft im Ganzen)</div><div class="chip" data-albplaystop="1">⏹</div></div>');
     paintTable(tdiv, (t.tracks || []).map((r) => ({ cov: r.cover || null, title: r.name || r.title, artist: r.artist, album: r.album || '', uri: r.uri, path: r.path, duration: r.duration, len: r.duration ? fmtT(r.duration) : '' })), { cols: '#|Titel|Interpret | Status', thumb: true, empty: 'Keine Treffer (Suchbudget?)' });
   } catch (e) { tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">' + esc(e.message) + '</div>'; }
+  try {
+    const bx = tdiv.querySelector('[data-albplay]');
+    if (bx) bx.addEventListener('click', async () => {
+      try { state.posStart = 0; await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextUri: bx.dataset.albplay, positionMs: 0 }) }, 20000); toast('▶ Album läuft im Ganzen (Kontext-Wiedergabe)', 'ok'); setTimeout(playerPoll, 900); }
+      catch (er) { toast(er.message, 'err'); }
+    });
+  } catch (e2) { /* egal */ }
 }
 function paintCharts() {
   const chips = $('#chart-chips');
