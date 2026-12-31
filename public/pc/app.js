@@ -440,6 +440,7 @@ async function openAlbumTracks(a) {
     const t = await api('/api/streaming/charts/album-tracks?name=' + encodeURIComponent(a.name) + '&artist=' + encodeURIComponent(a.artist || ''), {}, 30000);
     if (t.contextUri) tdiv.insertAdjacentHTML("afterbegin", '<div class="chipsRow"><div class="chip g" data-albplay="' + esc(t.contextUri) + '">▶ Album abspielen (läuft im Ganzen)</div><div class="chip" data-albplaystop="1">⏹</div></div>');
     paintTable(tdiv, (t.tracks || []).map((r) => ({ cov: r.cover || null, title: r.name || r.title, artist: r.artist, album: r.album || '', uri: r.uri, path: r.path, duration: r.duration, len: r.duration ? fmtT(r.duration) : '' })), { cols: '#|Titel|Interpret | Status', thumb: true, empty: 'Keine Treffer (Suchbudget?)' });
+    if (t.contextUri && !tdiv.querySelector('[data-albplay]')) tdiv.insertAdjacentHTML('afterbegin', '<div class="chipsRow"><div class="chip g" data-albplay="' + esc(t.contextUri) + '">▶ Album abspielen (läuft im Ganzen)</div></div>');
   } catch (e) { tdiv.innerHTML = '<div class="muted" style="padding:8px 16px">' + esc(e.message) + '</div>'; }
   try {
     const bx = tdiv.querySelector('[data-albplay]');
