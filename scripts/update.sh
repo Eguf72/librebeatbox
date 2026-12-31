@@ -64,6 +64,8 @@ volume_normalisation: true    # LAUTHEIT-ANGLEICH: Spotify-Tracker auf ein Zielp
 normalisation_method: dynamic
 metadata:
   enabled: true            # Titel der Wiedergabeliste sichtbar
+search:
+  enabled: true            # interne Suche (OHNE Web-API-Budget — Charts/Lookups laufen hierüber)
 audio_backend: alsa
 audio_device: default            # auto: HiFiBerry aktiv → DAC+; sonst Analog/HDMI
 bitrate: 160

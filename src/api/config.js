@@ -223,8 +223,9 @@ router.post('/connect-settings', (req, res) => {
       const cm = c.match(/credentials:\s*\n((?:\s+.+\n?)+)/m);
       if (cm && cm[1].trim()) credBlock = cm[1];
     } catch (e0) {}
-    // metadata.enabled ist Pflicht für golr-Suche/Kontextlisten — zeroconf aus (nur eine Box-Ansagung)
-    c = 'log_level: info\nzeroconf_enabled: false\nmetadata:\n  enabled: true\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\ncredentials:\n' + credBlock;
+    // metadata.enabled + search.enabled: golr-SUCHE/Kontextlisten laufen über die INTERNE API
+    // (kein Web-API-Budget, keine Spotify-Anmeldeformulare) — zeroconf aus (nur eine Box-Ansagung)
+    c = 'log_level: info\nzeroconf_enabled: false\nmetadata:\n  enabled: true\nsearch:\n  enabled: true\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\ncredentials:\n' + credBlock;
     c = c.split('\n').filter((l) => !/^\s*device_name:/.test(l) && !/^\s*bitrate:/.test(l)).join('\n');
     // server.port GARANTIEREN (fehlt er, bindet der Daemon auf einem ZUFALLSPORT → /auth/code + Wiedergabe unerreichbar!)
     if (!/^\s*port:\s*3680\s*$/m.test(c) && /^\s*enabled:\s*true/m.test(c)) {
