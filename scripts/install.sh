@@ -402,6 +402,8 @@ server:
   port: 3680                     # (Achtung: KEIN allow_unauthenticated — sonst startet der Daemon nicht!)
 metadata:
   enabled: true            # Titel der Wiedergabeliste sichtbar
+search:
+  enabled: true            # INTERNE Suche: Charts/Lookups über den Speaker — ohne Webschnittstelle
 volume_normalisation: true    # LAUTHEIT-ANGLEICH: Spotify-Tracker auf ein Zielpegel
 normalisation_method: dynamic
 audio_backend: alsa
