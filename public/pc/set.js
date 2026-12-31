@@ -234,16 +234,15 @@
       </div>
       <p class="muted">Code <b>einmal</b> auf spotify.com/pair eintragen — danach laufen Wiedergabe <b>und</b> alle Web-Features (Charts · Suche · Historie) über den Speaker. <b>Kein Spotify-Anmeldeformular nötig.</b></p>
     </div>
-    <details class="card"><summary style="cursor:pointer;font-weight:700">2. Erweiterter Weg — Spotify-OAuth-Anmeldung (nur falls die Kopplung nicht greift)</summary>
-      <div style="padding-top:10px">
+    <div class="card"><h3>2. Web-Verbindung — Anmeldung</h3>
       <div class="kv" id="kv-c"></div>
       <div class="row" style="margin-top:12px">
         <button id="btn-login" class="primary">Mit Spotify verbinden (Login öffnet hier)</button>
+        <span class="muted">Einmal anmelden — danach ist die Web-Verbindung dauerhaft aktiv (auch über Neustarts).</span>
       </div>
       <div class="kv" id="kv-dev" style="margin-top:10px"></div>
       <p class="muted" id="bind-hint">Geräteansicht: Spotify-App öffnen → Geräte → «LibreBeatbox Speaker» wählen — danach dauerhaft gebunden.</p>
-      </div>
-    </details>
+    </div>
     <div class="card"><h3>Spotify-Speaker der Box — Kopplung per Code</h3>
       <div class="kv" id="kv-spd"></div>
       <div class="row">
@@ -262,7 +261,7 @@
       </div>
       <p class="muted" id="connect-hint">PC: spotify.com/pair öffnen, CODE eingeben — EINMALIG. Danach läuft die Box dauerhaft als «LibreBeatbox Speaker».</p>
     </div>
-    <div class="card"><h3>Zugangsdaten</h3>
+    <div class="card"><h3>Zugangsdaten (Client-ID / Client-Secret) — gehört zur Anmeldung oben</h3>
       <div class="row"><label>Client-ID</label><input type="text" id="cred-id" placeholder="Client-ID"></div>
       <div class="row"><label>Client-Secret</label><input type="password" id="cred-secret" placeholder="Client-Secret"></div>
       <button id="cred-save" class="primary">Speichern</button>
