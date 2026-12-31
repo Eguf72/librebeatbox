@@ -109,6 +109,21 @@ router.get('/spotify/logout', async (req, res) => {
 
 /* ── Bibliothek ── */
 router.get('/playlists', async (req, res) => {
+  // GOLR-Interne Bibliothek ZUERST (Kopplung reicht — kein OAuth noetig)
+  try {
+    const g = await getSpotify().golrLibrary('playlists');
+    const its = ((g && (g.items || g.playlists)) || []);
+    if (its.length) {
+      const pls = its.map((p) => ({
+        id: String(p.uri || p.id || '').replace(/.*:/, '') || '',
+        name: p.name || 'Playlist',
+        tracks: p.track_count || p.tracks || p.length || 0,
+        image: p.cover_url || p.image || p.favicon || null,
+        uri: p.uri || '',
+      }));
+      return res.json({ status: 'success', playlists: pls, source: 'golr' });
+    }
+  } catch (e) { /* Web-API-Rueckfall */ }
   try { res.json({ status: 'success', playlists: await getSpotify().myPlaylists() }); }
   catch (error) { sendErr(res, error); }
 });
@@ -135,6 +150,19 @@ router.get('/top-tracks', async (req, res) => {
 });
 
 router.get('/albums', async (req, res) => {
+  // GOLR-Interne Bibliothek zuerst (Kopplung reicht)
+  try {
+    const g = await getSpotify().golrLibrary('albums');
+    const its = ((g && (g.items || g.albums)) || []);
+    const norm = its.map((a) => ({
+      id: String(a.uri || a.id || '').replace(/.*:/, ''),
+      name: a.name || 'Album',
+      image: a.cover_url || a.image || a.favicon || null,
+      artist: (a.artist_names || [])[0] || a.artist || '',
+      tracks: a.track_count || a.tracks || 0,
+    }));
+    if (norm.length) return res.json({ status: 'success', albums: norm, source: 'golr' });
+  } catch (e) { /* Web-API-Rueckfall */ }
   try { res.json({ status: 'success', albums: await getSpotify().mySavedAlbums() }); }
   catch (error) { sendErr(res, error); }
 });

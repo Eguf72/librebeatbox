@@ -368,6 +368,15 @@ class StreamingSource extends EventEmitter {
     return (d && d.ready) ? d : null;
   }
 
+  /** golr-BIBLIOTHEK: Playlists/Alben des GEPAAARTEN Kontos (interne API, kein OAuth noetig) */
+  async golrLibrary(kind) {
+    try {
+      const r = await fetch('http://localhost:3680/library/' + kind, { signal: AbortSignal.timeout(8000) });
+      if (r.status === 204 || !r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
+  }
+
   /** golr-SUCHE (interne API, kein Budget) */
   async golrSearch(params) {
     const q = new URLSearchParams(params || {}).toString();
