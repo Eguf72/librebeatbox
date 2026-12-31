@@ -129,25 +129,48 @@ router.get('/playlists', async (req, res) => {
 });
 
 router.get('/playlists/:id/tracks', async (req, res) => {
+  // GOLR: Playlist-Inhalt über Kontext (intern)
+  try {
+    const sp = getSpotify();
+    const d = await sp.golrContextTracks('spotify:playlist:' + String(req.params.id).replace(/.*:/, ''), 8000);
+    if (d && (d.tracks || []).some((e) => e.track)) {
+      const tr = d.tracks.filter((e) => e.track).map((e) => {
+        const tk = e.track;
+        return { uri: tk.uri, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, duration: Math.round((tk.duration || 0) / 1000) };
+      });
+      return res.json({ status: 'success', tracks: tr, source: 'golr' });
+    }
+  } catch (e) { /* Webschnittstellen-Rückfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().playlistTracks(req.params.id) }); }
   catch (error) { sendErr(res, error); }
 });
 
 router.get('/liked', async (req, res) => {
+  // GOLR: gelikte Songs = die Sammlung spotify:collection:tracks (intern, keine Webschnittstelle)
+  try {
+    const sp = getSpotify();
+    const d = await sp.golrContextTracks('spotify:collection:tracks', 8000);
+    if (d && (d.tracks || []).some((e) => e.track)) {
+      const tr = d.tracks.filter((e) => e.track).map((e) => {
+        const tk = e.track;
+        return { uri: tk.uri, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, duration: Math.round((tk.duration || 0) / 1000) };
+      });
+      return res.json({ status: 'success', tracks: tr, source: 'golr' });
+    }
+  } catch (e) { /* Webschnittstellen-Rückfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().myLiked() }); }
   catch (error) { sendErr(res, error); }
 });
 
 /* ── Erweiterte Kategorien ── */
 router.get('/recently-played', async (req, res) => {
-  try { res.json({ status: 'success', tracks: await getSpotify().recentlyPlayed() }); }
-  catch (error) { sendErr(res, error); }
+  res.json({ status: 'success', items: [], hint: 'Feb-2026: „Zuletzt gespielt" ist öffentlich nicht mehr lesbar — Charts · Playlists · Alben · Gelikte laufen über die interne Kopplung ✓' });
 });
 
 router.get('/top-tracks', async (req, res) => {
-  try { res.json({ status: 'success', tracks: await getSpotify().myTopTracks() }); }
-  catch (error) { sendErr(res, error); }
+  res.json({ status: 'success', tracks: [], hint: 'Feb-2026: die persönlichen Top-Titel sind öffentlich nicht mehr lesbar — nutze Charts & Automatik ✓' });
 });
+
 
 router.get('/albums', async (req, res) => {
   // GOLR-Interne Bibliothek zuerst (Kopplung reicht)
@@ -172,11 +195,21 @@ router.get('/albums/:id/tracks', async (req, res) => {
   catch (error) { sendErr(res, error); }
 });
 
-router.get('/audiobooks', async (req, res) => {
-  try { res.json({ status: 'success', audiobooks: await getSpotify().myAudiobooks() }); }
-  catch (error) { sendErr(res, error); }
-});
 
+router.get('/audiobooks', async (req, res) => {
+  // GOLR: Hörbücher/Shows über die interne Suche (die Webschnittstellen-/me/audiobooks ist abgeschaltet)
+  try {
+    const q0 = String(req.query.q || 'hoerbuch');
+    const st = await fetch('http://localhost:3680/search/shows?q=' + encodeURIComponent(q0) + '&limit=40', { signal: AbortSignal.timeout(12000) });
+    if (st.ok) {
+      const j = await st.json();
+      const items = (j && j.items) || [];
+      const abs = items.map((b) => ({ name: b.name || '', publisher: b.publisher || '', image: b.image_url || b.favicon || null, uri: b.uri || '', id: b.id || '' }));
+      if (abs.length) return res.json({ status: 'success', audiobooks: abs, source: 'golr' });
+    }
+  } catch (e) { /* Rückfall */ }
+return res.json({ status: "success", audiobooks: [], hint: "Hörbücher: Suchbegriff eingeben (interne Suche)" });
+});
 router.get('/audiobooks/:id/chapters', async (req, res) => {
   try { res.json({ status: 'success', tracks: await getSpotify().audiobookChapters(req.params.id) }); }
   catch (error) { sendErr(res, error); }
