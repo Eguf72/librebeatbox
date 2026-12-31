@@ -926,6 +926,74 @@ router.post('/rotate', (req, res) => {
   });
 });
 
+// GET /api/config/diag-golr — Unit + Config + Verzeichnis EXAKT zeigen (was der Daemon frisst)
+router.get('/diag-golr', (req, res) => {
+  try {
+    const fsx = require('fs'), px = require('path');
+    const dir0 = '/opt/librebeatbox/data/go-librespot';
+    const out = { unit: '', unitFiles: null, config: '', dirFiles: [] };
+    try { out.unit = fsx.readFileSync('/etc/systemd/system/librebeatbox-connect.service', 'utf8'); } catch (e) { out.unit = 'FEHLER: ' + e.message; }
+    try { out.config = fsx.readFileSync(px.join(dir0, 'config.yml'), 'utf8'); } catch (e) { out.config = 'FEHLER: ' + e.message; }
+    try { out.dirFiles = fsx.readdirSync(dir0); } catch (e) { out.dirFiles = ['FEHLER: ' + e.message]; }
+    res.json({ status: 'success', data: out });
+  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
+});
+
+// POST /api/config/diag-golr — Reparatur: Unit + Config sauber, Fremddateien im Konfig-Ordner räumen
+router.post('/diag-golr', (req, res) => {
+  try {
+    const fsx = require('fs'), px = require('path');
+    const dir0 = '/opt/librebeatbox/data/go-librespot';
+    let repaired = [];
+    // ① Unit sauber (keine Inline-Kommentare hinter ExecStart)
+    const unitPath = '/etc/systemd/system/librebeatbox-connect.service';
+    fsx.writeFileSync(unitPath, [
+      '[Unit]',
+      'Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)',
+      'After=network-online.target librebeatbox.service',
+      'Wants=network-online.target',
+      '',
+      '[Service]',
+      'Type=simple',
+      'User=' + ('$(stat -c %U /opt/librebeatbox 2>/dev/null || echo oliver)'),
+      'SupplementaryGroups=audio',
+      'ExecStart=/usr/local/bin/go-librespot --config_dir ' + dir0,
+      'Restart=on-failure',
+      'RestartSec=5',
+      '',
+      '[Install]',
+      'WantedBy=multi-user.target',
+      '',
+    ].join('\n'));
+    repaired.push('unit');
+    // ② config.yml sauber (credentials-Block behalten)
+    let credBlock = '  type: device_auth\n';
+    try {
+      const c0 = fsx.readFileSync(px.join(dir0, 'config.yml'), 'utf8');
+      const cm = c0.match(/credentials:\s*\n((?:\s+.+\n?)+)/m);
+      const keep = cm && cm[1].split('\n').filter((l) => /^\s+[A-Za-z_][\w-]*\s*:/.test(l));
+      if (keep && keep.length) credBlock = keep.join('\n');
+    } catch (e) {}
+    fsx.writeFileSync(px.join(dir0, 'config.yml'), 'log_level: info\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\ncredentials:\n' + credBlock);
+    repaired.push('config');
+    // ③ Fremddateien räumen (alles außer erlaubten)
+    const erlaubt = ['config.yml', 'credentials.json', 'state.json', 'state.json.bak', 'settings.json.bak'];
+    try {
+      for (const f0 of fsx.readdirSync(dir0)) {
+        if (!erlaubt.includes(f0) && f0 !== 'credentials' && f0 !== 'cache') {
+          const p0 = px.join(dir0, f0);
+          try { const tx = fsx.readFileSync(p0, 'utf8').slice(0, 200); } catch (e) { var tx = ''; }
+          fsx.unlinkSync(p0);
+          repaired.push('entfernt: ' + f0 + (typeof tx === 'string' && tx ? ' («' + tx.slice(0, 60) + '»)' : ''));
+        }
+      }
+    } catch (e) { repaired.push('dirs: ' + e.message); }
+    require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 20000 }, (e, so) => {
+      res.json({ status: 'success', repaired, service: String(so || '').trim() });
+    });
+  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
+});
+
 // POST /api/config/system-power — Neu starten / Herunterfahren (via NOPASSWD-Helper)
 router.post('/system-power', (req, res) => {
   const action = (req.body && req.body.action === 'shutdown') ? 'shutdown' : 'reboot';
