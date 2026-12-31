@@ -1,3 +1,6 @@
+# Basispfade HIER OBEN (der Heilblock am Ende braucht sie auf jeden Fall)
+SVC_USER="$(stat -c "%U" /opt/librebeatbox 2>/dev/null || echo oliver)"
+CONNECT_CONF="/opt/librebeatbox/data/go-librespot"
 #!/bin/bash
 # ============================================================================
 #  LibreBeatbox Update-Helper (root, via sudoers): Code + SELBSTHILFE
