@@ -415,9 +415,26 @@ router.get('/charts/album-tracks', async (req, res) => {
     if (c0 && Date.now() - c0.ts < 86400000 && Array.isArray(c0.payload) && c0.payload.length) {
       return res.json({ status: 'success', name, artist, tracks: c0.payload, cached: true });
     }
-    const q = (artist ? ('artist:"' + artist + '" ') : '') + ('album:"' + name + '"');
+    const q = (artist ? (artist + ' ') : '') + ('"' + name + '"');
+    // INTERNE SUCHE → ALBUM-URI → /context/tracks: die VOLLSTÄNDIGE Titelliste (kein Zehner-Deckel)
+    try {
+      const hits = await getSpotify().golrSearch({ q, limit: 5 });
+      const hit0 = ((hits && hits.items) || []).find((x) => x.album_uri) || ((hits && hits.items) || [])[0] || null;
+      if (hit0 && hit0.album_uri) {
+        const ctx = await getSpotify().golrContextTracks(hit0.album_uri, 8000);
+        if (ctx && (ctx.tracks || []).some((e) => e.track)) {
+          const tRows = ctx.tracks.filter((e) => e.track).map((e, i) => {
+            const tk = e.track;
+            return { pos: i + 1, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, uri: tk.uri, path: null, duration: Math.round((tk.duration || 0) / 1000) };
+          });
+          const payload = { status: 'success', name, artist, tracks: tRows, contextUri: hit0.album_uri };
+          chSet0(ck0, { ts: Date.now(), payload });
+          return res.json(payload);
+        }
+      }
+    } catch (gErr) { /* weiter mit dem Such-Weg */ }
     const m = await getSpotify().search(q, { type: 'track', limit: 10 });
-    // Album-GLEICHHEIT vorzuziehen: „enthält WIR“ holt Verwandliches (Live/Remake) in die Liste
+    // Album-GLEICHHEIT vorzuziehen: „enthält WIR“ holt Verwandtes (Live/Remake) in die Liste
     const n0 = String(name || '').trim().toLowerCase();
     let tracks = m.filter((t) => t && t.uri && String((t.album || '').trim().toLowerCase()) === n0);
     if (!tracks.length) tracks = m.filter((t) => t && t.uri && ((t.album || '').toLowerCase().includes(n0.slice(0, 8))));
