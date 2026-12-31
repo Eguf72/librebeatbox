@@ -97,27 +97,6 @@ GOLRUNIT
       fi
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
-# GEPOLSONETE-UNIT heilen: bei JEDEM Lauf sauber neu schreiben (inline-comment-Zwischenfall install.sh) ──
-      cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
-[Unit]
-Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
-After=network-online.target librebeatbox.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=${SVC_USER}
-SupplementaryGroups=audio
-ExecStart=/usr/local/bin/go-librespot --config_dir ${CONNECT_CONF}
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-GOLRUNIT
-      systemctl daemon-reload
-      systemctl restart librebeatbox-connect
-      systemctl restart librebeatbox-connect 2>/dev/null || true
 
       bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
       echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
@@ -143,6 +122,36 @@ if [ -f "$GOLR_CONF_EXIST" ] && ! grep -q '^volume_normalisation' "$GOLR_CONF_EX
 fi
 
 systemctl restart librebeatbox
+
+# ═══════════════════════════════════════════════════════════════════════
+# CONNECT-UNIT GARANTIERT SAUBER (oberste Ebene — die install.sh-Fassung
+# hatte einen Inline-Kommentar HINTER dem ExecStart: systemd übergibt ihn
+# ALS ARGUMENTE — go-librespot las „sonst" als Override → Endlos-Dienstcrash)
+# ═══════════════════════════════════════════════════════════════════════
+if [ -f /usr/local/bin/go-librespot ] && [ -f /etc/systemd/system/librebeatbox-connect.service ]; then
+  if grep -q '#.*sonst' /etc/systemd/system/librebeatbox-connect.service 2>/dev/null; then
+    log "🔧 Connect-Unit heilen (Inline-Kommentar-Gift entfernen)"
+  fi
+  cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
+[Unit]
+Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
+After=network-online.target librebeatbox.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${SVC_USER}
+SupplementaryGroups=audio
+ExecStart=/usr/local/bin/go-librespot --config_dir ${CONNECT_CONF}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+GOLRUNIT
+  systemctl daemon-reload
+  systemctl restart librebeatbox-connect 2>/dev/null || true
+fi
 # ── Anmeldedaten-Schutz: nach allen Neustarts Selbstwiederherstellung falls state.json weg/leer ──
 if [ -f /opt/librebeatbox/scripts/golr-protect.sh ]; then
   bash /opt/librebeatbox/scripts/golr-protect.sh backup    || true
