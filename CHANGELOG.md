@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Added
 - **Auto-Nachlauf für Alben/Playlists**: sobald ein lokal abgespielter Titel endet, startet automatisch der nächste Eintrag der Server-Warteschlange (Journal: „Auto-Vorlauf: Titel X/N") — Alben laufen damit komplett durch (kiosk wie Web-UI, da zentral im Manager). Listenende stoppt sauber; kein Endlos-Loop
 
+## [2.3.2] — 31.12.2026
+
+### Fixed
+- Spotify-Anzeigeflackern im Auszustand: das golr-Token-Verfahren antwortet kurzzeitig 204
+  (keine laufende Spieler-Sitzung) — das LETZTE gueltige Token wird jetzt bestaendig
+  gehalten (data/speaker-token.json, bis 50 min) und status/Wege nutzen es weiter
+
 ## [2.3.1] — 31.12.2026
 
 ### Fixed

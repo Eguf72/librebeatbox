@@ -258,8 +258,9 @@ class StreamingSource extends EventEmitter {
 
   /* ───── Öffentliche Methoden (Bibliothek) ───── */
   async status() {
-    let spk = null;
-    try { spk = await this._maybeSpeakerToken(); } catch (e) { /* golr aus */ }
+    let spk = await this._spkFromDiskSafe();
+    try { const s2 = await this._maybeSpeakerToken(); if (s2) spk = s2; } catch (e) { /* golr aus */ }
+    if (!spk) spk = await this._spkFromDiskSafe();
     const base = {
       connected: !!(this.tokens || spk),
       speakerPaired: !!spk,
@@ -306,6 +307,19 @@ class StreamingSource extends EventEmitter {
   }
 
   /** Token ÜBER DEN SPEAKER (go-librespot /token): gepaart → Web-API ohne Anmeldeseite */
+  /** Rueckfall-Helfer: letztgueltiges Speaker-Token von der Platte */
+  async _spkFromDiskSafe() {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'speaker-token.json'), 'utf8'));
+      if (j && j.token && Date.now() - (j.at || 0) < 50 * 60000) {
+        this._spk = j.token;
+        this._spkUntil = (j.at || 0) + 50 * 60000;
+        return j.token;
+      }
+    } catch (e) { return null; }
+    return null;
+  }
+
   async _maybeSpeakerToken() {
     if (this._spk && Date.now() < (this._spkUntil || 0)) return this._spk;
     try {
