@@ -97,7 +97,28 @@ GOLRUNIT
       fi
       systemctl daemon-reload
       systemctl enable librebeatbox-connect -q 2>/dev/null || true
+# GEPOLSONETE-UNIT heilen: bei JEDEM Lauf sauber neu schreiben (inline-comment-Zwischenfall install.sh) ──
+      cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
+[Unit]
+Description=LibreBeatbox Spotify Connect (go-librespot, LibreBeatbox Speaker)
+After=network-online.target librebeatbox.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${SVC_USER}
+SupplementaryGroups=audio
+ExecStart=/usr/local/bin/go-librespot --config_dir ${CONNECT_CONF}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+GOLRUNIT
+      systemctl daemon-reload
+      systemctl restart librebeatbox-connect
       systemctl restart librebeatbox-connect 2>/dev/null || true
+
       bash /opt/librebeatbox/scripts/golr-protect.sh restore 2>/dev/null || true
       echo "── Spotify-Speaker installiert ✓ (Kopplung: Web-UI → Einstellungen → Spotify)"
     else
