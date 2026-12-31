@@ -63,7 +63,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 ### Changed
 - **Genre-Mixe umgezogen**: weg aus „Charts & Automatik" (Streaming-Sektion) — jetzt unter **Bibliothek → Playlisten** als eigene „Genre-Welle"-Sektion (Chips Pop/…/Dance, Mix baut sich live aus der Sammlung, ALLES-Knopf, klickbare Zeilen mit Coverspalte); Charts-Ansicht ist damit reine STREAMING-Liste
 
-## [2.1.2] — 28.12.2026
+## [2.3.3] — 31.12.2026
+
+### Changed
+- Spotify-Reiter: die OAuth-Anmeldung + Zugangsdaten (Client-ID/Secret) sind jetzt SICHTBAR
+  unmittelbar nach der Einfach-Karte (kein eingeklapptes Fach mehr)
+
+## [2.3.2] — 28.12.2026
 
 ### Fixed
 - Jahrzehnte-Kacheln zeigten „NaNer" — die Route liefert `{name:'1980er', count}`; Zahl wird jetzt robust herausgezogen, Drill-Klick mit numerischem Jahrzehnt
