@@ -220,6 +220,8 @@
   }
 
   /* ── SPOTIFY: Konto · Kopplung · Zugangsdaten · Manuelle Vollendung (ohne Charts — die leben in der Charts-Ansicht) ── */
+  let spConnectTries = 0;
+
   async function renderSpotifySet() {
     const host = document.getElementById('set-body');
     if (!host) return;
@@ -291,9 +293,18 @@
     };
 
     api('/api/config/connect-status', {}, 12000).then((d) => {
+      // ═══ EINDEUTIGE ZUSTANDSMELDUNG — in Übergangsphasen NIE nach Codes fragen ═══
+      let kopplung = '';
+      if (!d.service && !d.serviceDead) kopplung = '⏳ Verbindung wird aufgebaut — der Speaker-Dienst startet gerade (bitte einen Moment, prüft alle 6 s …)';
+      else if (d.service && !d.bound && !d.needsNewCode) kopplung = '⏳ Kopplung bereit — Code wartet auf EINTRAGUNG (einmalig, Knopf unten) …';
+      else if (d.bound) kopplung = 'gebunden ✓ — kein weiterer Schritt (Kopplungscodes nicht mehr nötig)';
+      else kopplung = 'Code abgelaufen — neuen erzeugen ↓';
+      kvPaint('kv-easy', [
+        ['Kopplung/Verbindung', kopplung],
+        ['Web-Features', (sp && sp.connected) ? 'aktiv ✓ (Speaker-Verfahren — Kopplung reicht)' : '↗ Knopf „Web-Features aktivieren"'],
+      ]);
       kvPaint('kv-spd', [
-        ['Dienst', d.service ? 'läuft ✓' : 'NICHT INSTALLIERT'],
-        ['Kopplung', d.bound ? 'gebunden ✓' : (d.needsNewCode ? 'Code abgelaufen' : 'warte auf Code-Eingabe')],
+        ['Dienst', d.service ? 'läuft ✓' : (!d.serviceDead ? '⏳ startet gerade …' : 'nicht erreichbar')],
       ]);
       document.getElementById('connect-code').textContent = d.code || (d.bound ? 'gekoppelt' : '—');
       api('/api/config/connect-settings', {}, 8000).then((cs2) => {
@@ -334,6 +345,12 @@
         }
       }
     }).catch(() => {});
+    try {
+      if ((!d.bound && d.service) || !d.service) {
+        spConnectTries = (window.__spTries || 0) + 1;
+        if (spConnectTries <= 3) setTimeout(() => { try { renderSpotifySet(); } catch (e) {} }, 6000);
+      } else { window.__spTries = 0; }
+    } catch (e) { /* egal */ }
     document.getElementById('btn-connect-restart').onclick = async () => {
       try { await api('/api/config/connect-restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast('Neuer Code …'); renderSpotifySet(); }
       catch (e) { toast(e.message, 'err'); }
