@@ -232,7 +232,7 @@
       <p class="muted" style="margin:8px 0 0">Die Spotify-Anmeldung läuft in der PC-Ansicht vollständig im Browser — einmal einrichten, dauerhaft aktiv.</p>
     </div>
 
-    <div class="card"><h3>Spotify einrichten — 3 Schritte (einmalig)</h3>
+    <div class="card"><h3>2. Web-Verbindung — Verbinden (Charts · Suche · Historie)</h3>
       <div class="stepb"><b>1 · Zugangsdaten holen</b>
         <p class="muted">Im Spotify-Dashboard eine App öffnen/anlegen und dort als Redirect-URI GENAU diese Zeile eintragen:<br>
         <code>http://127.0.0.1:3000/api/streaming/spotify/callback</code><br>Dashboard speichern — danach stehen dort <b>Client-ID</b> und <b>Client-Secret</b> bereit.</p>
@@ -249,7 +249,7 @@
       </div>
     </div>
 
-    <details class="card"><summary style="cursor:pointer;font-weight:700">Alternative: Kopplung per Code (nur Wiedergabe — ohne Web-Listen)</summary>
+    <div class="card"><h3>1. Kopplung — die Box als Spotify-Gerät (nur Wiedergabe)</h3>
       <div style="padding-top:10px">
         <div class="kv" id="kv-spd"></div>
         <div class="row">
@@ -264,8 +264,7 @@
           <select id="connect-bitrate"><option value="auto">Auto</option><option value="96">96 kbps</option><option value="160">160 kbps</option><option value="320">320 kbps</option></select>
           <button id="btn-connect-settings" class="primary">Übernehmen</button>
         </div>
-      </div>
-    </details>
+    </div>
     <details class="card"><summary style="cursor:pointer;font-weight:700">Selten nötig: Login manuell vollenden (Callback-URL einfügen)</summary>
       <div style="padding-top:10px">
         <div class="row"><input type="text" id="manual-url" style="flex:1;min-width:240px" placeholder="Vollständige callback-URL (code=…&state=…) einfügen"></div>
@@ -283,7 +282,7 @@
     if (cs0) cs0.textContent = (cred && cred.set) ? 'eingerichtet ✓' : 'offen';
 
     document.getElementById('btn-dash').onclick = () => { window.open('https://developer.spotify.com/dashboard', '_blank'); };
-    document.getElementById('btn-login').onclick = () => { window.location.href = '/api/streaming/spotify/login'; };
+    document.getElementById('btn-login').onclick = () => { window.open('/api/streaming/spotify/login', '_blank'); };
     document.getElementById('cred-save').onclick = async () => {
       try {
         await api('/api/config/spotify-creds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: document.getElementById('cred-id').value.trim(), clientSecret: document.getElementById('cred-secret').value.trim() }) });
