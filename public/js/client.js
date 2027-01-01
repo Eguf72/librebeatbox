@@ -1486,6 +1486,7 @@
     recent:     { title: 'Zuletzt gespielt' },
     top:        { title: 'Top-Titel' },
     albums:     { title: 'Alben' },
+    artists:    { title: 'Interpreten' },
     audiobooks: { title: 'Hörbücher' },
     queue:      { title: 'Warteschlange' },
     search:     { title: 'Suche' },
@@ -1616,24 +1617,15 @@
     rows.push('<div class="list-hint">Album-Charts (Woche)</div>');
     rows.push('<button class="list-item" data-albweek="de"><div><b>Dienste-Alben-Chart DE (Top 10)</b><div class="muted">Apple „Meistgespielt“</div></div><span class="badge">Liste</span></button>');
     rows.push('<button class="list-item" data-albweek="global"><div><b>Globaler Alben-Chart (Top 10)</b><div class="muted">Apple „Meistgespielt“</div></div><span class="badge">Liste</span></button>');
-    rows.push('<div class="list-hint">Automatisches nach Deinem Geschmack</div>');
-    rows.push('<button class="list-item" data-spdisc="1"><div><b>Entdeckungen</b><div class="muted">Empfehlungen aus Deinen Bibliothek-Genres</div></div><span class="badge">Liste</span></button>');
-    rows.push('<div class="list-hint">Genre-Mix</div>' + SP_GENRES.map((g) =>
-      `<button class="chip" data-genre="${esc(g)}" style="margin:4px">${esc(g[0].toUpperCase() + g.slice(1))}-Mix</button>`).join(''));
+
     rows.push('<div class="list-hint">Historische Charts</div>');
     rows.push('<button class="list-item" data-sp-hist="1"><div><b>Jahres-Charts (Singles)</b><div class="muted">Deutschland · 1955–2026 · Jahr für Jahr</div></div><span class="badge">Liste</span></button>');
-    rows.push('<div class="list-hint">Aus Deiner Sammlung</div>');
-    rows.push('<button class="list-item" data-local-jahre="1"><div><b>Jahre aus der eigenen Sammlung</b><div class="muted">lokal · Jahrzehnten-Ansicht</div></div><span class="badge">lokal</span></button>');
+
     list.innerHTML = rows.join('');
     list.querySelectorAll('[data-chart]').forEach((el) => el.addEventListener('click', () => spOpenChart(el.dataset.chart)));
     list.querySelectorAll('[data-albweek]').forEach((el) => el.addEventListener('click', () => spOpenAlbumWeek(el.dataset.albweek)));
-    const disc = list.querySelector('[data-spdisc]');
-    if (disc) disc.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/discover', 'Entdeckungen'));
-    list.querySelectorAll('[data-genre]').forEach((el) => el.addEventListener('click', () => spOpenRecommend('/api/streaming/charts/genre-auto/' + encodeURIComponent(el.getAttribute('data-genre')), el.getAttribute('data-genre')[0].toUpperCase() + el.getAttribute('data-genre').slice(1) + ' Mix')));
     const hist = list.querySelector('[data-sp-hist]');
     if (hist) hist.addEventListener('click', () => spChartsYears());
-    const jahre = list.querySelector('[data-local-jahre]');
-    if (jahre) jahre.addEventListener('click', () => { showScreen('local'); loadLocalCat('decades'); });
   }
 
   /** Historische Charts: Jahres-Auswahl */
@@ -1752,6 +1744,7 @@
       // Erster Titel + die SERVER-Warteschlange mitgeben → ⏭/⏮ springt in der Liste überall
       await api('/api/streaming/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: first.uri, name: first.name, queue: queueBody, queueIndex: 0 }) });
       toast('▶ ' + (first.name || 'Liste') + ' — ' + (items.length - 1) + ' weitere in der Warteschlange', 'ok');
+      openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify');
     } catch (e) {
       toast(e.message || 'Liste startet nicht', 'err');
     }
@@ -1882,6 +1875,14 @@
               id: a.id, title: a.name, sub1: a.artist + (a.year ? ' · ' + a.year : ''), cover: a.cover, badge: 'Album',
             }, mode)).join('')
           : '<div class="list-hint">Keine Alben gespeichert.</div>';
+      } else if (tab === 'artists') {
+        const data = await api('/api/streaming/artists');
+        const ars = data.artists || [];
+        list.innerHTML = ars.length
+          ? ars.map((a) => spCatRow('artist', 'music', {
+              id: a.id, title: a.name, sub1: a.artist || 'Interpret', cover: a.image, badge: 'Interpret',
+            }, mode)).join('')
+          : '<div class="list-hint">Keine Interpreten gespeichert.</div>';
       } else if (tab === 'audiobooks') {
         const data = await api('/api/streaming/audiobooks');
         const abs = data.audiobooks || [];
@@ -1948,6 +1949,24 @@
       const tracks = data.tracks || [];
       spSetSubInfo({ cover, name, count: tracks.length + (tracks.length === 1 ? ' Titel' : ' Titel') });
       renderSpTracks(tracks);
+      if (tracks.length) spShowSubControls('albums', { uri: tracks[0].uri, contextUri: 'spotify:album:' + id, name });
+    } catch (e) {
+      list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function renderSpArtistTracks(id, name, cover) {
+    state.sp.viewKey = 'artists:track:' + id;
+    spReload = () => renderSpArtistTracks(id, name, cover);
+    spShowSubControls('artists', null);
+    const list = $('#spotify-list');
+    list.innerHTML = '<div class="list-hint">Lade Interpreten…</div>';
+    try {
+      const data = await api('/api/streaming/artists/' + encodeURIComponent(id) + '/tracks', {}, 35000);
+      const tracks = data.tracks || [];
+      spSetSubInfo({ cover, name, count: tracks.length + ' Titel' });
+      renderSpTracks(tracks);
+      if (tracks.length) spShowSubControls('artists', { uri: tracks[0].uri, contextUri: 'spotify:artist:' + id, name });
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
@@ -1964,6 +1983,7 @@
       const tracks = data.tracks || [];
       spSetSubInfo({ cover, name, count: tracks.length + ' Kapitel' });
       renderSpTracks(tracks);
+      if (tracks.length) spShowSubControls('audiobooks', { uri: tracks[0].uri, contextUri: 'spotify:show:' + id, name });
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
@@ -1980,6 +2000,7 @@
       const tracks = data.tracks || [];
       spSetSubInfo({ cover, name, count: tracks.length + ' Titel' });
       renderSpTracks(tracks);
+      if (tracks.length) spShowSubControls('playlists', { uri: tracks[0].uri, contextUri: 'spotify:playlist:' + id, name });
     } catch (e) {
       list.innerHTML = `<div class="list-hint">❌ ${esc(e.message)}</div>`;
     }
@@ -3325,7 +3346,7 @@
         state.isPlaying = true;
         state.playStartAt = Date.now();
         renderTrackUI();
-        // (KEIN openPlayer — wir bleiben in der Spotify-Ansicht)
+        openPlayer(state.screen === 'player' ? state.playerReturn : 'spotify');
         toast((opts.name || 'Kontext') + ' – läuft auf dem Speaker', 'ok');
       } catch (e) {
         toast(e.message || 'Playback fehlgeschlagen', 'err');
@@ -3340,6 +3361,11 @@
     $('#spotify-list').addEventListener('click', (e) => {
       const rowTitle = (el) => (el.querySelector('.li-title') || el.querySelector('.sp-tile-title') || {}).textContent || '';
       const rowCover = (el) => { const im = el.querySelector('img.sp-cover'); return (im && im.src) || null; };
+      const art = e.target.closest('[data-sp-artist]');
+      if (art) {
+        renderSpArtistTracks(art.dataset.spArtist, rowTitle(art), rowCover(art));
+        return;
+      }
       const pl = e.target.closest('[data-sp-playlist]');
       if (pl) {
         renderSpPlaylistTracks(pl.dataset.spPlaylist, rowTitle(pl), rowCover(pl));

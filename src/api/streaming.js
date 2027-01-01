@@ -121,7 +121,8 @@ router.get('/playlists', async (req, res) => {
         image: p.cover_url || p.image || p.favicon || null,
         uri: p.uri || '',
       }));
-      return res.json({ status: 'success', playlists: pls, source: 'golr' });
+      const good = pls.filter((p) => (p.tracks || 0) > 0);
+      return res.json({ status: 'success', playlists: good, source: 'golr' });
     }
   } catch (e) { /* Web-API-Rueckfall */ }
   try { res.json({ status: 'success', playlists: await getSpotify().myPlaylists() }); }
@@ -191,6 +192,19 @@ router.get('/albums', async (req, res) => {
 });
 
 router.get('/albums/:id/tracks', async (req, res) => {
+  // GOLR ERST: die Album-Titelliste enumeriert der Daemon selbst (context/tracks) — ohne Web-Anmeldung
+  try {
+    const sp = getSpotify();
+    const albUri = 'spotify:album:' + String(req.params.id).replace(/.*:/, '');
+    const d = await sp.golrContextTracks(albUri, 30000);
+    if (d && (d.tracks || []).some((e) => e.track)) {
+      const tr = d.tracks.filter((e) => e.track).map((e) => {
+        const tk = e.track;
+        return { uri: tk.uri, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, duration: Math.round((tk.duration || 0) / 1000) };
+      });
+      if (tr.length) return res.json({ status: 'success', tracks: tr, contextUri: albUri, source: 'golr' });
+    }
+  } catch (e) { /* Web-Rückfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().albumTracks(req.params.id) }); }
   catch (error) { sendErr(res, error); }
 });
@@ -260,6 +274,33 @@ router.get('/search', async (req, res) => {
     const limit = Math.min(50, parseInt(req.query.limit, 10) || 30);
     res.json({ status: 'success', tracks: await getSpotify().search(q, { type, limit }) });
   } catch (error) { sendErr(res, error); }
+});
+
+router.get('/artists', async (req, res) => {
+  // GOLR: die Interpreten der Bibliothek (intern, ohne Web-Anmeldung)
+  try {
+    const g = await getSpotify().golrLibrary('artists');
+    const its = ((g && (g.items || g.artists)) || []);
+    const mapped = its.map((x) => ({ id: String(x.uri || x.id || '').replace(/.*:/, ''), name: x.name || '', artist: (x.artist_names || [])[0] || '', image: x.image_url || x.image || null }));
+    if (mapped.length) return res.json({ status: 'success', artists: mapped, source: 'golr' });
+  } catch (e) { /* Rückfall */ }
+  return res.json({ status: 'success', artists: [], hint: 'Interpreten: die interne Bibliothek listet sie — beim ersten Aufruf baut sie sich auf' });
+});
+router.get('/artists/:id/tracks', async (req, res) => {
+  // GOLR: die Titel des Interpreten über den Artist-Kontext (intern)
+  try {
+    const sp = getSpotify();
+    const artUri = 'spotify:artist:' + String(req.params.id).replace(/.*:/, '');
+    const d = await sp.golrContextTracks(artUri, 30000);
+    if (d && (d.tracks || []).some((e) => e.track)) {
+      const tr = d.tracks.filter((e) => e.track).map((e) => {
+        const tk = e.track;
+        return { uri: tk.uri, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, duration: Math.round((tk.duration || 0) / 1000) };
+      });
+      if (tr.length) return res.json({ status: 'success', tracks: tr, contextUri: artUri, source: 'golr' });
+    }
+  } catch (e) { /* kein Web-Rückfall nötig */ }
+  return res.json({ status: 'success', tracks: [], hint: 'Titel des Interpreten werden aufgebaut — erneut antippen' });
 });
 
 /* ── Playback-Steuerung ── */

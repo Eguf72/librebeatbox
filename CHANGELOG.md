@@ -69,6 +69,19 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.12] — 01.01.2027
+
+### Added/Fixed — die 6 Punkte der Neuinstallation
+- **②Album-Titel**: Bibliotheksalben enumerieren intern (context/tracks, 30 s) — keine leere
+  Titelliste mehr ohne Web-Anmeldung
+- **③PLAY in die Player-Ansicht**: Kontext-Play (Album/Interpret/Hörbuch/Playlist) öffnet
+  jetzt die Player-Ansicht; Album/Kapitel/Playlist-Unteransichten haben einen PLAY-Knopf
+- **⑤Charts & Automatik = reine Streaming-Sektion**: die lokalen Einträge (Entdeckungen ·
+  Genre-Mix · Aus Deiner Sammlung) sind raus; leere Playlists (0 Titel) filtert die Bibliothek
+- **⑥Interpreten**: eigene Kachel + Unteransicht (Interna: /library/artists + Artist-Kontext)
+- **Kiosk-Cache**: client.js/icons.js laden mit Versions-Parameter (`?v=2.4.12`) — alte
+  Fassungen im Display-Browser sind damit ausgeschlossen
+
 ## [2.4.11] — 01.01.2027
 
 ### Added
