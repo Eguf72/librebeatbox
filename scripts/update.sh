@@ -54,7 +54,7 @@ if [ "$NEED_GOLR" -eq 1 ]; then
 log_level: info
 device_name: "LibreBeatbox Speaker"
 device_type: speaker
-zeroconf_enabled: false
+zeroconf_enabled: true            # Die Spotify-App findet die Box selbst im Netz — sitzung dauert ueber Neustarts
 credentials:
   type: device_auth              # Kopplung via spotify.com/pair (Code in der Web-UI)
 server:
