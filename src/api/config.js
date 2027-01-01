@@ -116,13 +116,22 @@ router.get('/connect-status', async (req, res) => {
   try { service = require('child_process').execSync('systemctl is-active librebeatbox-connect', { timeout: 3000, encoding: 'utf8' }).trim() === 'active'; } catch (e) {}
   const binaryInstalled = fs.existsSync('/usr/local/bin/go-librespot');
   const unitInstalled = fs.existsSync('/etc/systemd/system/librebeatbox-connect.service');
-  let bound = false, user = '';
+  let bound = false, user = '', stateDiag = null;
   try {
     const st = JSON.parse(fs.readFileSync(GOLR_STATE(), 'utf8'));
-    const cr = st.credentials;
-    const crOk = cr && (typeof cr === 'string' ? String(cr).trim().length > 0 : Object.keys(cr).length > 0);
-    bound = !!(crOk || st.username || st.userId);   // ein LEERES credentials-Objekt zählt NICHT als gebunden
-    user = st.username || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
+    const cr = st.credentials || null;
+    const crString = typeof cr === 'string' && String(cr).trim().length > 0;
+    const crUsername = !!(cr && typeof cr === 'object' && cr.username && String(cr.username).trim());
+    stateDiag = {
+      stateKeys: Object.keys(st),
+      usernameSet: !!String(st.username || '').trim(),
+      userIdSet: !!(st.userId && String(st.userId).trim()),
+      credType: (cr && cr.type) || (crString ? 'string' : (cr ? 'object' : null)),
+      credUsernameSet: crUsername,
+    };
+    // ANONYME Geräte-Zertifikate (der golr-Dienst speichert sie bereits für den Code-Login) zählen NICHT als gebunden:
+    bound = !!(String(st.username || '').trim() || (st.userId && String(st.userId).trim()) || crString || crUsername);
+    user = String(st.username || '').trim() || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
   } catch (e) { /* noch nicht gekoppelt */ }
   // Speaker-API erreichbar? (GET / → playback_ready) — der entscheidende Blick
   let apiReachable = false;
@@ -177,6 +186,7 @@ router.get('/connect-status', async (req, res) => {
     serviceDead,
     needsNewCode,
     apiReachable,
+    stateDiag,
     playbackReady: !!(apiRoot && apiRoot.playback_ready),
     connectLog,
     pairingUrl: 'https://www.spotify.com/pair/',

@@ -69,6 +69,14 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.9] — 01.01.2027
+
+### Fixed
+- Kopplungs-Erkennung V2: der golr-Dienst speichert bereits beim Code-Erstellen ANONYME
+  Geräte-Zertifikate in der state.json — die zählten weiterhin als «gebunden». Jetzt gilt
+  nur noch eine echte Anmeldung (Username/UserID/Login-Credential) als gebunden ·
+  connect-status liefert `stateDiag` (Profil-Lage) für die Fernmessung
+
 ## [2.4.8] — 01.01.2027
 
 ### Fixed
