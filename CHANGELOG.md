@@ -53,6 +53,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   den Connect-Dienst einmalig neu (Sperrfrist 3 min) — die gespeicherte Anmeldung kommt automatisch
   zurueck. Wiedergabe/Listenzugriff ohne Nutzeraktion nach jedem Neustart.
 
+## [2.4.3] — 01.01.2027
+
+### Changed
+- Spotify-Reiter umgebaut: **1. Kopplung** (sichtbar: Status · Code · pair-Knopf · Name/Bitrate)
+  **→ 2. Web-Verbindung** (Mit-Spotify-verbinden in NEUEM TAB + Zugangsdaten-Eingabe) — der
+  OAuth-Login läuft jetzt in einem eigenen Browsertab und blockiert die Ansicht nicht mehr
+
 ## [2.1.8] — 28.12.2026
 
 ### Fixed
