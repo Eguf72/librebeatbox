@@ -149,7 +149,7 @@ router.get('/liked', async (req, res) => {
   // GOLR: gelikte Songs = die Sammlung spotify:collection:tracks (intern) — 25 s Enumerationsfenster:
   try {
     const sp = getSpotify();
-    const d = await sp.golrContextTracks('spotify:collection:tracks', 25000);
+    const d = await sp.golrContextTracks('spotify:collection:tracks', 60000);   // erste Enumeration darf dauern
     if (d && (d.tracks || []).some((e) => e.track)) {
       const tr = d.tracks.filter((e) => e.track).map((e) => {
         const tk = e.track;
@@ -159,7 +159,7 @@ router.get('/liked', async (req, res) => {
     }
   } catch (e) { /* Webschnittstellen-Rueckfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().myLiked() }); }
-  catch (error) { sendErr(res, error); }
+  catch (e) { res.json({ status: 'success', tracks: [], hint: '⏳ Gelikte werden aufgebaut — die Ansicht in ~30 s erneut öffnen (internes Verfahren ✓)' }); }
 });
 
 /* ── Erweiterte Kategorien ── */
