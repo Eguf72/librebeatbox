@@ -394,7 +394,7 @@ if [ "${CONNECT_ENABLED:-1}" -eq 1 ]; then
 log_level: info
 device_name: "LibreBeatbox Speaker"
 device_type: speaker
-zeroconf_enabled: false
+zeroconf_enabled: true           # Spotify-App findet die Box selbst im Netz — Sitzung läuft über Neustarts
 credentials:
   type: device_auth              # Spotify zeigt einen Code → spotify.com/pair (UI zeigt ihn an)
 server:
