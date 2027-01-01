@@ -238,6 +238,8 @@ if (require.main === module) {
     // ── GOLR-/STATUS-UMFRAGE (Feb-2026-Fallback: die Events liefen nicht zuverlässig) ──
     // 2 s: /status (Position/Play) + /queue (Titel + COVER) — Quellen-Zustand + Events
     let golrLastSig = ''; let golrHadTrack = false;
+    let spSessMiss = 0;
+    let spReconnectUntil = 0;
     const spQueueWatch = { lastUri: null, holdUntil: 0 };
     const golrPoll = setInterval(() => {
       try {
@@ -265,6 +267,24 @@ if (require.main === module) {
             golrLastSig = sig;
             try { console.log('🎧 golr: ' + name.slice(0, 40) + ' · Cover: ' + (cover || 'KEINS').slice(0, 40) + ' · pos ' + posMs); } catch (eL) {}
             let smx; try { smx = require('./sources/sources').getInstance(); } catch (e) { return; }
+            // ── SITZUNGS-WAeCHTER: die golr-Anmeldung kann nach Box-Neustarts abfallen
+            // (Status: username leer) → einmalig Connect-Neustart → die Daemon-Anmeldung
+            // kommt aus den gespeicherten Anmelde-Daten automatisch zurueck ──
+            try {
+              const sessLost = (j.username === undefined || j.username === null || j.username === '');
+              if (sessLost && golrHadTrack === false) {
+                spSessMiss = spSessMiss + 1;
+              } else {
+                spSessMiss = 0;
+              }
+              if (sessLost && spSessMiss >= 4 && Date.now() > spReconnectUntil) {
+                spReconnectUntil = Date.now() + 180000;
+                console.log('🔌 golr-Sitzung weg (kein username) — Connect-Dienst neu starten, damit die gespeicherte Anmeldung anspringt');
+                require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 20000 }, (e2, so2) => {
+                  console.log('🔌 Connect-Neustart: ' + String(so2 || (e2 ? e2.message : '')).slice(0, 100));
+                });
+              }
+            } catch (eW) { /* Watcher nie zum Abbruch bringen */ }
             if (!name) {
               if (golrHadTrack) {
                 golrHadTrack = false;

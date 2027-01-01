@@ -45,6 +45,14 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 - SPOTIFY-ANZEIGE eindeutig: Übergangsphasen zeigen „Verbindung wird aufgebaut — bitte einen Moment“
   (Auto-Neuansicht alle 6 s bis 3×) statt Code-Aufforderungen · gebunden = „kein weiterer Schritt nötig“
 
+## [2.4.2] — 01.01.2027
+
+### Fixed
+- **Nach Box-Neustarten fiel die Speaker-Anmeldung ab** (golr-Sitzung weg → beide Oberflaechen
+  meldeten „Spotify nicht verbunden“). Der golr-Beobachter erkennt die leere Sitzung und startet
+  den Connect-Dienst einmalig neu (Sperrfrist 3 min) — die gespeicherte Anmeldung kommt automatisch
+  zurueck. Wiedergabe/Listenzugriff ohne Nutzeraktion nach jedem Neustart.
+
 ## [2.1.8] — 28.12.2026
 
 ### Fixed

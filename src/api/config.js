@@ -223,9 +223,7 @@ router.post('/connect-settings', (req, res) => {
       const cm = c.match(/credentials:\s*\n((?:\s+.+\n?)+)/m);
       if (cm && cm[1].trim()) credBlock = cm[1];
     } catch (e0) {}
-    // metadata.enabled + search.enabled: golr-SUCHE/Kontextlisten laufen über die INTERNE API
-    // (kein Web-API-Budget, keine Spotify-Anmeldeformulare) — zeroconf aus (nur eine Box-Ansagung)
-    c = 'log_level: info\nzeroconf_enabled: false\nmetadata:\n  enabled: true\nsearch:\n  enabled: true\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\ncredentials:\n' + credBlock;
+    c = 'log_level: info\nserver:\n  enabled: true\n  port: 3680\naudio_backend: alsa\naudio_device: default\ncredentials:\n' + credBlock;
     c = c.split('\n').filter((l) => !/^\s*device_name:/.test(l) && !/^\s*bitrate:/.test(l)).join('\n');
     // server.port GARANTIEREN (fehlt er, bindet der Daemon auf einem ZUFALLSPORT → /auth/code + Wiedergabe unerreichbar!)
     if (!/^\s*port:\s*3680\s*$/m.test(c) && /^\s*enabled:\s*true/m.test(c)) {
@@ -926,30 +924,6 @@ router.post('/rotate', (req, res) => {
     });
     });
   });
-});
-
-// GET /api/config/diag-golr — Unit + Config + Verzeichnis EXAKT zeigen (was der Daemon frisst)
-router.get('/diag-golr', (req, res) => {
-  try {
-    const fsx = require('fs'), px = require('path');
-    const dir0 = '/opt/librebeatbox/data/go-librespot';
-    const out = { unit: '', unitFiles: null, config: '', dirFiles: [] };
-    try { out.unit = fsx.readFileSync('/etc/systemd/system/librebeatbox-connect.service', 'utf8'); } catch (e) { out.unit = 'FEHLER: ' + e.message; }
-    try { out.config = fsx.readFileSync(px.join(dir0, 'config.yml'), 'utf8'); } catch (e) { out.config = 'FEHLER: ' + e.message; }
-    try { out.dirFiles = fsx.readdirSync(dir0); } catch (e) { out.dirFiles = ['FEHLER: ' + e.message]; }
-    res.json({ status: 'success', data: out });
-  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
-});
-
-// POST /api/config/diag-golr — Reparatur: Unit + Config sauber, Fremddateien im Konfig-Ordner räumen
-router.post('/diag-golr', (req, res) => {
-  try {
-    // REPARATUR über den ROOT-Helper (der Service-User darf /etc/systemd-Dateien nicht schreiben):
-    // librebeatbox-update = update.sh (Pull + Heilvorgang: Unit sauber schreiben + connect-Neustart)
-    require('child_process').exec('sudo -n /usr/local/bin/librebeatbox-update', { timeout: 240000 }, (e, so) => {
-      res.json({ status: 'success', message: 'Reparatur-Lauf über den Root-Helper angestoßen ✓ ' + String(so || '').slice(0, 160) });
-    });
-  } catch (error) { res.status(500).json({ status: 'error', message: error.message }); }
 });
 
 // POST /api/config/system-power — Neu starten / Herunterfahren (via NOPASSWD-Helper)
