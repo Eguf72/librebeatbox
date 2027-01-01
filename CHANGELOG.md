@@ -69,6 +69,12 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.13] — 01.01.2027
+
+### Fixed
+- Hörbuch-Favoriten zweigleisig: `/me/audiobooks` bleibt erste Quelle, Fallback `/me/shows`
+  (viele gespeicherte Hörbücher liegen als Show-Typ); Ferndiagnose-Zähler (`dbg`) in der Route
+
 ## [2.4.12] — 01.01.2027
 
 ### Added/Fixed — die 6 Punkte der Neuinstallation

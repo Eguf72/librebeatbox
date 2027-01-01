@@ -213,13 +213,25 @@ router.get('/albums/:id/tracks', async (req, res) => {
 router.get('/audiobooks', async (req, res) => {
   const items = [];
   let favSource = null, needLogin = false;
-  // ① FAVORITEN (gespeicherte Hörbücher des Kontos) — Web-Anmeldung nötig, wenn bereits vorhanden:
+  const dbg = { audiobooks: 0, shows: 0 };
+  // ① FAVORITEN (gespeicherte Hörbücher ODER Show-Typen des Kontos):
   try {
-    const favs = await getSpotify().myAudiobooks(50);
+    let favs = [];
+    try {
+      favs = await getSpotify().myAudiobooks(50);
+      dbg.audiobooks = (favs || []).length;
+      if (dbg.audiobooks) favSource = 'web-favoriten';
+    } catch (e0) { dbg.audiobooks = 'ERR ' + String((e0 && e0.message) || e0).slice(0, 60); }
+    if (!dbg.audiobooks) {
+      try {
+        const sh = await getSpotify().myShows(50);
+        dbg.shows = (sh || []).length;
+        if (dbg.shows) { favSource = 'web-favoriten-shows'; favs = sh; }
+      } catch (e1) { dbg.shows = 'ERR ' + String((e1 && e1.message) || e1).slice(0, 60); }
+    }
     for (const a of favs || []) {
       items.push({ name: a.name || '', publisher: a.album || '', artist: a.artist || '', image: a.cover || null, uri: a.uri || '', id: String(a.id || a.uri || '').replace(/.*:/, ''), favorite: true });
     }
-    if (items.length) favSource = 'web-favoriten';
   } catch (e) { needLogin = true; }
   // ② INTERNE SUCHE (golr — immer da, ohne Web-Anmeldung):
   try {
@@ -237,7 +249,7 @@ router.get('/audiobooks', async (req, res) => {
   let hint = null;
   if (!items.length) hint = 'Hörbücher: Suchbegriff in der Ansicht eingeben (interne Suche ✓)';
   if (needLogin) hint = (hint ? hint + ' · ' : '') + 'Deine Favoriten erscheinen oben, sobald die Web-Anmeldung einmal durchgelaufen ist (⚙ Spotify → „Mit Spotify verbinden")';
-  res.json({ status: 'success', audiobooks: items, source: favSource ? favSource + '+golr' : 'golr-suche', hint });
+  res.json({ status: 'success', audiobooks: items, source: favSource ? favSource + '+golr' : 'golr-suche', dbg, hint });
 });
 router.get('/audiobooks/:id/chapters', async (req, res) => {
   // GOLR ERST: die Kapitel enumeriert die interne Fassung (context/tracks) — ohne Web-Anmeldung

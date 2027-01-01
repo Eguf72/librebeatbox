@@ -695,6 +695,23 @@ class StreamingSource extends EventEmitter {
     }).filter((a) => a.id);
   }
 
+  /** Gespeicherte Shows/Podcasts (viele Hörbücher liegen als Show-Typ in der Bibliothek) */
+  async myShows(limit = 50) {
+    await this.requireConn();
+    const data = await this._api(`/me/shows?limit=${Math.min(50, Math.max(1, limit))}`);
+    return (data.items || []).map((v) => {
+      const a = v.show || v.item || {};
+      return {
+        id: a.id,
+        name: a.name || '',
+        artist: (a.publisher || ''),
+        album: (a.publisher || ''),
+        uri: a.uri || ('spotify:show:' + a.id),
+        cover: (a.images && a.images[0] && a.images[0].url) || null,
+      };
+    }).filter((a) => a.id);
+  }
+
   /** Kapitel eines Hörbuchs (spotify:chapter URIs → spielbar) — Format wie albumTracks tolerant */
   async audiobookChapters(id) {
     await this.requireConn();

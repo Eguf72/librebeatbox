@@ -1,6 +1,6 @@
 {
   "name": "librebeatbox",
-  "version": "2.4.12",
+  "version": "2.4.13",
   "description": "High-quality music player for Raspberry Pi with Spotify, Internet Radio, and Home Assistant integration",
   "main": "src/index.js",
   "scripts": {
