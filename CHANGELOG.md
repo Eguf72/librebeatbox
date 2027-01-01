@@ -75,7 +75,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 - Gelikte: Enumerationsfenster 25 s → 60 s (die Sammlung enumeriert beim ersten Öffnen länger) ·
   höfliche Aufbau-Meldung im Auszustand statt des „nicht verbunden“-Fehlers
 
-## [2.1.8]## [2.1.8] — 28.12.2026## [2.1.8] — 28.12.2026
+## [2.4.7] — 01.01.2027
+
+### Fixed
+- Album-Zwischenspeicher-Rückgabe liefert contextUri mit — der «▶ Album abspielen»-Knopf erscheint
+  auch für zwischengespeicherte Alben (das WIR-Album spielte bereits, der Knopf fehlte in der Ansicht)
+
+## [2.1.8]## [2.1.8]## [2.1.8] — 28.12.2026## [2.1.8] — 28.12.2026
 
 ### Fixed
 - **Kiosk: Album-Drill zeigte „Keine Treffer“** — der Interpreten-Drill übergibt eine Referenz NUR mit Albumnamen, das Album-Ladeverfahren splittete aber fälschlich auf Interpret/Album (Albumname landete im Interpret-Feld → Abfrage ohne Treffer). Jetzt: Interpretkontext wird mitgehalten, Albumname direkt benutzt + Rückfallesuche nur nach Album
