@@ -157,7 +157,7 @@ router.get('/liked', async (req, res) => {
       });
       return res.json({ status: 'success', tracks: tr, source: 'golr' });
     }
-  } catch (e) { /* Webschnittstellen-Rückfall */ }
+  } catch (e) { /* Webschnittstellen-Rueckfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().myLiked() }); }
   catch (error) { sendErr(res, error); }
 });
