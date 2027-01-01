@@ -1432,13 +1432,27 @@
       const hint = $('#sp-redirect-hint');
       if (hint) hint.textContent = st.redirectUri || '';
 
-      if (!st.clientIdSet) {
+      // ═══ SPEAKER-ERST-FASSUNG: gekoppelt (d.code vorhanden oder internal-Suche aktiv)= gruen,
+      // GANZ OHNE OAuth-Zugangsdaten ═══
+      let code0 = null;
+      try { code0 = (await api('/api/streaming/golr/auth/code', {}, 9000)) || {}; } catch (e0) {}
+      const spkPaired0 = st.speakerPaired && st.connected;
+      if (spkPaired0) {
+        $('#sp-login').classList.add('hidden');
+        $('#sp-authed').classList.remove('hidden');
+        $('#sp-user').textContent = 'LibreBeatbox Speaker (gekoppelt ✓)';
+        hydrateIcons && hydrateIcons();
+        return;
+      }
+      // Wenn ein Kopplungs-Code wartet, zeige ihn AUF DEM DISPLAY an (statt des OAuth-Staeps):
+      if (code0 && code0.code) {
+        const cEl = document.getElementById('sp-pair-code');
+        const lEl = document.getElementById('sp-pair-link');
+        if (cEl) cEl.textContent = code0.code + ' — spotify.com/pair (einmalig)';
+        if (lEl) lEl.classList.remove('hidden');
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
         $('#sp-user').textContent = '–';
-        const btn = $('#sp-login-btn');
-        btn.disabled = true;
-        btn.innerHTML = 'Zugangsdaten fehlen —<br>Einstellungen → Spotify';   // 2 Zeilen (kein Abschneiden am Rand)
         return;
       }
 
