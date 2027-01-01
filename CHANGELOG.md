@@ -69,6 +69,15 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.11] — 01.01.2027
+
+### Added
+- **Hörbücher zweistufig**: ① FAVORITEN (die gespeicherten Hörbücher des Kontos, Web-Route
+  `/me/audiobooks` — erscheinen oben, sobald die Web-Anmeldung einmal durch ist)
+  ② interne Suche (golr shows — ohne Anmeldung immer verfügbar) ·
+  **Kapitel intern**: eine Show/Hörbuch-Liste enumeriert der Daemon selbst (context/tracks —
+  101 Einträge Live gemessen); die toten Kacheln „Zuletzt"/„Top-Titel" im Kiosk-Menü entfernt
+
 ## [2.4.10] — 01.01.2027
 
 ### Added

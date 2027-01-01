@@ -197,20 +197,47 @@ router.get('/albums/:id/tracks', async (req, res) => {
 
 
 router.get('/audiobooks', async (req, res) => {
-  // GOLR: Hörbücher/Shows über die interne Suche (die Webschnittstellen-/me/audiobooks ist abgeschaltet)
+  const items = [];
+  let favSource = null, needLogin = false;
+  // ① FAVORITEN (gespeicherte Hörbücher des Kontos) — Web-Anmeldung nötig, wenn bereits vorhanden:
+  try {
+    const favs = await getSpotify().myAudiobooks(50);
+    for (const a of favs || []) {
+      items.push({ name: a.name || '', publisher: a.album || '', artist: a.artist || '', image: a.cover || null, uri: a.uri || '', id: String(a.id || a.uri || '').replace(/.*:/, ''), favorite: true });
+    }
+    if (items.length) favSource = 'web-favoriten';
+  } catch (e) { needLogin = true; }
+  // ② INTERNE SUCHE (golr — immer da, ohne Web-Anmeldung):
   try {
     const q0 = String(req.query.q || 'hoerbuch');
     const st = await fetch('http://localhost:3680/search/shows?q=' + encodeURIComponent(q0) + '&limit=40', { signal: AbortSignal.timeout(12000) });
     if (st.ok) {
       const j = await st.json();
-      const items = (j && j.items) || [];
-      const abs = items.map((b) => ({ name: b.name || '', publisher: b.publisher || '', image: b.image_url || b.favicon || null, uri: b.uri || '', id: b.id || '' }));
-      if (abs.length) return res.json({ status: 'success', audiobooks: abs, source: 'golr' });
+      for (const b of (j && j.items) || []) {
+        const bId = String(b.uri || '').replace(/.*:/, '');
+        if (items.some((x) => String(x.id) === bId)) continue;
+        items.push({ name: b.name || '', publisher: b.publisher || '', image: b.image_url || b.favicon || null, uri: b.uri || '', id: bId });
+      }
     }
-  } catch (e) { /* Rückfall */ }
-return res.json({ status: "success", audiobooks: [], hint: "Hörbücher: Suchbegriff eingeben (interne Suche)" });
+  } catch (e) { /* interne Suche daneben — Favoriten können allein stehen */ }
+  let hint = null;
+  if (!items.length) hint = 'Hörbücher: Suchbegriff in der Ansicht eingeben (interne Suche ✓)';
+  if (needLogin) hint = (hint ? hint + ' · ' : '') + 'Deine Favoriten erscheinen oben, sobald die Web-Anmeldung einmal durchgelaufen ist (⚙ Spotify → „Mit Spotify verbinden")';
+  res.json({ status: 'success', audiobooks: items, source: favSource ? favSource + '+golr' : 'golr-suche', hint });
 });
 router.get('/audiobooks/:id/chapters', async (req, res) => {
+  // GOLR ERST: die Kapitel enumeriert die interne Fassung (context/tracks) — ohne Web-Anmeldung
+  try {
+    const sp = getSpotify();
+    const d = await sp.golrContextTracks('spotify:show:' + String(req.params.id).replace(/.*:/, ''), 25000);
+    if (d && (d.tracks || []).some((e) => e.track)) {
+      const tr = d.tracks.filter((e) => e.track).map((e) => {
+        const tk = e.track;
+        return { uri: tk.uri, name: tk.name, artist: (tk.artist_names || []).join(', '), album: tk.album_name || '', cover: tk.album_cover_url || null, duration: Math.round((tk.duration || 0) / 1000) };
+      });
+      if (tr.length) return res.json({ status: 'success', tracks: tr, source: 'golr' });
+    }
+  } catch (e) { /* Web-Rückfall */ }
   try { res.json({ status: 'success', tracks: await getSpotify().audiobookChapters(req.params.id) }); }
   catch (error) { sendErr(res, error); }
 });
