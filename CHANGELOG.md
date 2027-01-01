@@ -60,7 +60,16 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   **→ 2. Web-Verbindung** (Mit-Spotify-verbinden in NEUEM TAB + Zugangsdaten-Eingabe) — der
   OAuth-Login läuft jetzt in einem eigenen Browsertab und blockiert die Ansicht nicht mehr
 
-## [2.1.8] — 28.12.2026
+## [2.4.5] — 01.01.2027
+
+### Changed/Fixed — Feb-2026-Ehrlichkeit
+- **Gelikte**: das Enumerationsfenster der Sammlung 8 s → 25 s + TEILFassungen werden geliefert
+  (die geladenen Titel sind sofort nutzbar) — gelikte Songs zeigen sich damit verlässlich
+- **Tote Ansichten aus der Oberfläche**: „Zuletzt“ · „Top-Titel" · „Hörbücher"-Kacheln im
+  Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
+  kann es von KEINEM Weg mehr)
+
+## [2.1.8] — 28.12.2026## [2.1.8] — 28.12.2026
 
 ### Fixed
 - **Kiosk: Album-Drill zeigte „Keine Treffer“** — der Interpreten-Drill übergibt eine Referenz NUR mit Albumnamen, das Album-Ladeverfahren splittete aber fälschlich auf Interpret/Album (Albumname landete im Interpret-Feld → Abfrage ohne Treffer). Jetzt: Interpretkontext wird mitgehalten, Albumname direkt benutzt + Rückfallesuche nur nach Album

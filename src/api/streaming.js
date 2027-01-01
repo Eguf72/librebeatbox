@@ -146,10 +146,10 @@ router.get('/playlists/:id/tracks', async (req, res) => {
 });
 
 router.get('/liked', async (req, res) => {
-  // GOLR: gelikte Songs = die Sammlung spotify:collection:tracks (intern, keine Webschnittstelle)
+  // GOLR: gelikte Songs = die Sammlung spotify:collection:tracks (intern) — 25 s Enumerationsfenster:
   try {
     const sp = getSpotify();
-    const d = await sp.golrContextTracks('spotify:collection:tracks', 8000);
+    const d = await sp.golrContextTracks('spotify:collection:tracks', 25000);
     if (d && (d.tracks || []).some((e) => e.track)) {
       const tr = d.tracks.filter((e) => e.track).map((e) => {
         const tk = e.track;

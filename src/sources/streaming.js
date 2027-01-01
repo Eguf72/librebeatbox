@@ -365,6 +365,7 @@ class StreamingSource extends EventEmitter {
     const t0 = Date.now();
     let d = await get();
     while (d && d.ready === false && Date.now() - t0 < (waitMs || 6000)) { await new Promise((r) => setTimeout(r, 700)); d = await get(); }
+    if (d && (d.tracks || []).some((e) => e.track)) return d;   // auch TEILFassungen: die geladenen Titel sind nutzbar
     return (d && d.ready) ? d : null;
   }
 
