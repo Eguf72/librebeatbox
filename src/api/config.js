@@ -218,7 +218,7 @@ router.post('/connect-settings', (req, res) => {
     try { c = fs.readFileSync(GOLR_CONF(), 'utf8'); } catch (e) { c = ''; }
     // ── REGENERATION: fremde Zeilen (z. B. „sonst") killen den Dienst („invalid config override …": Beweis 31.12.) —
     // Basis frisch schreiben, Anmelde-Bausteil (credentials-Block) bleibt erhalten ──
-    let credBlock = '  type: device_auth\n';
+    let credBlock = '  type: device_auth\n  devices: []\n';
     try {
       const cm = c.match(/credentials:\s*\n((?:\s+.+\n?)+)/m);
       if (cm && cm[1].trim()) credBlock = cm[1];
