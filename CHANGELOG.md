@@ -69,7 +69,13 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
-## [2.1.8] — 28.12.2026## [2.1.8] — 28.12.2026
+## [2.4.6] — 01.01.2027
+
+### Changed
+- Gelikte: Enumerationsfenster 25 s → 60 s (die Sammlung enumeriert beim ersten Öffnen länger) ·
+  höfliche Aufbau-Meldung im Auszustand statt des „nicht verbunden“-Fehlers
+
+## [2.1.8]## [2.1.8] — 28.12.2026## [2.1.8] — 28.12.2026
 
 ### Fixed
 - **Kiosk: Album-Drill zeigte „Keine Treffer“** — der Interpreten-Drill übergibt eine Referenz NUR mit Albumnamen, das Album-Ladeverfahren splittete aber fälschlich auf Interpret/Album (Albumname landete im Interpret-Feld → Abfrage ohne Treffer). Jetzt: Interpretkontext wird mitgehalten, Albumname direkt benutzt + Rückfallesuche nur nach Album
