@@ -474,7 +474,7 @@ router.get('/charts/album-tracks', async (req, res) => {
     const ck0 = 'chart:albtracks:' + name;
     const c0 = CH_CACHE.get(ck0);
     if (c0 && Date.now() - c0.ts < 86400000 && Array.isArray(c0.payload) && c0.payload.length) {
-      return res.json({ status: 'success', name, artist, tracks: c0.payload, cached: true });
+      return res.json({ status: 'success', name, artist, tracks: (c0.payload && c0.payload.tracks) || c0.payload, contextUri: (c0.payload && c0.payload.contextUri) || null, cached: true });
     }
     const q = (artist ? (artist + ' ') : '') + ('"' + name + '"');
     // INTERNE SUCHE → ALBUM-URI → /context/tracks: die VOLLSTÄNDIGE Titelliste (kein Zehner-Deckel)
