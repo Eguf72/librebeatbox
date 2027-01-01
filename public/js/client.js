@@ -1888,7 +1888,7 @@
         const abs = data.audiobooks || [];
         list.innerHTML = abs.length
           ? abs.map((a) => spCatRow('audiobook', 'book', {
-              id: a.id, title: a.name, sub1: a.artist + (a.album ? ' · ' + a.album : ''), cover: a.cover, badge: 'Hörbuch',
+              id: a.id, title: a.name, sub1: a.artist + (a.album ? ' · ' + a.album : ''), cover: a.cover, badge: a.favorite ? '⭐ Favorit' : 'Hörbuch',
             }, mode)).join('')
           : '<div class="list-hint">Keine Hörbücher gespeichert.</div>';
       } else if (tab === 'queue') {

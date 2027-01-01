@@ -69,6 +69,11 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.14] — 01.01.2027
+
+### Polish
+- Hörbuch-Favoriten tragen das Badge «⭐ Favorit» in der Ansicht; Cache-Busting auf 2.4.14
+
 ## [2.4.13] — 01.01.2027
 
 ### Fixed
