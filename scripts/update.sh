@@ -81,6 +81,13 @@ GOLRCONF
       if [ -f "$CONNECT_CONF/config.yml" ] && grep -q '^device_name:.*LibreBeatbox Speaker' "$CONNECT_CONF/config.yml" && ! grep -q "·" "$CONNECT_CONF/config.yml"; then
         sed -i "s/^device_name:.*/device_name: \"LibreBeatbox Speaker · $(hostname -s)\"/" "$CONNECT_CONF/config.yml"
       fi
+      # ── Heil 2.4.10: Metadaten + Suche ERZWINGEN (idempotent, je Lauf) ──
+      if [ -f "$CONNECT_CONF/config.yml" ]; then
+        grep -q '^metadata:' "$CONNECT_CONF/config.yml" || printf 'metadata:\n  enabled: true\n  context_sweep: true\n  max_tracks: 800\n' >> "$CONNECT_CONF/config.yml"
+        grep -q '^search:' "$CONNECT_CONF/config.yml" || printf 'search:\n  enabled: true\n' >> "$CONNECT_CONF/config.yml"
+        sed -i '/^metadata:/,/^search:/ s/^  enabled: false/  enabled: true/' "$CONNECT_CONF/config.yml"
+        chown -R "$SVC_USER" "$CONNECT_CONF" 2>/dev/null || true
+      fi
       if [ ! -f /etc/systemd/system/librebeatbox-connect.service ]; then
         cat > /etc/systemd/system/librebeatbox-connect.service <<GOLRUNIT
 [Unit]

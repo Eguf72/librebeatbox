@@ -268,6 +268,76 @@ router.post('/connect-restart', (req, res) => {
   });
 });
 
+// ── golr FERNDIAGNOSE + SELBSTHEILUNG (Metadaten/Suche der Box · 2.4.10) ──
+const golrProbe = async () => {
+  const one = async (label, url) => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(9000) });
+      const t = await r.text();
+      return label + ' → ' + r.status + ' ' + t.slice(0, 90);
+    } catch (e) { return label + ' → ERR ' + e.message; }
+  };
+  return [
+    await one('root', 'http://127.0.0.1:3680/'),
+    await one('kontext', 'http://127.0.0.1:3680/context/tracks?uri=spotify:album:3oNyOEaR1LXCsNSVVnYBgD'),
+    await one('suche', 'http://127.0.0.1:3680/search/tracks?q=Test&limit=3'),
+  ].join(' | ');
+};
+const golrJournal = () => {
+  try {
+    const out = require('child_process').execSync('journalctl -u librebeatbox-connect -n 150 --no-pager -o cat 2>/dev/null | grep -viE "nothing picked up|request status" | tail -20', { timeout: 6000, encoding: 'utf8', shell: '/bin/bash' });
+    return String(out).trim().slice(0, 1500) || '(leer)';
+  } catch (e) { return '(journal unlesbar: ' + e.message.slice(0, 60) + ')'; }
+};
+
+router.get('/diag-golr', async (req, res) => {
+  let configRaw = null;
+  try { configRaw = fs.readFileSync(GOLR_CONF(), 'utf8').slice(0, 1600); } catch (e) { configRaw = 'LESEFEHLER: ' + e.message; }
+  res.json({ status: 'success', configRaw, journal: golrJournal(), probe: await golrProbe() });
+});
+
+router.post('/golr-fix', async (req, res) => {
+  let deviceName = null;
+  try {
+    const raw = fs.readFileSync(GOLR_CONF(), 'utf8');
+    const m = raw.match(/^device_name:\s*"?([^"#\n]+)"?\s*$/m);
+    if (m) deviceName = m[1].trim();
+    try { fs.copyFileSync(GOLR_CONF(), GOLR_CONF() + '.bak'); } catch (e2) {}
+  } catch (e) { /* Datei fehlt — Standardname */ }
+  if (!deviceName) deviceName = 'LibreBeatbox Speaker';
+  const CANON = [
+    'log_level: info',
+    'device_name: "' + deviceName + '"',
+    'device_type: speaker',
+    'zeroconf_enabled: true',
+    'credentials:',
+    '  type: device_auth',
+    'server:',
+    '  enabled: true',
+    '  port: 3680',
+    '  address: localhost',
+    'metadata:',
+    '  enabled: true',
+    '  context_sweep: true',
+    '  max_tracks: 800',
+    'search:',
+    '  enabled: true',
+    'audio_backend: alsa',
+    'audio_device: default',
+    'bitrate: 160',
+    'volume_steps: 100',
+    '',
+  ].join('\n');
+  try { fs.writeFileSync(GOLR_CONF(), CANON); }
+  catch (e) { return res.status(500).json({ status: 'error', message: 'Config nicht schreibbar: ' + e.message }); }
+  try { require('child_process').execSync('chown "$(stat -c %U /opt/librebeatbox 2>/dev/null || echo oliver):$(stat -c %G /opt/librebeatbox 2>/dev/null || echo oliver)" "' + GOLR_CONF() + '" 2>/dev/null', { timeout: 4000, shell: '/bin/bash' }); } catch (e) {}
+  let restarted = null;
+  try { restarted = String(require('child_process').execSync('sudo -n /usr/local/bin/librebeatbox-power connect-restart', { timeout: 25000, encoding: 'utf8' })).trim(); }
+  catch (e) { restarted = 'FEHLER ' + e.message; }
+  await new Promise((r) => setTimeout(r, 6000));
+  res.json({ status: 'success', deviceName, restarted: String(restarted || '').slice(0, 60), probe: await golrProbe(), journal: golrJournal() });
+});
+
 // ── spotifyd (alt — bleibt als Fallback-Routen) ────────────────────
 const SPD_CONF = () => path.join(process.env.HOME || '/home/pi', '.config', 'spotifyd', 'spotifyd.conf');
 

@@ -69,6 +69,16 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.10] — 01.01.2027
+
+### Added
+- **Selbstheilung der Box (Ferndiagnose ohne SSH)**: `GET /api/config/diag-golr` liest die
+  Config/das Journal/die Routen des Spotify-Daemons selbst; `POST /api/config/golr-fix`
+  schreibt die kanonische Fassung (Metadaten + Suche AKTIV, Schema der v0.10.8), startet
+  den Dienst neu und misst danach erneut — Hebelblock in update.sh je Lauf (idempotent)
+- Zweck: die leeren Ansichten (Titel-in-Album · Suche · Gelikte) hängen allein an der
+  Metadaten-/Such-Schaltung des Daemons — wird sie heil, wirken alle Listen wieder
+
 ## [2.4.9] — 01.01.2027
 
 ### Fixed
