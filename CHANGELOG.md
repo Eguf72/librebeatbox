@@ -39,6 +39,12 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
 - **Album-Chart-Titellisten** auflösen über interne Suche + `/context/tracks` → die VOLLSTÄNDIGE Titelliste (kein Zehner-Deckel) + „▶ Album abspielen (läuft im Ganzen)"-Knopf (Kontext-Wiedergabe — golr spielt das Album nativ durch, kein Autoplay-Hijack)
 - Album-Play: `POST /api/streaming/play {contextUri}` ✓
 
+## [2.4.1] — 31.12.2026
+
+### Changed
+- SPOTIFY-ANZEIGE eindeutig: Übergangsphasen zeigen „Verbindung wird aufgebaut — bitte einen Moment“
+  (Auto-Neuansicht alle 6 s bis 3×) statt Code-Aufforderungen · gebunden = „kein weiterer Schritt nötig“
+
 ## [2.1.8] — 28.12.2026
 
 ### Fixed
