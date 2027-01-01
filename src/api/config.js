@@ -119,7 +119,9 @@ router.get('/connect-status', async (req, res) => {
   let bound = false, user = '';
   try {
     const st = JSON.parse(fs.readFileSync(GOLR_STATE(), 'utf8'));
-    bound = !!(st.credentials || st.username || st.userId);
+    const cr = st.credentials;
+    const crOk = cr && (typeof cr === 'string' ? String(cr).trim().length > 0 : Object.keys(cr).length > 0);
+    bound = !!(crOk || st.username || st.userId);   // ein LEERES credentials-Objekt zählt NICHT als gebunden
     user = st.username || (st.user && st.user.username) || (st.userId ? 'Spotify-Konto' : '');
   } catch (e) { /* noch nicht gekoppelt */ }
   // Speaker-API erreichbar? (GET / → playback_ready) — der entscheidende Blick

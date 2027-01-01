@@ -69,6 +69,17 @@ Alle nennenswerten Änderungen — Nummerierung nach [SemVer 2.0.0](https://semv
   Kiosk-Menü entfernt (Spotify hat diese Webschnittstellen Feb-2026 abgeschaltet — geliefert werden
   kann es von KEINEM Weg mehr)
 
+## [2.4.8] — 01.01.2027
+
+### Fixed
+- **Kopplung der Web-UI sichtbar gemacht**: connect-status zählte ein LEERES
+  `credentials`-Objekt aus dem frisch-installeren state.json fälschlich als «gebunden» —
+  Folge: Kopplungs-Karte zeigte «gekoppelt» OHNE Code und OHNE Eintragungs-Knopf
+  (der echte Code der golr-API wartete ungenutzt). Leere credentials zählen nicht mehr;
+  der Karte erscheint der Code + Knopf, sobald ein Code wartet
+- **Display-Meldung präzisiert**: der Code wird ausdrücklich «am PC oder Handy» eingegeben
+  (der Display-Rahmen zeigt ihn nur an)
+
 ## [2.4.6] — 01.01.2027
 
 ### Changed

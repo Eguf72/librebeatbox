@@ -1448,7 +1448,7 @@
       if (code0 && code0.code) {
         const cEl = document.getElementById('sp-pair-code');
         const lEl = document.getElementById('sp-pair-link');
-        if (cEl) cEl.textContent = code0.code + ' — spotify.com/pair (einmalig)';
+        if (cEl) cEl.textContent = code0.code + '  ·  unten: spotify.com/pair (am PC/Handy eintragen)';
         if (lEl) lEl.classList.remove('hidden');
         $('#sp-login').classList.remove('hidden');
         $('#sp-authed').classList.add('hidden');
